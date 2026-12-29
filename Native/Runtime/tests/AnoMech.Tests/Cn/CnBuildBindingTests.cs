@@ -53,7 +53,7 @@ public sealed class CnBuildBindingTests
     public void AcceptsVerifiedSoilPatchesWithoutTrustingTheAssemblyVersionAlone()
     {
         var builds = Build.SoilBuilds.ToArray();
-        Assert.That(builds.Select(b => b.Release), Does.Contain("26-12-23-01"));
+        Assert.That(builds.Select(b => b.Release), Does.Contain("26-12-29-01").And.Contain("26-12-23-01"));
         Assert.That(builds.Select(b => b.Release), Does.Contain("26-12-23-02").And.Contain("26-12-24-01"));
         Assert.That(builds.Select(b => b.Release), Does.Contain("26-12-18-02").And.Contain("26-12-21-01"));
         foreach (var previous in Build.PreviousSoil ?? [])
@@ -144,8 +144,10 @@ public sealed class CnBuildBindingTests
         var channel = target.ToString() == Build.Soil!.DalamudVersion ? "soil" : "blue";
         Assert.DoesNotThrow(() => CnBuildBinding.ValidatePluginTarget(channel, target));
         Assert.DoesNotThrow(() => CnBuildBinding.ValidatePluginTarget(channel, Version.Parse(Build.MinimumDalamudVersion)));
-        Assert.DoesNotThrow(() => CnBuildBinding.ValidatePluginTarget(channel,
-            new Version(target.Major, target.Minor, target.Build, target.Revision - 1)));
+        var priorTarget = target.Revision > 0
+            ? new Version(target.Major, target.Minor, target.Build, target.Revision - 1)
+            : new Version(target.Major, target.Minor, target.Build - 1, 3);
+        Assert.DoesNotThrow(() => CnBuildBinding.ValidatePluginTarget(channel, priorTarget));
         Assert.DoesNotThrow(() => CnBuildBinding.ValidatePluginTarget(channel,
             new Version(target.Major, target.Minor, target.Build + 1, 0)));
         Assert.Throws<InvalidOperationException>(() => CnBuildBinding.ValidatePluginTarget(channel == "blue" ? "soil" : "blue", target));
@@ -164,7 +166,9 @@ public sealed class CnBuildBindingTests
         var lumina = Version.Parse(soil?.LuminaVersion ?? Build.LuminaVersion);
         var newer = new Version(baseline.Major, baseline.Minor, baseline.Build + 1, 0);
         Assert.That(CnFrameworkPatch.AcceptsVersions(channel, baseline, structs, lumina), Is.True);
-        var previous = new Version(baseline.Major, baseline.Minor, baseline.Build, baseline.Revision - 1);
+        var previous = baseline.Revision > 0
+            ? new Version(baseline.Major, baseline.Minor, baseline.Build, baseline.Revision - 1)
+            : new Version(baseline.Major, baseline.Minor, baseline.Build - 1, 3);
         var priorStructs = new Version(structs.Major, structs.Minor, structs.Build, structs.Revision - 2);
         Assert.That(CnFrameworkPatch.AcceptsVersions(channel, previous, priorStructs, lumina), Is.True);
         Assert.That(CnFrameworkPatch.AcceptsVersions(channel, newer, priorStructs, lumina), Is.True);
