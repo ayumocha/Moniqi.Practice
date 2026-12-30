@@ -116,7 +116,8 @@ internal sealed class CombatSyncedJob
     }
 
     // Obtain each stream once. Stream names and seeds stay with the run, including old replays.
-    internal CombatHitSettlementContext Settlement(Func<string, Rng> stream, bool managed = false)
+    internal CombatHitSettlementContext Settlement(Func<string, Rng> stream, bool managed = false,
+        CombatHitAttributes? liveAttributes = null)
     {
         Func<CombatHitRolls> Hits(string channel)
         {
@@ -129,12 +130,21 @@ internal sealed class CombatSyncedJob
             return () => CombatHealingRolls.Draw(draw);
         }
         var sync = Synced90 || Synced80;
+        var activeAttributes = liveAttributes ?? Attributes;
+        var activeMedicine = medicine;
+        if (!sync && liveAttributes is { } overrideAttributes && overrideAttributes != Attributes)
+        {
+            CombatHitSettlement.ValidateAttributes(overrideAttributes, Numeric);
+            if (medicine is { MedicineItem100: { } medItem })
+                activeMedicine = new CombatMedicineProfile(Numeric, overrideAttributes, Job.JobId, medItem, petOwner,
+                    allowLiveSpeedOverride: true);
+        }
         // The i635 roster has a complete equipment snapshot for every seat.
         // Preserve the existing fallback for legacy i605 NPC presets.
         var heal = player || !sync || Contract == CombatJobSync.Level90Item635V1 || Synced80;
         var auto = sync ? frame != null : Weapon != null;
         var pet = sync ? frame != null && InheritsOwner90(Job.JobId, player || Synced80) : petOwner != null;
-        var timeline = captured || sync && pet ? new CombatAttributeTimeline(frame!, medicine) : null;
+        var timeline = captured || sync && pet ? new CombatAttributeTimeline(frame!, activeMedicine) : null;
         var barrage = auto && Job.Key == "BRD";
         var dream = (player || Synced80 || !sync) && Job.Key == "NIN";
         // Standalone callers retain the original combined modifier. Select both shadow shapes together.
@@ -147,8 +157,8 @@ internal sealed class CombatSyncedJob
         var autoProfile = Synced80 ? CombatAutoSettlement.Level80 : sync ? CombatAutoSettlement.Level90 : CombatAutoSettlement.Level100;
         var barrageProfile = Synced80 ? CombatBarrageSettlement.Level80 : sync ? CombatBarrageSettlement.Level90 : CombatBarrageSettlement.Level100;
         var dreamProfile = Synced80 ? CombatDreamSettlement.Level80 : sync ? CombatDreamSettlement.Level90 : CombatDreamSettlement.Level100;
-        return new(numericProfile, Attributes, Hits("hits"),
-            Medicine: timeline == null ? medicine : null, Timeline: timeline,
+        return new(numericProfile, activeAttributes, Hits("hits"),
+            Medicine: timeline == null ? activeMedicine : null, Timeline: timeline,
             HealingProfileId: !heal ? null : healingProfile,
             HealingRoll: heal ? Heals("heals") : null,
             PeriodicProfileId: periodicProfile,
@@ -175,7 +185,8 @@ internal sealed class CombatSyncedJob
     internal CombatJobModelBridge Create(Func<object, JsonElement> dispatch, ICombatResolutionTransport transport,
         Func<uint, CombatJobActionMetadata?> metadata, Action<CombatResolutionResult> completed, string id,
         CombatActorToken source, CombatJobNativeData data, bool localPlayer, Func<string, Rng> stream,
-        Func<long> revision, string? targetProfile = null, double? targetOrigin = null, bool prepareNpc = false)
+        Func<long> revision, string? targetProfile = null, double? targetOrigin = null, bool prepareNpc = false,
+        (int SkillSpeed, int SpellSpeed)? explicitLiveSpeeds = null)
     {
         var job = Job.Key;
         var sync = Synced90 || Synced80;
@@ -183,11 +194,34 @@ internal sealed class CombatSyncedJob
             owned.JobSync != Contract)
             throw new InvalidOperationException("Combatant and world use different level sync rules.");
         data = Contract.Rules(data);
-        var settlement = Settlement(stream, managed: true);
         var a = Attributes;
-        object stats = piety is { } value
-            ? new { skillSpeed = a.SkillSpeed, spellSpeed = a.SpellSpeed, determination = a.Determination, criticalHit = a.CriticalHit, directHit = a.DirectHit, piety = value }
-            : new { skillSpeed = a.SkillSpeed, spellSpeed = a.SpellSpeed, determination = a.Determination, criticalHit = a.CriticalHit, directHit = a.DirectHit };
+        CombatHitAttributes? liveAttributes = null;
+        if (localPlayer && !prepareNpc && !sync)
+        {
+            var resolvedSpeeds = explicitLiveSpeeds ?? (Native.Implementations.CombatStatsReader.TryReadLiveLocalSpeeds(
+                Job.JobId, Numeric.Level, out var liveSks, out var liveSps)
+                ? (liveSks, liveSps)
+                : ((int SkillSpeed, int SpellSpeed)?)null);
+            if (resolvedSpeeds is { } speeds &&
+                speeds.SkillSpeed >= Numeric.BaseSub && speeds.SpellSpeed >= Numeric.BaseSub &&
+                (speeds.SkillSpeed != a.SkillSpeed || speeds.SpellSpeed != a.SpellSpeed))
+            {
+                liveAttributes = a with { SkillSpeed = speeds.SkillSpeed, SpellSpeed = speeds.SpellSpeed };
+                a = liveAttributes;
+                DiagnosticLog.Info($"[CombatSyncedJob] Aligned local Lv.100 {job} speeds with equipped gear: SkS {Attributes.SkillSpeed}->{a.SkillSpeed}, SpS {Attributes.SpellSpeed}->{a.SpellSpeed}.");
+            }
+        }
+        var settlement = Settlement(stream, managed: true, liveAttributes);
+        // In live local zero-latency practice, align the job model's animationLock (0.60s vs xivintheshell's
+        // high-ping 0.70s default), casterTax (0.04s vs 0.10s), and equipped SkS/SpS with the client's
+        // native ActionManager so double-weaves, Eukrasia, and pre-queued GCDs stay in lockstep with retail feel.
+        object stats = localPlayer && !prepareNpc && !sync
+            ? (piety is { } localPiety
+                ? new { skillSpeed = a.SkillSpeed, spellSpeed = a.SpellSpeed, determination = a.Determination, criticalHit = a.CriticalHit, directHit = a.DirectHit, piety = localPiety, animationLock = 0.60, casterTax = 0.04 }
+                : new { skillSpeed = a.SkillSpeed, spellSpeed = a.SpellSpeed, determination = a.Determination, criticalHit = a.CriticalHit, directHit = a.DirectHit, animationLock = 0.60, casterTax = 0.04 })
+            : (piety is { } value
+                ? new { skillSpeed = a.SkillSpeed, spellSpeed = a.SpellSpeed, determination = a.Determination, criticalHit = a.CriticalHit, directHit = a.DirectHit, piety = value }
+                : new { skillSpeed = a.SkillSpeed, spellSpeed = a.SpellSpeed, determination = a.Determination, criticalHit = a.CriticalHit, directHit = a.DirectHit });
         if (Synced90 && CombatDsrDragoonNativeRules.Supports(job, 90))
             data = data.WithDsrDragoonStatus90(job, 90, CombatDsrDragoonNativeRules.Profile90);
         return new(dispatch, transport, metadata, completed, id, job, source, Numeric, formula, stats, data,

@@ -43,7 +43,7 @@ public sealed class CombatMedicineProfile
     }
 
     internal CombatMedicineProfile(CombatNumericProfile profile, CombatHitAttributes attributes, uint job, uint medicineItem100,
-        CombatPetOwnerStats? owner = null)
+        CombatPetOwnerStats? owner = null, bool allowLiveSpeedOverride = false)
     {
         var primary = CombatAttributeRules.Embedded.Jobs.Single(j => j.JobId == job).PrimaryStat;
         var rule = CombatAttributeRules.Embedded.Consumables.Single(c => c.ItemId == medicineItem100);
@@ -53,6 +53,7 @@ public sealed class CombatMedicineProfile
             medicineItem100 is not (49234 or 49235 or 49237 or 49238 or 45999) || !rule.HighQualityAllowed ||
             rule.Kind != "medicine" || rule.Parameters.Length != 1 || rule.Parameters[0].Stat != primary)
             throw new InvalidOperationException("The level 100 medicine must match its level-100 owner and primary stat.");
+        if (allowLiveSpeedOverride) CombatHitSettlement.ValidateAttributes(attributes, profile);
         recordedOwner = owner;
         MedicineItem100 = medicineItem100;
         BaselineNumeric = profile;
@@ -61,7 +62,10 @@ public sealed class CombatMedicineProfile
         if (profile.WeaponDamage == 158)
         {
             var gear = CombatGear100.For(job, CombatJobSync.Level100Raid790V1);
-            if (CombatGear100.Numeric(gear) != profile || gear.Hits != attributes || gear.MedicineItem != medicineItem100)
+            var hitsMatch = allowLiveSpeedOverride
+                ? (gear.Hits with { SkillSpeed = attributes.SkillSpeed, SpellSpeed = attributes.SpellSpeed }) == attributes
+                : gear.Hits == attributes;
+            if (CombatGear100.Numeric(gear) != profile || !hitsMatch || gear.MedicineItem != medicineItem100)
                 throw new InvalidOperationException("The raid medicine must use the selected job's unmodified equipment.");
             npcBasePrimary = gear.RaidSet!.BeforeParty;
             npcPartyBonus = 5;

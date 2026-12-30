@@ -47,17 +47,19 @@ internal sealed class ManualActionQueue
         if (skill.Ready || skill.ResolvedKey != skill.Key || skill.Kind == "limitbreak" ||
             skill.Availability.ValueKind != JsonValueKind.Object ||
             !skill.Availability.TryGetProperty("timeTillAvailable", out var time) || !time.TryGetSingle(out var wait) ||
-            wait is not (> 0 and <= .7f)) return false;
-        // Only a charged button waiting on the previous action's lock can use
-        // the full lock window. A secondary charge can hide a rolling primary CD.
-        if (wait > .5f && (skill.SecondaryCooldownKey != null ||
-            !skill.Availability.TryGetProperty("stacksAvailable", out var stacks) ||
-            !stacks.TryGetInt32(out var available) || available <= 0)) return false;
+            wait is not (> 0 and <= .75f)) return false;
         var reasons = skill.Availability.GetProperty("status").GetProperty("unavailableReasons");
         if (reasons.GetArrayLength() == 0) return false;
+        var blockedSecondary = false;
         foreach (var reason in reasons.EnumerateArray())
-            if (!reason.ValueEquals("blocked by CD, animation lock or caster tax") &&
-                (wait > .5f || !reason.ValueEquals("blocked by secondary CD"))) return false;
+        {
+            if (reason.ValueEquals("blocked by secondary CD")) blockedSecondary = true;
+            else if (!reason.ValueEquals("blocked by CD, animation lock or caster tax")) return false;
+        }
+        // Only an exhausted secondary charge cooldown is restricted to the 0.50s native queue window.
+        // Rolling GCD / animation-lock / caster-tax handoffs (including charged GCDs like Phlegma
+        // that still have a stack available) may bridge up to 0.75s of native-vs-model skew.
+        if (blockedSecondary && wait > .5f) return false;
         delay = wait;
         return true;
     }

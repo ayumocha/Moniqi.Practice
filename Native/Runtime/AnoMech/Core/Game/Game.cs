@@ -41,7 +41,19 @@ public sealed partial class Game : IDisposable
     public IZone? Zone => instance?.Zone;
     public SessionMode? Mode => instance?.Mode;
     public IScenario? ActiveScenario => run?.Scenario;
-    public bool Paused => RoomClockHeld || run?.Paused == true;
+    private bool teachingPaused;
+    public bool TeachingPaused
+    {
+        get => teachingPaused;
+        set
+        {
+            if (value && (Mode != SessionMode.Local || run is not { Ended: false } || Opening != null || !World.Teaching.Enabled))
+                return;
+            teachingPaused = value;
+            if (!value) World.Teaching.ClearFreeze();
+        }
+    }
+    public bool Paused => RoomClockHeld || teachingPaused || run?.Paused == true;
     public SessionStatus Status => run?.Status ?? (instance is null ? SessionStatus.Offline : SessionStatus.InZone);
     // The current run, else the one that ended last, so its result outlives a Stop.
     public ScenarioSession? LastRun => run ?? endedRun;
@@ -344,6 +356,8 @@ public sealed partial class Game : IDisposable
     private void EndRun(bool exited = false)
     {
         RoomClockHeld = false;
+        teachingPaused = false;
+        World.Teaching.ClearFreeze();
         PeerClockDelay = 0;
         if (run is { } ending)
         {
@@ -455,6 +469,11 @@ public sealed partial class Game : IDisposable
             TickOpening(deltaSeconds);
             return;
         }
+        if (teachingPaused && (Mode != SessionMode.Local || run is not { Ended: false } || !World.Teaching.Enabled))
+        {
+            teachingPaused = false;
+            World.Teaching.ClearFreeze();
+        }
         if (Paused || run is { Mode: SessionMode.Local, Scenario.HoldCombatClock: true })
         {
             if (ReturnDue && Mode == SessionMode.Local) ReturnToLocalOpening();
@@ -500,7 +519,11 @@ public sealed partial class Game : IDisposable
 
         if (protectedPractice)
         {
-            if (!requiredSacrifice) run?.RecordDeath(target.Role, cause, true);
+            if (!requiredSacrifice)
+            {
+                run?.RecordDeath(target.Role, cause, true);
+                if (target is SimPlayer) World.Teaching.RecordMistake(target.Role, cause, preventedByGodMode: true);
+            }
             DiagnosticLog.Info($"[Game] Practice protection prevented a lethal hit on {target.Role} from {cause}.");
             return false;
         }
@@ -512,6 +535,7 @@ public sealed partial class Game : IDisposable
         {
             run?.RecordDeath(target.Role, cause, protectedPractice);
             run?.OnDeathReported(deathMessage);
+            if (target is SimPlayer) World.Teaching.RecordMistake(target.Role, cause, preventedByGodMode: false);
         }
 
         if (target is SimCharacter actor) World.Party.CancelAction(actor, CastCancelReason.Interrupted);
@@ -551,7 +575,11 @@ public sealed partial class Game : IDisposable
     }
     
     private void OnRunFinished(bool clean) => RunFinished?.Invoke(clean);
-    private void OnMechanicFailed(string reason) => MechanicFailed?.Invoke(reason);
+    private void OnMechanicFailed(string reason)
+    {
+        World.Teaching.RecordFailure(reason);
+        MechanicFailed?.Invoke(reason);
+    }
     
 
     private static string DescribeName(ISimPartyMember target) => target switch

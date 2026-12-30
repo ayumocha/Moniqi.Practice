@@ -15,6 +15,13 @@ internal sealed class PlayerMotion : CharacterMotion, INavigated
     // Retail's carry has settled ~0.9s after the ActorControl.
     private const float CarryHoldSeconds = 1f;
 
+    // Client-side push / knockback / slide packets (ActorControlSelf 0xE1, ActionEffect 0x1F,
+    // ActorControl 0xDF, attract) begin on the client's next movement tick and can outlive their
+    // nominal duration by a frame or two. Injecting RMIWalk steering across the tail of an 0xE1
+    // push without a zero-input release gap leaves FFXIV's MoveController stuck in a ~2.86 y/s
+    // half-speed crawl with a frozen Legacy camera until movement input drops back to zero.
+    internal const float ForcedSlideSettleSeconds = 0.18f;
+
     // Retail re-sends the forced follow this often, retargeting on each.
     private const float ForcedFollowResendSeconds = 0.1f;
 
@@ -33,8 +40,11 @@ internal sealed class PlayerMotion : CharacterMotion, INavigated
     private Vector3 lastPosition;
     private float lastRotation;
 
-    // The client is sliding the character; a debug driver's walk waits it out.
+    // The client is sliding the character; combat actions and a debug driver's walk wait it out.
     private float holdRemaining;
+    // Extra post-slide zero-input margin for DebugBotControl steering so RMIWalk never overlaps
+    // the tail of a client-side forced push/knockback packet.
+    private float steerHoldRemaining;
     private Trajectory? skillTravel;
     private float skillFacing;
 
@@ -162,6 +172,7 @@ internal sealed class PlayerMotion : CharacterMotion, INavigated
         ForceFollow(null);
         skillTravel = null;
         holdRemaining = 0f;
+        steerHoldRemaining = 0f;
     }
 
     public override void Force(ForcedMove move)
@@ -176,14 +187,14 @@ internal sealed class PlayerMotion : CharacterMotion, INavigated
                 break;
             case ForcedMove.Attract attract:
                 navigator.Clear();
-                Hold(Vector3.Distance(Position, attract.To) / attract.Speed);
+                Hold(Vector3.Distance(Position, attract.To) / attract.Speed, ForcedSlideSettleSeconds);
                 break;
             case ForcedMove.Knockback kb:
             {
                 if (kb.Row.Speed <= 0f) return;
                 var duration = kb.Row.Distance / kb.Row.Speed;
                 // The ActionEffect that carried the row already made the client slide its player.
-                if (kb.Row.ClientApplies) Hold(duration);
+                if (kb.Row.ClientApplies) Hold(duration, ForcedSlideSettleSeconds);
                 else PushAway(kb.From, kb.Row.Distance, duration);
                 break;
             }
@@ -192,7 +203,7 @@ internal sealed class PlayerMotion : CharacterMotion, INavigated
                 break;
             case ForcedMove.Push push:
                 actorControl.Push(push.Heading, push.Distance, push.DurationSeconds);
-                Hold(push.DurationSeconds);
+                Hold(push.DurationSeconds, ForcedSlideSettleSeconds);
                 break;
             case ForcedMove.Carry carry:
                 actorControl.CarryTo(coordinates.ToGlobal(carry.To), Rotation, carry.Timeline);
@@ -202,7 +213,7 @@ internal sealed class PlayerMotion : CharacterMotion, INavigated
             {
                 var direction = slide.To - Position;
                 actorControl.Slide(coordinates.ToGlobal(slide.To), MathF.Atan2(direction.X, direction.Z));
-                Hold(slide.DurationSeconds);
+                Hold(slide.DurationSeconds, ForcedSlideSettleSeconds);
                 break;
             }
             case ForcedMove.Teleport teleport:
@@ -222,14 +233,21 @@ internal sealed class PlayerMotion : CharacterMotion, INavigated
         var dz = position.Z - from.Z;
         if (dx * dx + dz * dz < 1e-6f) return;
         actorControl.Push(MathF.Atan2(dx, dz), distance, duration);
-        Hold(duration);
+        Hold(duration, ForcedSlideSettleSeconds);
     }
 
-    private void Hold(float seconds) => holdRemaining = MathF.Max(holdRemaining, seconds);
+    private void Hold(float seconds, float steerSettleSeconds = 0f)
+    {
+        holdRemaining = MathF.Max(holdRemaining, seconds);
+        steerHoldRemaining = MathF.Max(steerHoldRemaining, seconds + steerSettleSeconds);
+        if (seconds > 0f || steerSettleSeconds > 0f)
+            Natives.PlayerInput?.Steer(null, 0f);
+    }
 
     public override void Tick(float deltaSeconds, MotionGates gates)
     {
         holdRemaining = MathF.Max(0f, holdRemaining - deltaSeconds);
+        steerHoldRemaining = MathF.Max(0f, steerHoldRemaining - deltaSeconds);
         if (!gates.Alive)
         {
             skillTravel = null;
@@ -246,8 +264,8 @@ internal sealed class PlayerMotion : CharacterMotion, INavigated
         }
         TickForcedFollow(deltaSeconds);
         if (!DebugBotControl.Enabled || gates.MovementLocked) navigator.DropUnforced();
-        navigator.Tick(deltaSeconds, held: IsHeld || gates.AnimationLocked, maxWalkSpeed: gates.MaxWalkSpeed,
-            expedience: gates.Expedience);
+        navigator.Tick(deltaSeconds, held: IsHeld || steerHoldRemaining > 0f || gates.AnimationLocked,
+            maxWalkSpeed: gates.MaxWalkSpeed, expedience: gates.Expedience);
     }
 
     // The client owns its player's position, so the walk goes in as movement input and the game

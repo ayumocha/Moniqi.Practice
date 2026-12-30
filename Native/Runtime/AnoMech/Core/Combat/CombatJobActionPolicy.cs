@@ -42,6 +42,10 @@ public static class CombatJobActionPolicy
         "DNC" => skill.HasCombo || skill.ActionId is 15989 or 15993,
         "RDM" => skill.ActionId is 7504 or 7512 or 7516 or 7527 or 7528 or 7529 or 7530 or 37002 or 37003
             or 45960 or 45961 or 45962,
+        // Healers, casters and Bard also have delayed damage impacts (e.g. Psyche 2.1s, Toxikon 1.2s,
+        // Dosis/Glare/Broil/Malefic). Acknowledge release immediately so ActionManager's native queue
+        // does not stall waiting on LastHandledActionSequence while the projectile is in flight.
+        "WHM" or "SCH" or "AST" or "SGE" or "BLM" or "SMN" or "PCT" or "BRD" => skill.Kind is "spell" or "weaponskill" or "ability",
         _ => false
     };
 

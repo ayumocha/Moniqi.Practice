@@ -403,7 +403,8 @@ internal partial class CombatParty100 : IDisposable
             {
                 if (actor is not (SimPlayer or SimNetworkPuppet { BotDriven: false }) &&
                     !(actor is SimPartyNpc seat && Plugin.Multiplayer?.IsManualRoomSeat(seat) == true)) continue;
-                if (!model.EventDue(now - lastModelUpdate.GetValueOrDefault(model, lastUpdate))) continue;
+                var localPlayerActive = actor is SimPlayer && (HasQueuedPlayerInput || pendingPlayer.Count != 0 || model.AwaitingInputResponse);
+                if (!localPlayerActive && !model.EventDue(now - lastModelUpdate.GetValueOrDefault(model, lastUpdate))) continue;
                 AdvanceModel(actor, model, now);
                 if (model.Faulted) Report(actor, 0, model.Failure ?? "Job model stopped.");
             }

@@ -75,6 +75,28 @@ internal sealed unsafe class SourceRecastMirror
                 before[i]=*pointer;
             }
             var projection=Project(jobId,snapshot,bindings,before,bindingWarnings,mnk100,party100,synced80);
+            // In local manual practice, ActionManager already drives native group 57 (cd_GCD) at
+            // frame rate using the player's equipped gear speeds and active haste statuses. Writing
+            // group 57 from periodic 100ms source snapshots can re-arm a finished GCD or snap it
+            // backward right as a queued spell pops. Keep native group 57 untouched for local manual
+            // play while still mirroring all oGCD groups.
+            if (Array.IndexOf(projection.Mapped, 57) >= 0)
+            {
+                var localSoloManual = Plugin.Game?.Mode == Game.SessionMode.Local &&
+                    Plugin.Game.Player is { } lp && !Plugin.Game.World.Party.IsBotDriven(lp);
+                var nativeRemaining = before[57].IsActive ? MathF.Max(0f, before[57].Total - before[57].Elapsed) : 0f;
+                var sourceRemaining = projection.After[57].IsActive ? MathF.Max(0f, projection.After[57].Total - projection.After[57].Elapsed) : 0f;
+                if (localSoloManual || manager->ActionQueued || MathF.Abs(nativeRemaining - sourceRemaining) <= 0.25f)
+                {
+                    var preserved = projection.After.ToArray();
+                    preserved[57] = before[57];
+                    projection = projection with
+                    {
+                        After = preserved,
+                        Mapped = projection.Mapped.Where(g => g != 57).ToArray(),
+                    };
+                }
+            }
             RecastDetail Read(int group)
             {
                 var pointer=manager->GetRecastGroupDetail(group);

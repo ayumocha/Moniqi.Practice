@@ -339,6 +339,7 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
     }
 
     private long nextPracticeNotice;
+    private long nextDeclineLog;
     private Combat.CombatActorToken? placingFairy;
     private bool? PracticeCommand(ActionType type, uint action, ref ulong targetId, Vector3? point = null)
     {
@@ -426,6 +427,7 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
     {
         if (Environment.TickCount64 >= nextPracticeNotice)
         {
+            Core.DiagnosticLog.Info($"[PracticeCommandDeclined] reason={reason}");
             Plugin.ToastGui.ShowError(reason);
             nextPracticeNotice = Environment.TickCount64 + 1200;
         }
@@ -475,6 +477,15 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
             // Queue acceptance can return true before the client issues a new request.
             if (actionType != ActionType.Action || self->LastUsedActionSequence != before)
                 PublishAction(self, actionType, actionId, adjusted, issuedTarget);
+        }
+        else if (actionType == ActionType.Action && ZoneControl.Current?.IsContained == true &&
+            Plugin.Game?.CombatSession is { Ended: false } && Environment.TickCount64 >= nextDeclineLog)
+        {
+            nextDeclineLog = Environment.TickCount64 + 150;
+            var gcd = self->GetRecastGroupDetail(57);
+            var gcdActive = gcd != null && gcd->IsActive;
+            var gcdRem = gcdActive ? MathF.Max(0f, gcd->Total - gcd->Elapsed) : 0f;
+            Core.DiagnosticLog.Info($"[PracticeButtonDeclined] button={actionId} adjusted={adjusted} lock={self->AnimationLock:F3} gcdActive={gcdActive} gcdRem={gcdRem:F3} queued={self->ActionQueued} usedSeq={self->LastUsedActionSequence} handledSeq={self->LastHandledActionSequence}");
         }
         if (actionType == ActionType.Action && ZoneControl.Current?.IsContained == true &&
             Plugin.Game?.CombatSession is { Ended: false } && (TrackedButton(actionId) || TrackedButton(adjusted)))

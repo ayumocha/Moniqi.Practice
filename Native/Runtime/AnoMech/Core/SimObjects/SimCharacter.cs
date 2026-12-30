@@ -305,7 +305,8 @@ public abstract class SimCharacter : ISimObject, IPositioned
     // Replay: ActorControl 0xF1 on the carried character, p1/p2 the quantized destination (UMAD P1
     // arrows); chained carries ~1s apart, each after the first following 0xE5 WarpEnd.
     // Sim: 0xF1 for player and bot alike; no ActorMove while it plays.
-    public void CarryTo(Vector3 destination, ushort? timeline = null) => Force(new ForcedMove.Carry(destination, timeline));
+    public void CarryTo(Vector3 destination, ushort? timeline = null, bool keepInPractice = false)
+        => Force(new ForcedMove.Carry(destination, timeline) { KeepInPractice = keepInPractice });
 
     internal void RewindTo(Vector3 destination, ushort timeline)
         => Force(new ForcedMove.Carry(destination, timeline) { KeepInPractice = true });
@@ -334,9 +335,9 @@ public abstract class SimCharacter : ISimObject, IPositioned
     // dead target releases it, which always applies.
     // Sim: player - forced-move end + approach {range, target}, which the client walks itself;
     // bot - ActorMoves of the navigator's chase.
-    public void ForceFollow(SimCharacter? target, float speed = 6f)
+    public void ForceFollow(SimCharacter? target, float speed = 6f, bool keepInPractice = false)
     {
-        if (target is null || (this.IsAlive() && !PracticeProtected))
+        if (target is null || (this.IsAlive() && (!PracticeProtected || keepInPractice)))
             Motion.Force(new ForcedMove.Follow(target.IsAlive() ? target : null, speed));
     }
 

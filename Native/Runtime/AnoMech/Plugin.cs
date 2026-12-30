@@ -90,6 +90,7 @@ public sealed class Plugin : IDalamudPlugin
     private ControlPipeServer? legacyControlPipe;
     private ClientCombatRuntime? combatRuntime;
     internal GameRuntimeControlAdapter? Controls { get; private set; }
+    internal static GameRuntimeControlAdapter? ActiveControls { get; private set; }
     internal Starlit.Stage.CardRoomController? Cards { get; private set; }
     private CombatCalibrationControl? calibrationControl;
     private DateTimeOffset nextControlPoll;
@@ -184,6 +185,8 @@ public sealed class Plugin : IDalamudPlugin
     {
         DiagnosticLog.Initialize();
         AnoMech.Core.SimObjects.DebugBotControl.Enabled = Config.BotControlsPlayer;
+        AnoMech.Scenarios.Umad.UmadPracticeDirector.Active.Mode =
+            AnoMech.Scenarios.Umad.UmadPracticeSelectionMode.SmartRotation;
 
         LogManager = new LogManager();
         if (Config.EnableEventLogging) LogManager.Open();
@@ -238,6 +241,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             CardRoomActive = () => Cards?.Busy == true
         };
+        ActiveControls = Controls;
         runtimeControl!.Attach(Controls);
     }
 
@@ -287,6 +291,7 @@ public sealed class Plugin : IDalamudPlugin
             Cards = null;
             Presentation?.Dispose();
             Presentation = null;
+            ActiveControls = null;
             calibrationControl?.Dispose();
             combatRuntime?.Dispose();
             PracticeEngines?.Dispose();

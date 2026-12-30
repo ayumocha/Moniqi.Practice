@@ -65,7 +65,9 @@ internal sealed class RaidbossLog(SimWorld world)
             "263" => (2, 0, false, 9), "271" => (2, 0, false, 10), "273" => (2, 0, false, 9),
             "M0" => (0, 0, false, 5), "M1" or "M2" or "M3" => (2, 0, false, 9),
             "M4" => (2, 3, false, 5), "M5" or "M6" => (2, 0, false, 6),
-            "M7" => (0, 0, false, 5),
+            "M7" or "M8" => (0, 0, false, 5),
+            "M9" => (3, 4, false, 6),
+            "MA" => (2, 0, false, 11),
             _ => (0, 0, false, 0)
         };
         if (fields.Length != length) return null;
@@ -140,6 +142,14 @@ internal sealed class RaidbossLog(SimWorld world)
     // Additional practice data stays in the same ordered, bounded stream as casts.
     // The desktop strips the M records before broadcasting to raidboss.
     internal void MapEffect(uint flags, byte index) => Add("M0", flags.ToString("X8"), index.ToString("X2"));
+    internal void DirectorUpdate(uint command, uint data0) => Add("M8", command.ToString("X8"), data0.ToString("X"));
+    internal void SignMark(Sign sign, uint sourceEntityId, uint targetEntityId) =>
+        Add("M9", ((int)sign).ToString(CultureInfo.InvariantCulture), sourceEntityId.ToString("X8"), targetEntityId.ToString("X8"));
+    internal void EObjBeat(SimEventObject actor, uint state, uint bitmask)
+    {
+        var p = world.Coordinates.ToGlobal(actor.Position);
+        Add("MA", actor.EntityId.ToString("X8"), actor.EObjRowId.ToString("X"), F(p.X), F(p.Z), F(p.Y), F(actor.Rotation), state.ToString("X"), bitmask.ToString("X"));
+    }
     internal void SceneActor(SimEnemy actor, bool spawn)
     {
         if (actor.BNpcBaseId == 0x233C || actor.EntityId is 0 or 0xE0000000) return;

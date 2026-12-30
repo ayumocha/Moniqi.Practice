@@ -141,4 +141,46 @@ public sealed class PlayerMovementArrivalTests
         }
         finally{player.StopMoving();DebugBotControl.Enabled=old;}
     }
+
+    [Test]
+    public void PushKeepsSteeringClearedThroughPostSlideSettleWindow()
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game();
+        game.GodMode = false;
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => 0));
+        var old = DebugBotControl.Enabled;
+        DebugBotControl.Enabled = true;
+        var player = new SimPlayer(new Coordinates(() => Vector3.Zero), ObstacleField.Empty);
+        try
+        {
+            fake.BattleCharas.Player.Position = new Vector3(-5f, 0f, 0f);
+            var destination = new Vector3(3.25f, 0f, -5.63f);
+            player.MoveTo(destination, speed: 6f);
+            player.Tick(0.01f);
+            Assert.That(fake.PlayerInput.SteerDirection, Is.Not.Null);
+
+            // Simulate a 0xE1 knockback push (like UMAD P1 trap stack: 14y in 0.70s).
+            player.Push(new Vector3(-7f, 0f, 0f), distance: 14f, durationSeconds: 0.70f, keepInPractice: true);
+            Assert.That(fake.PlayerInput.SteerDirection, Is.Null, "Steering must drop immediately when a forced push starts");
+
+            // Advance past the nominal 0.70s slide duration into the settle buffer.
+            for (var i = 0; i < 72; i++)
+                player.Tick(0.01f);
+            Assert.That(player.IsForcedMoving, Is.False, "Manual IsForcedMoving should release right after the nominal slide");
+            Assert.That(fake.PlayerInput.SteerDirection, Is.Null, "DebugBotControl steering must stay zeroed across the post-push settle margin");
+
+            // Client settles at the post-knockback landing point; once the settle margin elapses, steering resumes cleanly.
+            fake.BattleCharas.Player.Position = new Vector3(8.1f, 0f, 1.5f);
+            for (var i = 0; i < 20; i++)
+                player.Tick(0.01f);
+            Assert.That(fake.PlayerInput.SteerDirection, Is.Not.Null, "Steering should resume once the post-push settle margin expires");
+        }
+        finally
+        {
+            player.StopMoving();
+            DebugBotControl.Enabled = old;
+        }
+    }
 }

@@ -126,6 +126,21 @@ public sealed partial class CombatJobModelBridge
                 petHelper = true;
             }
         }
+        // SGE's xivintheshell module stores Eudaimonia (and fallback Pepsis / Haima expiry) on the
+        // node's HoT list via addHoTPotency, then resolves it once via resolveHealingPotency
+        // (kind="healing", periodic=null). numeric-inputs.ts only exempted KARDION, leaving
+        // Component="periodic" on these non-periodic direct heals.
+        if (healing && !periodic && !isAuto && !petHelper && job == "SGE" &&
+            potency.TryGetProperty("overTime", out var healTag) && healTag.ValueKind == JsonValueKind.String &&
+            healTag.GetString() is "EUDAIMONIA" or "PEPSIS" or "HAIMA" or "PANHAIMA")
+        {
+            for (var i = 0; i < inputs.Length; i++)
+            {
+                if (inputs[i] is { Component: "periodic", Periodic: null, PetModifier: false, Pet: null,
+                    CanDirect: false, ForceDirect: false, IndependentHitsRequired: false })
+                    inputs[i] = inputs[i] with { Component = "direct" };
+            }
+        }
         foreach(var input in inputs.Where(i=>i.Pet!=null))
         {
             if(PetProfileId==null||healing||periodic||isAuto)throw new InvalidOperationException("Unexpected pet numerical component.");

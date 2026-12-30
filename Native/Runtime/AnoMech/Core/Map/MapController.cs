@@ -232,6 +232,7 @@ public sealed class MapController
     public void DirectorUpdate(uint category, uint arg1 = 0, uint arg2 = 0, uint arg3 = 0, uint arg4 = 0, uint arg5 = 0, uint arg6 = 0)
     {
         if (!InSim(nameof(DirectorUpdate))) return;
+        if (PracticeLog is { Enabled: true } log) log.DirectorUpdate(category, arg1);
         if (Natives.Director.ProcessDirectorUpdate(category, arg1, arg2, arg3, arg4, arg5, arg6))
             AfterDirectorUpdate(category, arg1, arg2);
         else if (TryReserveRetrySlot(pendingDirectorUpdates.Count, "DirectorUpdate"))

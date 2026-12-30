@@ -85,6 +85,7 @@ public sealed class SimWorld : ISimObject, IDisposable
         Raidboss = new(this);
         SimEvents.Raidboss = Raidboss;
         Map.PracticeLog = Raidboss;
+        Party.SignMarked = (sign, sourceId, targetId) => { if (Raidboss.Enabled) Raidboss.SignMark(sign, sourceId, targetId); };
         Coordinates = new Coordinates(() => ScenarioOrigin);
         Waymarks = new SimWaymarks(Coordinates);
     }
@@ -182,9 +183,10 @@ public sealed class SimWorld : ISimObject, IDisposable
     public SimEventObject? SpawnEventObject(EventObjectSpawnConfig config)
     {
         var eo = SimEventObject.Spawn(config, Coordinates, Events);
-        if (eo != null && Raidboss.Enabled) Raidboss.SceneObject(eo);
         if (eo != null)
         {
+            eo.BeatPlayed = (target, state, bitmask) => { if (Raidboss.Enabled) Raidboss.EObjBeat(target, state, bitmask); };
+            if (Raidboss.Enabled) Raidboss.SceneObject(eo);
             children.Add(eo);
             Events.CurrentScope?.Track(eo);
         }
@@ -199,9 +201,10 @@ public sealed class SimWorld : ISimObject, IDisposable
         Func<SimCharacter, bool>? eligible = null)
     {
         var tower = SimTower.Spawn(config, Coordinates, Events, states, stateUnk, radius, Party, eligible);
-        if (tower != null && Raidboss.Enabled) Raidboss.SceneObject(tower);
         if (tower != null)
         {
+            tower.BeatPlayed = (target, state, bitmask) => { if (Raidboss.Enabled) Raidboss.EObjBeat(target, state, bitmask); };
+            if (Raidboss.Enabled) Raidboss.SceneObject(tower);
             children.Add(tower);
             Events.CurrentScope?.Track(tower);
         }

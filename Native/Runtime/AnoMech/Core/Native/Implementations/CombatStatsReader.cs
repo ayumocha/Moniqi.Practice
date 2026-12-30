@@ -148,4 +148,34 @@ public sealed unsafe class CombatStatsReader : ICombatStatsSource
         if (!Plugin.ClientState.IsLoggedIn) { reason = "The client is not logged in."; return false; }
         return true;
     }
+
+    // Reads the local player's actual equipped SkillSpeed and SpellSpeed during contained local Lv.100
+    // practice so the source job model's GCD clock stays locked to native ActionManager's recast timer.
+    internal static bool TryReadLiveLocalSpeeds(uint jobId, int level, out int skillSpeed, out int spellSpeed)
+    {
+        skillSpeed = spellSpeed = 0;
+        if (level != 100 || ZoneControl.Current?.IsContained != true ||
+            Plugin.Game?.Mode != Game.SessionMode.Local ||
+            Plugin.Framework?.IsInFrameworkUpdateThread != true ||
+            Plugin.ClientState?.IsLoggedIn != true)
+            return false;
+        if (UIState.Addresses.Instance.Value == 0) return false;
+        var ui = UIState.Instance();
+        if (ui == null) return false;
+        var state = &ui->PlayerState;
+        var local = Plugin.ObjectTable.LocalPlayer;
+        if (local == null || local.Address == 0 || !state->IsLoaded) return false;
+        var player = (BattleChara*)local.Address;
+        if (state->EntityId == 0 || state->EntityId != player->EntityId ||
+            state->CurrentClassJobId != jobId || player->ClassJob != jobId)
+            return false;
+        var effective = state->IsLevelSynced ? state->SyncedLevel : state->CurrentLevel;
+        if (effective != level || player->Level != level) return false;
+        var sks = state->Attributes[(int)PlayerAttribute.SkillSpeed];
+        var sps = state->Attributes[(int)PlayerAttribute.SpellSpeed];
+        if (sks is < 420 or > 10000 || sps is < 420 or > 10000) return false;
+        skillSpeed = sks;
+        spellSpeed = sps;
+        return true;
+    }
 }

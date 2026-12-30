@@ -30,6 +30,7 @@ public sealed partial class SimParty : ISimObject
     // The local character exists at the entrance before the player has a seat.
     private readonly ActorControl signControl = new(() => Natives.BattleCharas.LocalPlayer);
     private readonly Dictionary<Sign, (IBattleCharaProxy Target, ulong Id, object? Owner)> signs = new();
+    internal Action<Sign, uint, uint>? SignMarked { get; set; }
 
     public SimParty()
     {
@@ -423,7 +424,7 @@ public sealed partial class SimParty : ISimObject
             var target = member.ConfusedChaseHeld ? null : Find.Closest(member.Position, member);
             if (confusedChases.TryGetValue(member, out var current) && ReferenceEquals(current, target)) continue;
             confusedChases[member] = target;
-            member.ForceFollow(target);
+            member.ForceFollow(target, keepInPractice: member.ActorControl.Confused);
         }
     }
 
@@ -516,6 +517,7 @@ public sealed partial class SimParty : ISimObject
             if (other != sign && marked.Id == id.Id) ClearMark(other, placedBy);
         signControl.Mark(sign, id, placedBy);
         signs[sign] = (target, id.Id, owner);
+        SignMarked?.Invoke(sign, placedBy ?? Player?.EntityId ?? 0xE0000000u, target.EntityId);
         return true;
     }
 

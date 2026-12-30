@@ -161,9 +161,9 @@ public sealed class ActorControl
     // Retail opens it with auto-attack (ActorControlSelf 0x01: 0, 1) and a weapon draw whose p3 is
     // 1, a draw seen nowhere else, all in one frame. UNVERIFIED that the client's forced follow
     // needs either.
-    public void SetConfused(bool confused)
+    public void SetConfused(bool confused, bool keepInPractice = false)
     {
-        if (confused && ignoresControl?.Invoke() == true) return;
+        if (confused && !keepInPractice && ignoresControl?.Invoke() == true) return;
         Confused = confused;
         if (confused)
         {

@@ -85,6 +85,8 @@ public sealed class InstanceSession
         world.ScenarioOrigin = Zone.Origin;
         OpenEntranceBarrier(Zone.DutyInitData.EntranceBarrier);
         ShowEntranceEnemy();
+        if (!phaseApplied && Zone.EntrancePhase is { } entrancePhase)
+            ApplyPhase(entrancePhase);
         IsInitialized = true;
         return true;
     }

@@ -673,7 +673,27 @@ public sealed partial class CombatJobModelBridge : IDisposable
             .GetProperty("unavailableReasons").EnumerateArray().Any(value => value.ValueEquals(reason)));
         if (AllBlockedBy("not enough MP")) return "魔力不足。";
         if (AllBlockedBy("blocked by CD, animation lock or caster tax") || AllBlockedBy("blocked by secondary CD"))
+        {
+            // Let FFXIV's native ActionManager handle normal GCD rolling and approaching cooldowns
+            // (<= 1.2s) so early presses cleanly enter the native 0.50s spell-queue window without
+            // being swallowed or spamming false cooldown toasts.
+            bool WithinNativeQueueHandling(CombatJobModelAction a)
+            {
+                if (a.Availability.ValueKind != JsonValueKind.Object) return false;
+                var reasons = a.Availability.GetProperty("status").GetProperty("unavailableReasons");
+                var secondary = false;
+                foreach (var r in reasons.EnumerateArray())
+                {
+                    if (r.ValueEquals("blocked by secondary CD")) secondary = true;
+                    else if (!r.ValueEquals("blocked by CD, animation lock or caster tax")) return false;
+                }
+                if (a.Availability.TryGetProperty("timeTillAvailable", out var t) && t.TryGetSingle(out var wait) && wait <= 1.2f)
+                    return true;
+                return !secondary && a.CooldownKey == "cd_GCD";
+            }
+            if (choices.Any(WithinNativeQueueHandling)) return null;
             return "技能尚未冷却。";
+        }
         if (AllBlockedBy("not in combat (must wait for first damage application)"))
             return "该技能需要进入战斗后才能使用。";
         if (AllBlockedBy("skill requirements not satisfied"))
@@ -2082,6 +2102,8 @@ public sealed partial class CombatJobModelBridge : IDisposable
             contract.GetProperty("contract").GetString()!="source-confirmed-healing-barrier-v1"||contract.GetProperty("actionId").GetUInt32()!=actionId))
             throw new InvalidOperationException("Unrecognized source healing/barrier confirmation contract.");
         var skill = potency.GetProperty("skill").GetString()!;
+        var sgeEudaimonia = healing && !periodic && job == "SGE" &&
+            potency.TryGetProperty("overTime", out var overTimeTag) && overTimeTag.ValueEquals("EUDAIMONIA");
         friendlyOrigins.TryGetValue((skill, potency.GetProperty("sourceTime").GetDouble()), out var friends);
         if(Origin(emitted) is { } origin&&friendlySequences.TryGetValue(origin,out var roster))friends=roster;
         if(conditional!=null)friends=[conditional.Target];
@@ -2092,15 +2114,16 @@ public sealed partial class CombatJobModelBridge : IDisposable
         {if(payloadFriends.Length==0){CancelledTargets++;return false;}friends=payloadFriends;}
         if(healing&&PetCommandIdentity(potency) is{} petInput)friends=petInput.Recipients;
         if(multi!=null)friends=multi.Input.Targets;
+        if(sgeEudaimonia)friends=friendlyParty;
         if(healing&&friends.IsDefault)
             friends=potency.GetProperty("targetCount").GetInt32()==1?[singleHealingTarget??source]:friendlyParty;
         if (stellar && healing) friends = friendlyParty;
         var fieldRadius = (stellar ? CombatGroundEffectRules.Star : CombatGroundEffectRules.Salt).HealingRadius;
-        var applicationRange = stellar ? fieldRadius : healing && actionId == 24318 ? Player.PlayerTargeting.PneumaHealRadius :
+        var applicationRange = stellar ? fieldRadius : sgeEudaimonia ? 20f : healing && actionId == 24318 ? Player.PlayerTargeting.PneumaHealRadius :
             salt == null ? action.EffectiveRange : action.EffectRange;
         var applicationCentre = ground ? groundPosition : emissionActor.Position;
         var centreReach = ground ? 0 : emissionActor.HitboxRadius;
-        if (healing && !ground && !periodic && Origin(emitted) is { } healOrigin && healingCentres.TryGetValue(healOrigin, out var centre))
+        if (healing && !ground && !periodic && !sgeEudaimonia && Origin(emitted) is { } healOrigin && healingCentres.TryGetValue(healOrigin, out var centre))
         {
             if (!SameRecipientLife(healOrigin, centre) || !transport.TryRead(centre, out var anchor, out _) ||
                 anchor is not { Alive: true, Targetable: true }) return false;

@@ -36,7 +36,7 @@ public sealed partial class ClientBridgeWindow : Window, IDisposable
     private long noticeUntil;
     private long dismissedFault, copiedFault;
     private bool showFault;
-    private bool errorNotice, compact, showLimitBreak;
+    private bool errorNotice, compact, showLimitBreak, autoPullAfterReturn;
     private DutyInfo? duty;
     private long dutyRevision = -1;
     private PracticeEntry[] entries = [];
@@ -130,7 +130,7 @@ public sealed partial class ClientBridgeWindow : Window, IDisposable
         var checkSeat = action is "roomSeat" or "roomStart";
         var seat = checkSeat ? room.MyClaimedRole : null;
         var cancellingConnection = action == "leaveRoom" && RoomConnecting(room);
-        if (action == "start" && command.dutyId is "dragonsong" or "top")
+        if (action == "start" && command.dutyId is "dragonsong" or "top" or "umad")
             command.rerollOnRetry = opening == null || game.RerollOnRetry;
         pending = () =>
         {
@@ -170,6 +170,7 @@ public sealed partial class ClientBridgeWindow : Window, IDisposable
             else if (action == "leaveRoom") ResetLobby();
             else if (action is "returnToOpening" or "setInvincible" or "roomSetup") Notice(result.Message);
             else if (action == "start" && game.Opening != null) Notice(game.OpeningNotice);
+            if (!result.Succeeded && action is "returnToOpening" or "pull") autoPullAfterReturn = false;
         }
     }
 
@@ -218,12 +219,22 @@ public sealed partial class ClientBridgeWindow : Window, IDisposable
         if (game.Zone == null || inRoom && !mp.IsRunning && mp.IsLan && game.ZoneReady &&
             game.Mode is SessionMode.Host or SessionMode.Peer)
         {
+            autoPullAfterReturn = false;
             DrawLobby(controls, mp, busy);
             DrawNotice();
             return;
         }
         var counting = PullCountdown.Remaining(game);
         var countingDown = counting is > 0 || opening?.Requested == true;
+        if (autoPullAfterReturn && !inRoom && !busy && active == null && !countingDown && opening != null && game.CanPull)
+        {
+            autoPullAfterReturn = false;
+            Send("pull");
+        }
+        else if (autoPullAfterReturn && (inRoom || countingDown))
+        {
+            autoPullAfterReturn = false;
+        }
         var waiting = active == null && !countingDown;
         var ready = game.ZoneReady;
         if (!inRoom && game.Zone == ActionLabZone.Instance)
@@ -286,18 +297,49 @@ public sealed partial class ClientBridgeWindow : Window, IDisposable
         }
         else if (countingDown)
         {
-            var label = counting is > 0 ? $"开战倒计时  {PullCountdown.DisplaySeconds(counting.Value)} 秒" : "等待开战";
-            if (Button("cancel", PracticeIcon.Countdown, label + (owner ? "   ·   取消" : "   ·   请求重开"), Width,
-                owner ? "停止倒计时并返回本次选择的开场。" : "请求房主停止倒计时，让全队回到所选开局。",
-                !owner && (!mp.IsConnected || mp.MyClaimedRole == null), Enabled))
+            var remainingLabel = counting is > 0 ? $"{PullCountdown.DisplaySeconds(counting.Value)} 秒" : "…";
+            var canPullNow = owner && !inRoom && game.LastRun?.AttackPull != null;
+            if (canPullNow)
             {
-                if (owner) Send("returnToOpening");
-                else confirm = "returnToOpening";
+                if (Button("pullNow", PracticeIcon.Ready, $"立即开战 ({remainingLabel})", Half,
+                    "跳过剩余倒计时，直接进入战斗。", color: Primary))
+                    pending = () => game.LastRun?.AttackPull?.Invoke();
+                ImGui.SameLine();
+                if (Button("cancel", PracticeIcon.Countdown, "取消倒计时", Half,
+                    "停止倒计时并返回本次选择的开场。", color: Enabled))
+                    Send("returnToOpening");
+            }
+            else
+            {
+                var label = counting is > 0 ? $"开战倒计时  {PullCountdown.DisplaySeconds(counting.Value)} 秒" : "等待开战";
+                if (Button("cancel", PracticeIcon.Countdown, label + (owner ? "   ·   取消" : "   ·   请求重开"), Width,
+                    owner ? "停止倒计时并返回本次选择的开场。" : "请求房主停止倒计时，让全队回到所选开局。",
+                    !owner && (!mp.IsConnected || mp.MyClaimedRole == null), Enabled))
+                {
+                    if (owner) Send("returnToOpening");
+                    else confirm = "returnToOpening";
+                }
             }
         }
         else if (active != null)
         {
-            if (Button("retry", PracticeIcon.Reset, training ? "结束木人练习" : owner ? "返回开局" : "请求返回开局", Width,
+            if (!inRoom && !training && game.ManualPulls && game.LastRun?.Interactive == true)
+            {
+                if (Button("quickRetry", PracticeIcon.Reset, "一键重开", Half,
+                    "直接结束本轮并立刻重新拉起倒计时，无需二次确认。", color: Primary))
+                {
+                    autoPullAfterReturn = true;
+                    Send("returnToOpening");
+                }
+                ImGui.SameLine();
+                if (Button("retry", PracticeIcon.Party, "返回准备", Half,
+                    "结束本轮，回到选阶段与准备界面（不自动开战）。"))
+                {
+                    autoPullAfterReturn = false;
+                    Send("returnToOpening");
+                }
+            }
+            else if (Button("retry", PracticeIcon.Reset, training ? "结束木人练习" : owner ? "返回开局" : "请求返回开局", Width,
                 owner ? "结束本轮，返回所选开场。" : "请求房主让全队回到所选开局，保留房间与席位。",
                 !owner && (!mp.IsConnected || mp.MyClaimedRole == null)))
                 confirm = inRoom ? "returnToOpening" : training || !game.ManualPulls || game.LastRun?.Interactive != true ? "reset" : "returnToOpening";
@@ -374,7 +416,9 @@ public sealed partial class ClientBridgeWindow : Window, IDisposable
             game.Zone == Scenarios.Top.TopZone.Instance || game.Zone == Scenarios.Tea.TeaZone.Instance) ? preview : null;
 
     private void SelectEntry(PracticeEntry entry) =>
-        Send("start", phase: entry.Id, seed: Plugin.Game.Opening?.Parameters.Seed ?? Random.Shared.Next());
+        Send("start", phase: entry.Id, seed: Plugin.Game.RerollOnRetry
+            ? Random.Shared.Next(1, int.MaxValue)
+            : Plugin.Game.Opening?.Parameters.Seed ?? Random.Shared.Next(1, int.MaxValue));
 
     private void DrawTopP5Strategy(Game game, GameRuntimeControlAdapter controls, bool disabled)
     {
@@ -459,13 +503,52 @@ public sealed partial class ClientBridgeWindow : Window, IDisposable
         var cooldown = CooldownLabel(controls.MedicineCooldown);
         var gap = 4 * ImGuiHelpers.GlobalScale;
         var inPull = room && (active || game.Opening?.Requested == true);
+        var medicineTip = ai ? "托管时由 AI 管理爆发药。" : !active || medicine == 0 ? "等待职业战斗模型就绪。" :
+            game.Paused ? "暂停中" : "使用当前职业的练习爆发药，不消耗背包物品。";
+        if (cooldown.Length > 0) medicineTip = $"爆发药冷却  {cooldown}\n" + medicineTip;
+        var canToggle = room ? mp.CanChangeLiveSeatAi && mp.OwnAiConfirmed : ai || controls.CanEnableLocalAi;
+
+        if (!room && !compact)
+        {
+            var colW = MathF.Floor((Width - 2 * gap) / 3);
+            var colLast = Width - colW * 2 - 2 * gap;
+            if (Button("potion", PracticeIcon.Medicine, cooldown.Length > 0 ? cooldown : "爆发药", colW, medicineTip,
+                !active || ai || medicine == 0 || game.Paused || cooldown.Length > 0, item: medicine, timer: cooldown.Length > 0))
+                Send("medicine");
+            ImGui.SameLine(0, gap);
+            if (Button("ai", PracticeIcon.Assist, "AI 托管", colW,
+                "AI 托管" + (ai ? "  ·  已开启" : "") + "\n" + (canToggle ? "切换自己座位的 AI 控制。" : "请在准备阶段开启。"),
+                !canToggle, ai ? Enabled : Base, fallback: "AI"))
+                Send("setPlayerAi", !ai);
+            ImGui.SameLine(0, gap);
+            if (Button("god", PracticeIcon.Invincible, "无敌", colLast,
+                "无敌练习" + (game.GodMode ? "  ·  已开启" : "") + "\n防止死亡，仍然记录失误并保留机制击退。",
+                false, game.GodMode ? Enabled : Base, fallback: "盾"))
+                Send("setInvincible", !game.GodMode);
+
+            var briefOn = game.World.Teaching.BriefEnabled;
+            if (Button("brief", PracticeIcon.Briefing, "简述", colW,
+                "机制简述" + (briefOn ? "  ·  已开启" : "") + "\n在顶部显示与自己相关的机制简短提示。",
+                false, briefOn ? Enabled : Base, fallback: "简"))
+                Send("setBriefing", !briefOn);
+            ImGui.SameLine(0, gap);
+            var teachOn = game.World.Teaching.Enabled;
+            if (Button("teach", PracticeIcon.Teaching, "教学", colW,
+                "机制教学" + (teachOn ? "  ·  已开启" : "") + "\n显示场地教学标记、复盘与点名训练器（F9 暂停/继续）。",
+                false, teachOn ? Enabled : Base, fallback: "教"))
+                Send("setTeaching", !teachOn);
+            ImGui.SameLine(0, gap);
+            if (Button("exit", PracticeIcon.Leave, "回旅馆", colLast,
+                "返回旅馆\n点击后需要再次确认。", false, Base, fallback: "退"))
+                confirm = "leave";
+            DrawLimitBreak(game, controls, room, gap);
+            return;
+        }
+
         int count = compact || room ? 1 : 5;
         var working = Width - count * gap;
         var width = MathF.Floor((working - MathF.Min(working * .42f, 4.65f * Em)) / count);
         var medicineWidth = working - width * count;
-        var medicineTip = ai ? "托管时由 AI 管理爆发药。" : !active || medicine == 0 ? "等待职业战斗模型就绪。" :
-            game.Paused ? "暂停中" : "使用当前职业的练习爆发药，不消耗背包物品。";
-        if (cooldown.Length > 0) medicineTip = $"爆发药冷却  {cooldown}\n" + medicineTip;
         if (Button("potion", PracticeIcon.Medicine, cooldown.Length > 0 ? cooldown : "药", medicineWidth, medicineTip,
             !active || ai || medicine == 0 || game.Paused || cooldown.Length > 0, item: medicine, timer: cooldown.Length > 0))
             Send("medicine");
@@ -477,7 +560,6 @@ public sealed partial class ClientBridgeWindow : Window, IDisposable
             return Button(id, icon, compact || room && id == "ai" ? name : "", width, name + state + "\n" + tip, disabled,
                 on ? Enabled : Base, fallback: fallback);
         }
-        var canToggle = room ? mp.CanChangeLiveSeatAi && mp.OwnAiConfirmed : ai || controls.CanEnableLocalAi;
         if (Tool("ai", PracticeIcon.Assist, "AI", "AI 托管", canToggle ? "切换自己座位的 AI 控制。" :
             room ? "请等待开战和座位同步。" : "请在准备阶段开启。", ai, !canToggle)) Send("setPlayerAi", !ai);
         if (room)

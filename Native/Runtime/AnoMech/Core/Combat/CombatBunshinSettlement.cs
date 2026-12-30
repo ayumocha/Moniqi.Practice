@@ -92,14 +92,16 @@ public static class CombatBunshinSettlement
             var set = gear.RaidSet!;
             var owner = new CombatPetOwnerStats(30, set.OwnerBase, set.BeforeParty, set.BeforeParty * 5 / 100);
             var baseline = CombatGear100.Numeric(gear);
-            if (weapon != CombatGear100.Weapon(gear) || input.Attributes != gear.Hits ||
+            var expectedHits = gear.Hits with { SkillSpeed = input.Attributes.SkillSpeed, SpellSpeed = input.Attributes.SpellSpeed };
+            if (weapon != CombatGear100.Weapon(gear) || input.Attributes != expectedHits ||
                 !CombatPetSettlement.OwnerMatches(p, owner, primaryPercent) ||
                 p != (baseline with { MainStat = p.MainStat, Source = p.Source }))
                 throw new InvalidOperationException("Bunshin lost the selected raid equipment.");
             var race = set.OwnerBase - p.BaseMain * p.WeaponJobModifier / 100;
             return Calculate(p, set.BeforeParty, owner.PartyBonus, race, input, rolls, medicine, primaryPercent);
         }
-        if (primaryPercent != 100 || !RecordedOwner(p, weapon) || input.Attributes != new CombatHitAttributes(3114, 2010, 2380, 420, 420))
+        var expected735 = new CombatHitAttributes(3114, 2010, 2380, input.Attributes.SkillSpeed, input.Attributes.SpellSpeed);
+        if (primaryPercent != 100 || !RecordedOwner(p, weapon) || input.Attributes != expected735)
             throw new InvalidOperationException("Bunshin requires the recorded Ninja owner and weapon.");
         return Calculate(p, 4927, 246, 0, input, rolls, medicine);
     }

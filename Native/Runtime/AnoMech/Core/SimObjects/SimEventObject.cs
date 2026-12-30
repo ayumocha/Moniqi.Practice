@@ -83,7 +83,13 @@ public class SimEventObject : ISimObject, IPositioned
 
     public void DirectorEObjMod(uint state) => obj?.ActorControl(106, state);
 
-    public void PlayBeat(uint state, uint bitmask) => obj?.ActorControl(413, state, bitmask);
+    internal Action<SimEventObject, uint, uint>? BeatPlayed { get; set; }
+
+    public void PlayBeat(uint state, uint bitmask)
+    {
+        obj?.ActorControl(413, state, bitmask);
+        BeatPlayed?.Invoke(this, state, bitmask);
+    }
 
     public virtual void Tick(float deltaSeconds)
     {

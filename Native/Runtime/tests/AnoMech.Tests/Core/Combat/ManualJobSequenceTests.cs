@@ -44,7 +44,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
 
 public sealed partial class FruPartyCombatTests
 {
-    [TestCase("PLD")] [TestCase("DRK")] [TestCase("AST")] [TestCase("SCH")]
+    [TestCase("PLD")] [TestCase("DRK")] [TestCase("AST")] [TestCase("SCH")] [TestCase("SGE")]
     [TestCase("NIN")] [TestCase("RPR")] [TestCase("SAM")] [TestCase("MNK")] [TestCase("VPR")]
     [TestCase("WAR")] [TestCase("GNB")] [TestCase("DRG")] [TestCase("MCH")] [TestCase("DNC")] [TestCase("RDM")]
     public void EdenManualJobSequence(string job)
@@ -346,6 +346,92 @@ internal static class ManualJobSequence
                 Use(16546, self: true);
                 Assert.That(hits.Any(h => h.ActionId == 16547 && h.NativeEmitterEntityId == seraph && h.State == "applied"), Is.True, model.PetCommandReason);
                 break;
+            case "SGE":
+                // Immediate release acknowledgement on delayed-impact Sage attacks (Dosis III, Phlegma III, Psyche)
+                // plus native-friendly early-press queueing without false cooldown blocks.
+                Use(24312, continuation: false, queueNext: .45f);
+                Assert.That(model.ManualButtonBlock(24312), Is.Null, "Rolling GCD must not be blocked before native queue window");
+                Assert.That(model.ManualButtonBlock(24313), Is.Null, "Charged GCD with stacks must not be blocked while GCD rolls");
+                Use(24313, continuation: false, queued: true);
+                Use(37033, continuation: false);
+                Use(24290, self: true, queueNext: .25f);
+                Use(37034, self: true, queued: true);
+                // Philosophia (37035) grants Eudaimonia (3899): subsequent spells emit an extra direct
+                // party heal stored via addHoTPotency("EUDAIMONIA") and must settle without faulting.
+                Use(37035, self: true);
+                advance(2.1f);
+                Assert.That(model.Resource("EUDAIMONIA"), Is.GreaterThan(0), "Eudaimonia should be active after Philosophia application");
+                var healsBefore = model.SettledDirectHeals;
+                Use(24290, self: true);
+                Use(37034, self: true);
+                advance(1.5f);
+                Assert.That(model.Faulted, Is.False, () => $"Eukrasian Prognosis II under Eudaimonia faulted: {model.Failure}");
+                Assert.That(model.SettledDirectHeals, Is.GreaterThan(healsBefore), "Eudaimonia must settle direct party heals");
+                Use(24312, continuation: false);
+                advance(1.5f);
+                Assert.That(model.Faulted, Is.False, () => $"Dosis III under Eudaimonia faulted: {model.Failure}");
+                Use(24290, self: true);
+                Use(24291, self: true);
+                advance(1.5f);
+                Assert.That(model.Faulted, Is.False, () => $"Single-target Eukrasian Diagnosis under Eudaimonia faulted: {model.Failure}");
+                Use(24313, continuation: false);
+                advance(1.5f);
+                Assert.That(model.Faulted, Is.False, () => $"Phlegma III under Eudaimonia faulted: {model.Failure}");
+                break;
         }
+    }
+}
+
+public sealed partial class FruPartyCombatTests
+{
+    [TestCase("SGE", 420, 1280, 24312u, 2.43)]
+    [TestCase("NIN", 980, 420, 2240u, 2.46)]
+    public void LiveSpeedOverrideBuildsValidLv100RaidModelAndMatchesEquippedGcd(
+        string jobKey, int liveSks, int liveSps, uint gcdActionId, double maxExpectedGcd)
+    {
+        var identity = CombatJobCatalog.Jobs.Single(j => j.Key == jobKey);
+        var synced = CombatSyncedJob.Preset100(identity, player: true, CombatJobSync.Level100Raid790V1);
+
+        var fake = FakeGame.Install();
+        fake.BattleCharas.Player.ClassJob = (byte)identity.JobId;
+        fake.BattleCharas.Player.Level = 100;
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        game.ZoneIn(FruZone.Instance, SessionMode.Local);
+        var arena = new Training();
+        game.StartScenario(new(arena, FruRecordedParty.Create(), null, 0, 1079));
+        fake.Frame(.04f, game.Tick);
+
+        using var engine = new EmbeddedJobEngine();
+        var data = CombatJobSync.Level100Raid790V1.Rules(CombatJobNativeData.LoadEmbedded());
+        var transport = new OwnedWorldCombatTransport(game.World, Guid.NewGuid(), () => 1, () => true, () => true)
+        {
+            JobSync = CombatJobSync.Level100Raid790V1
+        };
+        Assert.That(transport.TryBind(game.Player!, out var sourceToken), Is.True);
+        var boss = game.World.Children.OfType<SimEnemy>().First(e => e.Targetable);
+        boss.SetPosition(new Vector3(1, 0, 0));
+
+        var sessionId = $"live-speed-{jobKey}";
+        using var bridge = synced.Create(
+            engine.Dispatch,
+            transport,
+            id => Natives.Data.Action(id) is { } row ? new CombatJobActionMetadata(id, row.Range, (byte)row.AttackType) : null,
+            _ => { },
+            sessionId,
+            sourceToken!,
+            data,
+            localPlayer: true,
+            ch => game.World.Stream("live-speed:" + ch),
+            () => engine.SessionRevision(sessionId),
+            explicitLiveSpeeds: (liveSks, liveSps));
+
+        Assert.That(bridge.Faulted, Is.False, bridge.Failure);
+        var action = bridge.Actions(gcdActionId).FirstOrDefault(a => a.ActionId == gcdActionId);
+        Assert.That(action, Is.Not.Null);
+        Assert.That(action!.RecastSeconds, Is.LessThanOrEqualTo(maxExpectedGcd),
+            $"Expected live-overridden {jobKey} GCD <= {maxExpectedGcd}s, got {action.RecastSeconds:F3}s");
     }
 }
