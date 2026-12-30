@@ -116,6 +116,9 @@ public sealed class UmadP5FullAi : IScenarioAi<UmadP5FullState>
     private float innerRing = InnerFallback;
 
     public void Run(UmadP5FullState state, SimWorld world)
+        => Run(state, world, 0f, float.MaxValue);
+
+    internal void Run(UmadP5FullState state, SimWorld world, float timeShift, float endFightTime)
     {
         exaState = state.Exaflares;
         exaWorld = world;
@@ -130,10 +133,30 @@ public sealed class UmadP5FullAi : IScenarioAi<UmadP5FullState>
         var tExa = t0 + UmadP5FullScenario.ExaflaresBaseSec;
         var tOrch2 = t0 + UmadP5FullScenario.Orchestra2BaseSec;
 
-        ai.Move(0.1f, () => AiMove.All(new Vector2(0f, 4.5f)), jitter: 0.6f);
-        ai.Move(t0 + 0.5f, () => AiMove.Create(RoleStackSpots).NaturalOrder(), jitter: 0.45f, sprint: true);
+        void Move(float fightTime, Func<IAiMove> move, float jitter = 0f, bool sprint = false)
+        {
+            if (timeShift > 0f && (fightTime < timeShift || fightTime > endFightTime)) return;
+            ai.Move(MathF.Max(0.1f, fightTime - timeShift), move, jitter: jitter, sprint: sprint);
+        }
 
-        ai.Move(tFlood + UmadP5FloodScenario.FirstTelegraphAt, () => ClumpAt(QuadrantAt(state.Flood, 0)), jitter: 0f, sprint: true);
+        void EventAt(float fightTime, Action action)
+        {
+            if (timeShift > 0f && (fightTime < timeShift || fightTime > endFightTime)) return;
+            world.Events.Add(MathF.Max(0.1f, fightTime - timeShift), action);
+        }
+
+        if (timeShift > 0f)
+        {
+            if (timeShift >= t0 + 145f)
+                ai.Move(0.15f, () => AiMove.All(ForsakenSafeSpots[0]), jitter: 0.40f);
+            else
+                ai.Move(0.15f, () => AiMove.Create(RoleStackSpots).NaturalOrder(), jitter: 0.45f);
+        }
+
+        Move(0.1f, () => AiMove.All(new Vector2(0f, 4.5f)), jitter: 0.6f);
+        Move(t0 + 0.5f, () => AiMove.Create(RoleStackSpots).NaturalOrder(), jitter: 0.45f, sprint: true);
+
+        Move(tFlood + UmadP5FloodScenario.FirstTelegraphAt, () => ClumpAt(QuadrantAt(state.Flood, 0)), jitter: 0f, sprint: true);
 
         for (var tick = 1; tick < UmadP5FloodScenario.TickCount; tick++)
         {
@@ -144,60 +167,61 @@ public sealed class UmadP5FullAi : IScenarioAi<UmadP5FullState>
                 + UmadP5FloodScenario.FirstTelegraphAt
                 + (tick - 1) * UmadP5FloodScenario.TelegraphStagger
                 + UmadP5FloodScenario.ResolveDelayAfterTelegraph;
-            world.Events.Add(previousResolve + DepartAfterResolve, () => MoveToQuadrant(world, quadrant));
+            EventAt(previousResolve + DepartAfterResolve, () => MoveToQuadrant(world, quadrant));
         }
 
         ScheduleOrchestraAi(
-            ai, world, tOrch1,
+            Move, EventAt, world, tOrch1,
             state.Orchestra1Wave1Holy,
             preMoveAt: t0 + 30.2f);
 
-        world.Events.Add(tCel + 7.60f, () => PlaceCelestriadSet(world, state.Celestriad, 0, half: 0f));
-        world.Events.Add(tCel + 11.20f, () => PlaceCelestriadSet(world, state.Celestriad, 0, HalfFor(state.Celestriad, 0)));
-        world.Events.Add(tCel + 15.50f, () => PlaceCelestriadSet(world, state.Celestriad, 1, half: 0f));
-        world.Events.Add(tCel + 21.50f, () => PlaceCelestriadSet(world, state.Celestriad, 2, half: 0f));
-        world.Events.Add(tCel + 23.30f, () => PlaceCelestriadSet(world, state.Celestriad, 2, HalfFor(state.Celestriad, 2)));
-        ai.Move(tCel + 28.50f, () => AiMove.Create(RoleStackSpots).NaturalOrder(), jitter: 0.45f, sprint: true);
+        EventAt(tCel + 7.60f, () => PlaceCelestriadSet(world, state.Celestriad, 0, half: 0f));
+        EventAt(tCel + 11.20f, () => PlaceCelestriadSet(world, state.Celestriad, 0, HalfFor(state.Celestriad, 0)));
+        EventAt(tCel + 15.50f, () => PlaceCelestriadSet(world, state.Celestriad, 1, half: 0f));
+        EventAt(tCel + 21.50f, () => PlaceCelestriadSet(world, state.Celestriad, 2, half: 0f));
+        EventAt(tCel + 23.30f, () => PlaceCelestriadSet(world, state.Celestriad, 2, HalfFor(state.Celestriad, 2)));
+        Move(tCel + 28.50f, () => AiMove.Create(RoleStackSpots).NaturalOrder(), jitter: 0.45f, sprint: true);
 
         for (var n = 0; n < 6; n++)
         {
             var waveIndex = n;
             var safeMove = waveIndex == 0 ? 2.0f : ExaWaveStart[waveIndex] + 1.7f + BloomDelay;
-            world.Events.Add(tExa + safeMove, () => PlaceExaflareWave(waveIndex));
+            EventAt(tExa + safeMove, () => PlaceExaflareWave(waveIndex));
         }
 
-        world.Events.Add(tExa + 22.75f, () =>
+        EventAt(tExa + 22.75f, () =>
         {
             spreadPhase = true;
             innerRing = ResolveInnerRing();
             Array.Clear(relaxMoving);
         });
-        world.Events.Add(tExa + 25.09f, () => spreadPhase = false);
+        EventAt(tExa + 25.09f, () => spreadPhase = false);
         state.Exaflares.SpreadTick = RelaxStep;
 
         ScheduleOrchestraAi(
-            ai, world, tOrch2,
+            Move, EventAt, world, tOrch2,
             state.Orchestra2Wave1Holy,
             preMoveAt: tExa + 25.60f);
 
-        ai.Move(t0 + 150.0f, () => AiMove.All(ForsakenSafeSpots[0]), jitter: 0.40f, sprint: true);
-        ai.Move(t0 + 160.15f, () => AiMove.All(ForsakenSafeSpots[1]), jitter: 0.40f, sprint: true);
-        ai.Move(t0 + 168.35f, () => AiMove.All(ForsakenSafeSpots[2]), jitter: 0.40f, sprint: true);
-        ai.Move(t0 + 176.50f, () => AiMove.All(ForsakenSafeSpots[3]), jitter: 0.40f, sprint: true);
-        ai.Move(t0 + 184.65f, () => AiMove.All(ForsakenSafeSpots[4]), jitter: 0.40f, sprint: true);
+        Move(t0 + 150.0f, () => AiMove.All(ForsakenSafeSpots[0]), jitter: 0.40f, sprint: true);
+        Move(t0 + 160.15f, () => AiMove.All(ForsakenSafeSpots[1]), jitter: 0.40f, sprint: true);
+        Move(t0 + 168.35f, () => AiMove.All(ForsakenSafeSpots[2]), jitter: 0.40f, sprint: true);
+        Move(t0 + 176.50f, () => AiMove.All(ForsakenSafeSpots[3]), jitter: 0.40f, sprint: true);
+        Move(t0 + 184.65f, () => AiMove.All(ForsakenSafeSpots[4]), jitter: 0.40f, sprint: true);
     }
 
     private static void ScheduleOrchestraAi(
-        AiManager ai,
+        Action<float, Func<IAiMove>, float, bool> move,
+        Action<float, Action> eventAt,
         SimWorld world,
         float tOrch,
         IReadOnlyList<PartyRole> wave1Holy,
         float preMoveAt)
     {
-        ai.Move(preMoveAt, () => AiMove.Create(OrchestraWave1Spots).NaturalOrder(), jitter: 0.25f, sprint: true);
-        ai.Move(tOrch + 6.35f, () => BuildOrchestraWave2Move(wave1Holy), jitter: 0.20f, sprint: true);
-        world.Events.Add(tOrch + 9.50f, () => MoveOrchestraWave3(world));
-        ai.Move(tOrch + 13.10f, () => AiMove.Create(RoleStackSpots).NaturalOrder(), jitter: 0.45f, sprint: true);
+        move(preMoveAt, () => AiMove.Create(OrchestraWave1Spots).NaturalOrder(), 0.25f, true);
+        move(tOrch + 6.35f, () => BuildOrchestraWave2Move(wave1Holy), 0.20f, true);
+        eventAt(tOrch + 9.50f, () => MoveOrchestraWave3(world));
+        move(tOrch + 13.10f, () => AiMove.Create(RoleStackSpots).NaturalOrder(), 0.45f, true);
     }
 
     private static IAiMove BuildOrchestraWave2Move(IReadOnlyList<PartyRole> wave1Holy)
@@ -222,9 +246,17 @@ public sealed class UmadP5FullAi : IScenarioAi<UmadP5FullState>
         {
             if (!tank.IsAlive()) continue;
             if (tank.HasStatus(StatusId.OrchestraFlareStatus))
-                tank.MoveTo(new Vector3(0.0f, 0f, -18.5f), FloodMoveSpeed);
+            {
+                var dest = new Vector3(0.0f, 0f, -18.5f);
+                if (tank is SimPlayer sp) world.Teaching.Point(sp.Role, dest, world.Events.Elapsed + 4.0f, "核爆T去A最北场边");
+                tank.MoveTo(dest, FloodMoveSpeed);
+            }
             else if (tank.HasStatus(StatusId.OrchestraHolyStatus))
-                tank.MoveTo(new Vector3(0.0f, 0f, -8.6f), FloodMoveSpeed);
+            {
+                var dest = new Vector3(0.0f, 0f, -8.6f);
+                if (tank is SimPlayer sp) world.Teaching.Point(sp.Role, dest, world.Events.Elapsed + 4.0f, "神圣T在A开无敌");
+                tank.MoveTo(dest, FloodMoveSpeed);
+            }
         }
 
         Vector3[] southSpots =
@@ -241,7 +273,9 @@ public sealed class UmadP5FullAi : IScenarioAi<UmadP5FullState>
         {
             var bot = world.Party.Get((PartyRole)i);
             if (bot is null || !bot.IsAlive()) continue;
-            bot.MoveTo(southSpots[i - 2], FloodMoveSpeed);
+            var dest = southSpots[i - 2];
+            if (bot is SimPlayer sp) world.Teaching.Point(sp.Role, dest, world.Events.Elapsed + 4.0f, "去C点躲25m核爆");
+            bot.MoveTo(dest, FloodMoveSpeed);
         }
     }
 
@@ -268,6 +302,8 @@ public sealed class UmadP5FullAi : IScenarioAi<UmadP5FullState>
         foreach (var pk in picks)
         {
             var dest = FromCritPerp(pk.Crit, pk.Perp, leftWave);
+            if (pk.Bot is SimPlayer sp)
+                exaWorld.Teaching.Point(sp.Role, dest, exaWorld.Events.Elapsed + 3.2f, $"地火第{n + 1}波安全带");
             pk.Bot.MoveTo(dest, DodgeSpeed);
         }
     }
@@ -456,7 +492,9 @@ public sealed class UmadP5FullAi : IScenarioAi<UmadP5FullState>
         {
             var bot = world.Party.Get(slot);
             if (bot is null || !bot.IsAlive()) continue;
-            bot.MoveTo(ClumpSpot(quadrant, slot), FloodMoveSpeed);
+            var dest = ClumpSpot(quadrant, slot);
+            if (bot is SimPlayer sp) world.Teaching.Point(sp.Role, dest, world.Events.Elapsed + 4.5f, "洪水2穿1安全象限");
+            bot.MoveTo(dest, FloodMoveSpeed);
         }
     }
 
@@ -493,14 +531,15 @@ public sealed class UmadP5FullAi : IScenarioAi<UmadP5FullState>
 
             var towers = group.ToArray();
             for (var i = 0; i < towers.Length; i++)
-                PlaceAtTower(party, towers[i], i == 0 ? debuffedRoles : freeRoles, half);
+                PlaceAtTower(world, party, towers[i], i == 0 ? debuffedRoles : freeRoles, half);
         }
     }
 
-    private static void PlaceAtTower(SimParty party, CelestriadTower tower, IReadOnlyList<PartyRole> roles, float half)
+    private static void PlaceAtTower(SimWorld world, SimParty party, CelestriadTower tower, IReadOnlyList<PartyRole> roles, float half)
     {
         var inward = Vector3.Normalize(-tower.Position);
         var lateral = new Vector3(-inward.Z, 0f, inward.X);
+        var label = half > 0f ? "踩塔(内半圈·躲月环)" : half < 0f ? "踩塔(外半圈·躲钢铁)" : "踩双人塔";
 
         for (var i = 0; i < roles.Count; i++)
         {
@@ -509,6 +548,7 @@ public sealed class UmadP5FullAi : IScenarioAi<UmadP5FullState>
 
             var side = i == 0 ? -1f : 1f;
             var dest = tower.Position + lateral * (side * CelestriadPairOffset) + inward * (half * CelestriadHalfOffset);
+            if (bot is SimPlayer sp) world.Teaching.Point(sp.Role, dest, world.Events.Elapsed + 6.5f, label);
             bot.MoveTo(dest, CelestriadMoveSpeed);
         }
     }

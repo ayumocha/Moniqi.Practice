@@ -17,8 +17,15 @@ using static AnoMech.Scenarios.Umad.UmadConstants;
 
 namespace AnoMech.Scenarios.Umad.P5Full;
 
-internal sealed class UmadP5FullScenario(bool transition) : IUmadStage, IUmadTankTarget
+internal sealed class UmadP5FullScenario(bool transition, int drillSliceIndex = 0) : IUmadStage, IUmadTankTarget
 {
+    private readonly UmadDrillSliceSpec drillSpec = UmadPracticeDirector.GetSliceSpec(5, transition ? 0 : drillSliceIndex);
+    public bool IsDrillSlice => !transition && !drillSpec.IsFull;
+    public float DrillCompleteAt => IsDrillSlice ? MathF.Max(4f, drillSpec.EndFightTime - drillSpec.ShiftSeconds) : 219.96f;
+    public UmadDrillSliceSpec DrillSpec => drillSpec;
+    private float DrillShift => IsDrillSlice ? drillSpec.ShiftSeconds : 0f;
+    private float DrillEndFightTime => IsDrillSlice ? drillSpec.EndFightTime : float.MaxValue;
+
     public const float PreTargetableDurationSec = 29.99f;
     internal const float FloodBaseSec = 18.64f;
     internal const float Orchestra1BaseSec = 32.83f;
@@ -30,18 +37,28 @@ internal sealed class UmadP5FullScenario(bool transition) : IUmadStage, IUmadTan
     public void PlanDefense(UmadDefenseAi plan)
     {
         defensePlan = plan;
+        void PlanBoth(float at, TankDefense def)
+        {
+            if (IsDrillSlice && (at < DrillShift || at > DrillEndFightTime)) return;
+            plan.Both(at - DrillShift, def);
+        }
+        void PlanGroup(float at)
+        {
+            if (IsDrillSlice && (at < DrillShift || at > DrillEndFightTime)) return;
+            plan.Group(at - DrillShift);
+        }
         foreach (var at in roleStacks)
-            plan.Both(preTargetable + at, TankDefense.Shared);
+            PlanBoth(preTargetable + at, TankDefense.Shared);
         foreach (var start in new[] { Orchestra1BaseSec, Orchestra2BaseSec })
         {
-            plan.Both(preTargetable + start + 5.88f, TankDefense.Heavy);
-            plan.Both(preTargetable + start + 9.05f, TankDefense.Shared);
-            plan.Group(preTargetable + start + 5.88f);
+            PlanBoth(preTargetable + start + 5.88f, TankDefense.Heavy);
+            PlanBoth(preTargetable + start + 9.05f, TankDefense.Shared);
+            PlanGroup(preTargetable + start + 5.88f);
         }
         foreach (var wave in ForsakenWaves)
         {
-            plan.Group(preTargetable + wave.WaveTime);
-            plan.Group(preTargetable + wave.WaveTime + 5.10f);
+            PlanGroup(preTargetable + wave.WaveTime);
+            PlanGroup(preTargetable + wave.WaveTime + 5.10f);
         }
     }
 
@@ -140,7 +157,12 @@ internal sealed class UmadP5FullScenario(bool transition) : IUmadStage, IUmadTan
     }
 
     private void AtIntro(float t, Action action) => world.Events.Add(t, action);
-    private void AtCombat(float t, Action action) => world.Events.Add(preTargetable + t, action);
+    private void AtCombat(float t, Action action)
+    {
+        var abs = preTargetable + t;
+        if (IsDrillSlice && (abs < DrillShift || abs > DrillEndFightTime)) return;
+        world.Events.Add(abs - DrillShift, action);
+    }
 
     public IReadOnlyList<SimEnemy> Bosses => kefka is null ? [] : [kefka];
 
@@ -154,25 +176,38 @@ internal sealed class UmadP5FullScenario(bool transition) : IUmadStage, IUmadTan
         activeTrapCenters.Clear();
         Array.Clear(trapCooldown);
         preTargetable = transition ? PreTargetableDurationSec : 0f;
+        UmadPracticeDirector.Active.ApplyP5(options, world);
         state = new UmadP5FullState(world, options, preTargetable);
+        UmadPracticeDirector.Active.ObserveP5(state, party.PlayerRole);
 
-        new UmadP5FullAi().Run(state, world);
+        new UmadP5FullAi().Run(state, world, DrillShift, DrillEndFightTime);
+        UmadTeaching.AttachP5(state, world, DrillShift, DrillEndFightTime);
 
         ScheduleTransitionAndKefka();
-        ScheduleChainUltimaAndRoleStacks(3.12f, roleStackWaves: 3);
-        ScheduleFlood();
-        ScheduleMaddeningOrchestra(
-            Orchestra1BaseSec,
-            state.Orchestra1Wave1Holy,
-            roleStackWaves: 2);
-        ScheduleCelestriad();
-        ScheduleChainUltimaAndRoleStacks(85.03f, roleStackWaves: 2);
-        ScheduleExaflares();
-        ScheduleMaddeningOrchestra(
-            Orchestra2BaseSec,
-            state.Orchestra2Wave1Holy,
-            roleStackWaves: 3);
-        ScheduleForsakenNull();
+        if (!IsDrillSlice)
+            ScheduleChainUltimaAndRoleStacks(3.12f, roleStackWaves: 3);
+        if (!IsDrillSlice || drillSpec.SliceIndex == 1)
+        {
+            ScheduleFlood();
+            ScheduleMaddeningOrchestra(
+                Orchestra1BaseSec,
+                state.Orchestra1Wave1Holy,
+                roleStackWaves: 2);
+        }
+        if (!IsDrillSlice || drillSpec.SliceIndex == 2)
+            ScheduleCelestriad();
+        if (!IsDrillSlice)
+            ScheduleChainUltimaAndRoleStacks(85.03f, roleStackWaves: 2);
+        if (!IsDrillSlice || drillSpec.SliceIndex == 3)
+        {
+            ScheduleExaflares();
+            ScheduleMaddeningOrchestra(
+                Orchestra2BaseSec,
+                state.Orchestra2Wave1Holy,
+                roleStackWaves: 3);
+        }
+        if (!IsDrillSlice || drillSpec.SliceIndex == 4)
+            ScheduleForsakenNull();
     }
 
     private void ScheduleTransitionAndKefka()
@@ -278,8 +313,8 @@ internal sealed class UmadP5FullScenario(bool transition) : IUmadStage, IUmadTan
         {
             flareTank = Lead;
             holyTank = Lead == PartyRole.MainTank ? PartyRole.OffTank : PartyRole.MainTank;
-            defensePlan.Tank(preTargetable + baseSec + 12.52f, holyTank, TankDefense.Invulnerability);
-            defensePlan.Tank(preTargetable + baseSec + 12.52f, flareTank, TankDefense.Shared);
+            defensePlan.Tank(preTargetable + baseSec + 12.52f - DrillShift, holyTank, TankDefense.Invulnerability);
+            defensePlan.Tank(preTargetable + baseSec + 12.52f - DrillShift, flareTank, TankDefense.Shared);
             CastOnRole(PartyRole.MainTank, UmadActions.OrchestraFlare);
             CastOnRole(PartyRole.OffTank, UmadActions.OrchestraFlare);
             foreach (var role in wave1Holy)

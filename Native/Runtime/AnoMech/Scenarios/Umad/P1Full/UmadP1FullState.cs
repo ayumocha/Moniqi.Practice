@@ -28,21 +28,39 @@ public sealed class UmadP1FullState
         Overdrive1Tank = overrides.FirstOverdrive == P1TankBusterTarget.Mt ? PartyRole.MainTank : PartyRole.OffTank;
         Overdrive2Tank = earlyImmunity ? Overdrive1Tank :
             Overdrive1Tank == PartyRole.MainTank ? PartyRole.OffTank : PartyRole.MainTank;
-        Gi1 = new UmadP1GravenImage1State(rng, new UmadP1GravenImage1StateOverrides());
-        var trap2Support = PickDifferent(rng, UmadP1GravenImage2State.SupportRoles, Gi1.Trap1Support);
-        var trap2Dps = PickDifferent(rng, UmadP1GravenImage2State.DpsRoles, Gi1.Trap1Dps);
-        Gi2 = new UmadP1GravenImage2State(rng, new UmadP1GravenImage2StateOverrides
+        Gi1 = new UmadP1GravenImage1State(rng, overrides.Gi1);
+        var gi2Overrides = new UmadP1GravenImage2StateOverrides
         {
-            Trap2Support = trap2Support,
-            Trap2Dps = trap2Dps,
-        });
-        var trap3Support = PickDifferent(rng, UmadP1GravenImage2State.SupportRoles, Gi2.Trap2Support);
-        var trap3Dps = PickDifferent(rng, UmadP1GravenImage2State.DpsRoles, Gi2.Trap2Dps);
-        Gi3 = new UmadP1TeleTrouncingState(rng, new UmadP1TeleTrouncingStateOverrides
+            R1DpsGetsGravity = overrides.Gi2.R1DpsGetsGravity,
+            IceDiagonalB = overrides.Gi2.IceDiagonalB,
+            IceIsLie = overrides.Gi2.IceIsLie,
+            R2DpsGetsGravity = overrides.Gi2.R2DpsGetsGravity,
+            Cleave1EastUnsafe = overrides.Gi2.Cleave1EastUnsafe,
+            Cleave2EastUnsafe = overrides.Gi2.Cleave2EastUnsafe,
+            Trap2Support = overrides.Gi2.Trap2Support ?? PickDifferent(rng, UmadP1GravenImage2State.SupportRoles, Gi1.Trap1Support),
+            Trap2Dps = overrides.Gi2.Trap2Dps ?? PickDifferent(rng, UmadP1GravenImage2State.DpsRoles, Gi1.Trap1Dps),
+        };
+        Gi2 = new UmadP1GravenImage2State(rng, gi2Overrides);
+        var gi3Overrides = new UmadP1TeleTrouncingStateOverrides
         {
-            ConfettiStackSupport = trap3Support,
-            ConfettiStackDps = trap3Dps,
-        });
+            DpsGetsDifferent = overrides.Gi3.DpsGetsDifferent,
+            DpsGetsConfused = overrides.Gi3.DpsGetsConfused,
+            MatchingDirections = overrides.Gi3.MatchingDirections,
+            DifferentCycleRoles = overrides.Gi3.DifferentCycleRoles,
+            DifferentPolarity = overrides.Gi3.DifferentPolarity,
+            ConfettiStackSupport = overrides.Gi3.ConfettiStackSupport ?? PickDifferent(rng, UmadP1GravenImage2State.SupportRoles, Gi2.Trap2Support),
+            ConfettiStackDps = overrides.Gi3.ConfettiStackDps ?? PickDifferent(rng, UmadP1GravenImage2State.DpsRoles, Gi2.Trap2Dps),
+            GazeInverted = overrides.Gi3.GazeInverted,
+            FireIsStack = overrides.Gi3.FireIsStack,
+            FireIsLie = overrides.Gi3.FireIsLie,
+            FireStackSupport = overrides.Gi3.FireStackSupport,
+            FireStackDps = overrides.Gi3.FireStackDps,
+            ThunderIsLie = overrides.Gi3.ThunderIsLie,
+            ThunderOrientationFlipped = overrides.Gi3.ThunderOrientationFlipped,
+            ThunderRealOffset = overrides.Gi3.ThunderRealOffset,
+            PropsBindDirector = overrides.PropsBindDirector,
+        };
+        Gi3 = new UmadP1TeleTrouncingState(rng, gi3Overrides);
     }
 
     private static PartyRole PickDifferent(Rng rng, PartyRole[] pool, PartyRole excluded)

@@ -12,7 +12,7 @@ namespace AnoMech.Scenarios.Umad.P2Full;
 
 public sealed class UmadP2FullAi : IScenarioAi<UmadP2FullState>
 {
-    public string Name => "CN PF Full P2 (1238闲固扇钢/异三角)";
+    public string Name => "CN PF Full P2 (鸟野一套: 2222混优闲固 原版)";
 
     private const float ForsakenOffset = UmadP2FullScenario.ForsakenOffset;
     private const float PastMeleeFromCenter = 8.2f;
@@ -43,67 +43,59 @@ public sealed class UmadP2FullAi : IScenarioAi<UmadP2FullState>
     ];
 
     private UmadP2ForsakenState fs = null!;
-    private SimWorld world = null!;
-    private IReadOnlyList<PartyRole> alphaInitial = [];
-    private IReadOnlyList<PartyRole> betaInitial = [];
+    private IReadOnlyList<PartyRole> alphaPassive = [];
+    private IReadOnlyList<PartyRole> betaPassive = [];
     private List<PartyRole> alpha = [];
     private List<PartyRole> beta = [];
-    private readonly Dictionary<PartyRole, float> prevEvenAngles = [];
 
     public void Run(UmadP2FullState state, SimWorld w)
+        => Run(state, w, 0f, float.MaxValue);
+
+    internal void Run(UmadP2FullState state, SimWorld w, float timeShift, float endFightTime)
     {
         fs = state.Forsaken;
-        world = w;
-        prevEvenAngles.Clear();
-        var ai = new AiManager(world);
+        var ai = new AiManager(w);
         InitForsakenGroups();
 
-        ai.Move(0.1f, PreForsakenOpenerSpots, jitter: 0.2f);
-        ai.Move(7.4f, () => UltimateEmbraceSpots(state.FirstUltimateEmbrace), jitter: 0.15f);
-        ai.Move(13.0f, PostEmbraceResetSpots, jitter: 0.2f);
+        void Move(float fightTime, Func<IAiMove> move, float jitter = 0f, bool sprint = false)
+        {
+            if (timeShift > 0f && (fightTime < timeShift || fightTime > endFightTime)) return;
+            ai.Move(MathF.Max(0.1f, fightTime - timeShift), move, jitter: jitter, sprint: sprint);
+        }
+
+        if (timeShift > 0f)
+            ai.Move(0.15f, PostEmbraceResetSpots, jitter: 0.2f);
+
+        Move(0.1f, PreForsakenOpenerSpots, jitter: 0.2f);
+        Move(7.4f, () => UltimateEmbraceSpots(state.FirstUltimateEmbrace), jitter: 0.15f);
+        Move(13.0f, PostEmbraceResetSpots, jitter: 0.2f);
 
         var tf = ForsakenOffset;
-        world.Events.Add(tf + 32.70f, () => RecordEvenAngles(1));
-        world.Events.Add(tf + 53.75f, () => RecordEvenAngles(3));
-        world.Events.Add(tf + 74.80f, () => RecordEvenAngles(5));
+        Move(tf + 1.0f, ForsakenInitialLineup);
+        Move(tf + 11.30f, TowerPositions(0), jitter: 0f);
+        Move(tf + 23.60f, TowerPositions(1), jitter: 0f);
+        Move(tf + 33.60f, AllThingsEndsBait(0, 2), sprint: fs.EndAttacks[0] == EndAttack.FuturesEnd);
+        Move(tf + 38.75f, TowerPositions(2), jitter: 0f, sprint: fs.EndAttacks[0] == EndAttack.FuturesEnd);
+        Move(tf + 44.65f, TowerPositions(3), jitter: 0f);
+        Move(tf + 54.65f, AllThingsEndsBait(1, 4), sprint: fs.EndAttacks[1] == EndAttack.FuturesEnd);
+        Move(tf + 59.90f, TowerPositions(4), jitter: 0f, sprint: fs.EndAttacks[1] == EndAttack.FuturesEnd);
+        Move(tf + 65.70f, TowerPositions(5), jitter: 0f);
+        Move(tf + 75.70f, AllThingsEndsBait(2, 6), sprint: fs.EndAttacks[2] == EndAttack.FuturesEnd);
+        Move(tf + 80.90f, TowerPositions(6), jitter: 0f, sprint: fs.EndAttacks[2] == EndAttack.FuturesEnd);
+        Move(tf + 86.75f, TowerPositions(7), jitter: 0f);
+        Move(tf + 96.75f, GatherAtA());
+        Move(tf + 101.90f, LastEndBaitAtA(), sprint: fs.EndAttacks[3] == EndAttack.FuturesEnd);
 
-        ai.Move(tf + 1.0f, ForsakenInitialLineup);
-        ai.Move(tf + 11.30f, TowerPositions(0), jitter: 0f);
-        ai.Move(tf + 23.60f, TowerPositions(1), jitter: 0f);
-        ai.Move(tf + 33.60f, AllThingsEndsBait(0, 2), sprint: fs.EndAttacks[0] == EndAttack.FuturesEnd);
-        ai.Move(tf + 38.75f, TowerPositions(2), jitter: 0f, sprint: fs.EndAttacks[0] == EndAttack.FuturesEnd);
-        ai.Move(tf + 44.65f, TowerPositions(3), jitter: 0f);
-        ai.Move(tf + 54.65f, AllThingsEndsBait(1, 4), sprint: fs.EndAttacks[1] == EndAttack.FuturesEnd);
-        ai.Move(tf + 59.90f, TowerPositions(4), jitter: 0f, sprint: fs.EndAttacks[1] == EndAttack.FuturesEnd);
-        ai.Move(tf + 65.70f, TowerPositions(5), jitter: 0f);
-        ai.Move(tf + 75.70f, AllThingsEndsBait(2, 6), sprint: fs.EndAttacks[2] == EndAttack.FuturesEnd);
-        ai.Move(tf + 80.90f, TowerPositions(6), jitter: 0f, sprint: fs.EndAttacks[2] == EndAttack.FuturesEnd);
-        ai.Move(tf + 86.75f, TowerPositions(7), jitter: 0f);
-        ai.Move(tf + 96.75f, GatherAtA());
-        ai.Move(tf + 101.90f, LastEndBaitAtA(), sprint: fs.EndAttacks[3] == EndAttack.FuturesEnd);
-
-        ai.Move(134.5f, PostEmbraceResetSpots, jitter: 0.2f);
-        ai.Move(148.4f, () => FirstWingsSafeSpots(state), jitter: 0.15f);
-        ai.Move(152.4f, TrineCenterWaitSpots, jitter: 0.15f);
-        ai.Move(158.05f, () => TrineAndDoubleWingsSpots(state), jitter: 0.1f, sprint: true);
-        ai.Move(163.0f, () => UltimateEmbraceSpots(state.SecondUltimateEmbrace), jitter: 0.15f);
-        ai.Move(174.0f, StormRaidwideStackSpots, jitter: 0.2f);
+        Move(134.5f, PostEmbraceResetSpots, jitter: 0.2f);
+        Move(148.4f, () => FirstWingsSafeSpots(state), jitter: 0.15f);
+        Move(152.4f, TrineCenterWaitSpots, jitter: 0.15f);
+        Move(158.05f, () => TrineAndDoubleWingsSpots(state), jitter: 0.1f, sprint: true);
+        Move(163.0f, () => UltimateEmbraceSpots(state.SecondUltimateEmbrace), jitter: 0.15f);
+        Move(174.0f, StormRaidwideStackSpots, jitter: 0.2f);
     }
 
-    private void RecordEvenAngles(int evenRound)
-    {
-        prevEvenAngles.Clear();
-        var north = fs.NewNorthAt(evenRound).RadiansFromNorth;
-        foreach (var role in Enum.GetValues<PartyRole>())
-        {
-            if (world.Party.Get(role) is not { } member) continue;
-            var pos = member.Position;
-            var angle = MathF.Atan2(pos.X, -pos.Z) - north;
-            while (angle <= -MathF.PI) angle += MathF.Tau;
-            while (angle > MathF.PI) angle -= MathF.Tau;
-            prevEvenAngles[role] = angle;
-        }
-    }
+    private static bool IsMeleeRole(PartyRole role)
+        => role is PartyRole.MainTank or PartyRole.OffTank or PartyRole.MeleeDpsA or PartyRole.MeleeDpsB;
 
     private void InitForsakenGroups()
     {
@@ -113,17 +105,15 @@ public sealed class UmadP2FullAi : IScenarioAi<UmadP2FullState>
             .ToList();
         var supportPair = (PartyRole)(((int)stacks[0] + 2) % 4);
         var dpsPair = (PartyRole)((((int)stacks[1] - 2) % 4) + 4);
-        var list = new List<PartyRole>([stacks[0], stacks[1], supportPair, dpsPair]);
-        list.Sort();
-        (list[0], list[1]) = (list[1], list[0]);
-        alpha = list;
-        alphaInitial = new List<PartyRole>(alpha);
-        list = Enum.GetValues<PartyRole>()
-            .Where(role => !list.Contains(role))
+        // Active group stays in ascending PartyRole order (MT..D4) to match CN PF isOnLeftInGroup.
+        alpha = [stacks[0], stacks[1], supportPair, dpsPair];
+        alpha.Sort();
+        beta = Enum.GetValues<PartyRole>()
+            .Where(role => !alpha.Contains(role))
             .ToList();
-        (list[0], list[1]) = (list[1], list[0]);
-        beta = list;
-        betaInitial = new List<PartyRole>(beta);
+        // Passive slot order in ForsakenOddCoords/ForsakenEvenCoords[4..7] is [Healer, Tank, Melee, Ranged].
+        alphaPassive = [alpha[1], alpha[0], alpha[2], alpha[3]];
+        betaPassive = [beta[1], beta[0], beta[2], beta[3]];
     }
 
     private PartyRole[] SelectActiveRoles(int towerId, params uint[] expectedMechanics)
@@ -163,7 +153,7 @@ public sealed class UmadP2FullAi : IScenarioAi<UmadP2FullState>
 
     private PartyRole PassiveRole(int towerId, int order)
     {
-        var array = towerId is < 3 or 7 ? betaInitial : alphaInitial;
+        var array = towerId is < 3 or 7 ? betaPassive : alphaPassive;
         return array[order];
     }
 
@@ -178,23 +168,19 @@ public sealed class UmadP2FullAi : IScenarioAi<UmadP2FullState>
             LockonId.ForsakenCone,
             LockonId.ForsakenStack,
             LockonId.ForsakenChariot);
-        var leftStack = active[0];
+        // ForsakenOddCoords[0] = NE stack (MeowKdy ODD_LEFT_STACK), [2] = NW stack (ODD_RIGHT_STACK).
+        var eastStack = active[0];
         var cone = active[1];
-        var rightStack = active[2];
+        var westStack = active[2];
         var chariot = active[3];
-        if (i == 0 && (((int)rightStack >= 4) != ((int)cone >= 4)))
-            (rightStack, leftStack) = (leftStack, rightStack);
-        else if (i > 0
-            && prevEvenAngles.TryGetValue(leftStack, out var leftAngle)
-            && prevEvenAngles.TryGetValue(rightStack, out var rightAngle)
-            && leftAngle > rightAngle)
-            (leftStack, rightStack) = (rightStack, leftStack);
+        if (i == 0 && (((int)eastStack >= 4) != ((int)cone >= 4)))
+            (eastStack, westStack) = (westStack, eastStack);
 
         return AiMove.Create(ForsakenOddCoords)
             .Assignments([
-                rightStack,
+                eastStack,
                 cone,
-                leftStack,
+                westStack,
                 chariot,
                 PassiveRole(i, 0),
                 PassiveRole(i, 1),
@@ -212,12 +198,26 @@ public sealed class UmadP2FullAi : IScenarioAi<UmadP2FullState>
             LockonId.ForsakenCone,
             LockonId.ForsakenChariot,
             LockonId.ForsakenChariot);
+        var fanLeft = active[0];
+        var fanRight = active[1];
+        var spreadLeft = active[2];
+        var spreadRight = active[3];
+        // Round 2 (i == 1): Melee (Tank/MeleeDps) takes EVEN_LEFT_FAN [0] and EVEN_RIGHT_SPREAD [3];
+        // Ranged (Healer/RangedDps) takes EVEN_RIGHT_FAN [1] and EVEN_LEFT_SPREAD [2].
+        // Rounds 4/6/8 (i >= 3): ascending PartyRole takes LEFT ([0], [2]), matching MeowKdy isOnLeftInGroup.
+        if (i == 1)
+        {
+            if (!IsMeleeRole(fanLeft) && IsMeleeRole(fanRight))
+                (fanLeft, fanRight) = (fanRight, fanLeft);
+            if (IsMeleeRole(spreadLeft) && !IsMeleeRole(spreadRight))
+                (spreadLeft, spreadRight) = (spreadRight, spreadLeft);
+        }
         return AiMove.Create(ForsakenEvenCoords)
             .Assignments([
-                active[0],
-                active[1],
-                active[2],
-                active[3],
+                fanLeft,
+                fanRight,
+                spreadLeft,
+                spreadRight,
                 PassiveRole(i, 0),
                 PassiveRole(i, 1),
                 PassiveRole(i, 2),

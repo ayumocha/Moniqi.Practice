@@ -12,7 +12,7 @@ namespace AnoMech.Scenarios.Umad.P3Full;
 
 public sealed class UmadP3FullAi : IScenarioAi<UmadP3FullState>
 {
-    public string Name => "CN PF Full P3 (一运+二运黑洞完整)";
+    public string Name => "CN PF Full P3 (鸟野一套: 夜音/一人一根线HDT/NoCCHH)";
 
     private const float T0 = UmadP3FullScenario.PreTargetableDurationSec;
     private const float LcBase = UmadP3FullScenario.LimitCutBaseSec;
@@ -27,42 +27,83 @@ public sealed class UmadP3FullAi : IScenarioAi<UmadP3FullState>
     private float Hold => SpotHeading(state.FireSpot);
 
     public void Run(UmadP3FullState stateParam, SimWorld worldParam)
+        => Run(stateParam, worldParam, 0f, float.MaxValue);
+
+    internal void Run(UmadP3FullState stateParam, SimWorld worldParam, float timeShift, float endFightTime)
     {
         state = stateParam;
         world = worldParam;
         implosionChaos = null;
         var ai = new AiManager(world);
 
-        ai.Move(0.1f, OpenerPrepSpots, jitter: 0.2f);
-        ai.Move(T0 - 0.8f, DecisiveBattleSpots, jitter: 0.15f);
-        ai.Move(T0 + 4.2f, BowelsCenterSpots, jitter: 0.2f);
-        ai.Move(T0 + 26.2f, PullExdeathAndPreShortSpots, jitter: 0.15f, sprint: true);
-        ai.Move(T0 + 34.8f, ShortDebuffSpots, jitter: 0.12f, sprint: true);
-        ai.Move(T0 + 43.2f, ThunderTbSpots, jitter: 0.15f, sprint: true);
-        ai.Move(T0 + 54.6f, PreImplosionSpots, jitter: 0.15f, sprint: true);
-        ai.Move(T0 + 59.5f, () => DodgeImplosion(0), jitter: 0.1f);
-        ai.Move(T0 + 64.6f, () => DodgeImplosion(1), jitter: 0.1f);
-        ai.Move(T0 + 66.52f, LongDebuffSpots, jitter: 0.08f, sprint: true);
+        void Move(float fightTime, Func<IAiMove> move, float jitter = 0f, bool sprint = false, float? arrivalTime = null)
+        {
+            if (timeShift > 0f && (fightTime < timeShift || fightTime > endFightTime)) return;
+            var shifted = MathF.Max(0.1f, fightTime - timeShift);
+            float? shiftedArr = arrivalTime.HasValue ? MathF.Max(shifted + 0.1f, arrivalTime.Value - timeShift) : null;
+            ai.Move(shifted, move, jitter: jitter, sprint: sprint, arrivalTime: shiftedArr);
+        }
 
-        ai.Move(T0 + 70.2f, PreLimitCutStackSpots, jitter: 0.12f, sprint: true);
-        ai.Move(T0 + LcBase + 4.2f, UmbraBaitOut, arrivalTime: T0 + LcBase + 7.4f, sprint: true);
-        ai.Move(T0 + LcBase + 8.3f, TanksIntoVacuumStack, arrivalTime: T0 + LcBase + 11.8f);
-        ai.Move(T0 + LcBase + 8.4f, UmbraBaitBack, arrivalTime: T0 + LcBase + 12.6f, sprint: true);
-        world.Events.Add(T0 + LcBase + 15.30f, FaceForVacuumWave);
-        ai.Move(T0 + LcBase + 17.5f, StackForCyclones, arrivalTime: T0 + LcBase + 19.6f);
-        ai.Move(T0 + LcBase + 20.15f, LimitCutChargeSpots, jitter: 0.08f, sprint: true);
+        void EventAt(float fightTime, Action action)
+        {
+            if (timeShift > 0f && (fightTime < timeShift || fightTime > endFightTime)) return;
+            world.Events.Add(MathF.Max(0.1f, fightTime - timeShift), action);
+        }
 
-        ai.Move(T0 + LcBase + 33.40f, () => PostLcThunderClear(state.Thunder2FirstTank, state.Thunder2SecondTank), sprint: true);
-        world.Events.Add(T0 + LcBase + 33.40f, () => TankOntoExdeath(state.Thunder2FirstTank));
-        ai.Move(T0 + LcBase + 38.80f, () => SwapPostLcThunderTanks(state.Thunder2FirstTank, state.Thunder2SecondTank), sprint: true);
-        SchedulePostLcThunderClearance(T0 + LcBase + 36.5f, T0 + LcBase + 38.80f, T0 + LcBase + 40.45f, T0 + LcBase + 41.70f, state.Thunder2FirstTank, state.Thunder2SecondTank);
-        ai.Move(T0 + LcBase + 42.4f, PostLcDecisiveSpots, jitter: 0.12f, sprint: true);
-        ai.Move(T0 + LcBase + 43.55f, PostLcDecisiveSpots, jitter: 0.08f, sprint: true);
-        ai.Move(T0 + LcBase + 50.85f, () => PostLcThunderClear(state.Thunder3FirstTank, state.Thunder3SecondTank), sprint: true);
-        world.Events.Add(T0 + LcBase + 50.85f, () => TankOntoExdeath(state.Thunder3FirstTank));
-        ai.Move(T0 + LcBase + 56.05f, () => SwapPostLcThunderTanks(state.Thunder3FirstTank, state.Thunder3SecondTank), sprint: true);
-        SchedulePostLcThunderClearance(T0 + LcBase + 53.8f, T0 + LcBase + 56.05f, T0 + LcBase + 57.70f, T0 + LcBase + 59.00f, state.Thunder3FirstTank, state.Thunder3SecondTank);
-        blackHoleAi.RunAt(state.BlackHole, world, T0 + UmadP3FullScenario.BlackHoleBaseSec, state.BuildBlackHolePrioritySeats(), state.Decisive2ChaosTank, state.Decisive2ExdeathTank, state.BossFollowStopOffset);
+        if (timeShift > 0f)
+        {
+            if (timeShift >= T0 + LcBase + 40f)
+                ai.Move(0.15f, PostLcDecisiveSpots, jitter: 0.12f);
+            else if (timeShift >= T0 + 68f)
+                ai.Move(0.15f, PreLimitCutStackSpots, jitter: 0.12f);
+            else
+                ai.Move(0.15f, OpenerPrepSpots, jitter: 0.2f);
+        }
+
+        Move(0.1f, OpenerPrepSpots, jitter: 0.2f);
+        Move(T0 - 0.8f, DecisiveBattleSpots, jitter: 0.15f);
+        Move(T0 + 4.2f, BowelsCenterSpots, jitter: 0.2f);
+        Move(T0 + 26.2f, PullExdeathAndPreShortSpots, jitter: 0.15f, sprint: true);
+        Move(T0 + 34.8f, ShortDebuffSpots, jitter: 0.12f, sprint: true);
+        Move(T0 + 43.2f, ThunderTbSpots, jitter: 0.15f, sprint: true);
+        Move(T0 + 54.6f, PreImplosionSpots, jitter: 0.15f, sprint: true);
+        Move(T0 + 59.5f, () => DodgeImplosion(0), jitter: 0.1f);
+        Move(T0 + 64.6f, () => DodgeImplosion(1), jitter: 0.1f);
+        Move(T0 + 66.52f, LongDebuffSpots, jitter: 0.08f, sprint: true);
+
+        Move(T0 + 70.2f, PreLimitCutStackSpots, jitter: 0.12f, sprint: true);
+        Move(T0 + LcBase + 4.2f, UmbraBaitOut, arrivalTime: T0 + LcBase + 7.4f, sprint: true);
+        Move(T0 + LcBase + 8.3f, TanksIntoVacuumStack, arrivalTime: T0 + LcBase + 11.8f);
+        Move(T0 + LcBase + 8.4f, UmbraBaitBack, arrivalTime: T0 + LcBase + 12.6f, sprint: true);
+        EventAt(T0 + LcBase + 14.95f, FaceForVacuumWave);
+        Move(T0 + LcBase + 17.5f, StackForCyclones, arrivalTime: T0 + LcBase + 19.6f);
+        Move(T0 + LcBase + 20.15f, LimitCutChargeSpots, jitter: 0.08f, sprint: true);
+
+        Move(T0 + LcBase + 33.40f, () => PostLcThunderClear(state.Thunder2FirstTank, state.Thunder2SecondTank), sprint: true);
+        EventAt(T0 + LcBase + 33.40f, () => TankOntoExdeath(state.Thunder2FirstTank));
+        Move(T0 + LcBase + 38.80f, () => SwapPostLcThunderTanks(state.Thunder2FirstTank, state.Thunder2SecondTank), sprint: true);
+        if (!(timeShift > 0f && (T0 + LcBase + 41.70f < timeShift || T0 + LcBase + 36.5f > endFightTime)))
+            SchedulePostLcThunderClearance(
+                MathF.Max(0.1f, T0 + LcBase + 36.5f - timeShift),
+                MathF.Max(0.1f, T0 + LcBase + 38.80f - timeShift),
+                MathF.Max(0.1f, T0 + LcBase + 40.45f - timeShift),
+                MathF.Max(0.1f, T0 + LcBase + 41.70f - timeShift),
+                state.Thunder2FirstTank, state.Thunder2SecondTank);
+        Move(T0 + LcBase + 42.4f, PostLcDecisiveSpots, jitter: 0.12f, sprint: true);
+        Move(T0 + LcBase + 43.55f, PostLcDecisiveSpots, jitter: 0.08f, sprint: true);
+        Move(T0 + LcBase + 50.85f, () => PostLcThunderClear(state.Thunder3FirstTank, state.Thunder3SecondTank), sprint: true);
+        EventAt(T0 + LcBase + 50.85f, () => TankOntoExdeath(state.Thunder3FirstTank));
+        Move(T0 + LcBase + 56.05f, () => SwapPostLcThunderTanks(state.Thunder3FirstTank, state.Thunder3SecondTank), sprint: true);
+        if (!(timeShift > 0f && (T0 + LcBase + 59.00f < timeShift || T0 + LcBase + 53.8f > endFightTime)))
+            SchedulePostLcThunderClearance(
+                MathF.Max(0.1f, T0 + LcBase + 53.8f - timeShift),
+                MathF.Max(0.1f, T0 + LcBase + 56.05f - timeShift),
+                MathF.Max(0.1f, T0 + LcBase + 57.70f - timeShift),
+                MathF.Max(0.1f, T0 + LcBase + 59.00f - timeShift),
+                state.Thunder3FirstTank, state.Thunder3SecondTank);
+        var bhStart = T0 + UmadP3FullScenario.BlackHoleBaseSec;
+        if (bhStart < endFightTime)
+            blackHoleAi.RunAt(state.BlackHole, world, bhStart - timeShift, state.BuildBlackHolePrioritySeats(), state.Decisive2ChaosTank, state.Decisive2ExdeathTank, state.BossFollowStopOffset);
     }
 
     private static Vector2 Flat(Vector3 v) => new(v.X, v.Z);
@@ -125,9 +166,10 @@ public sealed class UmadP3FullAi : IScenarioAi<UmadP3FullState>
         var coords = new Vector2?[8];
         var fHead = SpotHeading(state.FireSpot);
         var stackSpot = OnCircle2(fHead, 15.8f);
-        var spreadOffset = 55f * MathF.PI / 180f;
-        var supSpot = OnCircle2(fHead + spreadOffset, 9.2f);
-        var dpsSpot = OnCircle2(fHead - spreadOffset, 9.2f);
+        // Matches MeowKdy P3Guide_DrawFireGuide_YY_Wf (10y from fire crystal at ±45 deg).
+        var spreadOffset = 45f * MathF.PI / 180f;
+        var supSpot = OnCircle2(fHead + spreadOffset, 9.9f);
+        var dpsSpot = OnCircle2(fHead - spreadOffset, 9.9f);
         foreach (var role in Enum.GetValues<PartyRole>())
         {
             if (role == state.FireSupport) coords[(int)role] = supSpot;
@@ -193,21 +235,7 @@ public sealed class UmadP3FullAi : IScenarioAi<UmadP3FullState>
     }
 
     private IAiMove LongDebuffSpots()
-    {
-        var coords = new Vector2?[8];
-        var stackSpot = OnCircle2(SpotHeading(state.FireSpot), 15.8f);
-        var fHead = SpotHeading(state.FireSpot);
-        var spreadOffset = 55f * MathF.PI / 180f;
-        var supSpot = OnCircle2(fHead + spreadOffset, 9.2f);
-        var dpsSpot = OnCircle2(fHead - spreadOffset, 9.2f);
-        foreach (var role in Enum.GetValues<PartyRole>())
-        {
-            if (role == state.FireSupport) coords[(int)role] = supSpot;
-            else if (role == state.FireDps) coords[(int)role] = dpsSpot;
-            else coords[(int)role] = stackSpot;
-        }
-        return AiMove.Create(coords).NaturalOrder();
-    }
+        => AiMove.Create(BuildCheeseDebuffCoords()).NaturalOrder();
 
     private Vector2 VacuumStackSpot(int slot)
     {
@@ -248,7 +276,14 @@ public sealed class UmadP3FullAi : IScenarioAi<UmadP3FullState>
             if (member is null || !member.IsAlive() || member is not ISimPartyMember pm) continue;
             if (!world.Party.IsBotDriven(member)) continue;
             var away = member.Position - exdeath.Position;
-            member.Face(state.Winds[pm.Role] == Wind.Headwind ? member.Position + away : exdeath.Position);
+            var faceTarget = state.Winds[pm.Role] == Wind.Headwind ? member.Position + away : exdeath.Position;
+            member.Face(faceTarget);
+            if (member is SimPlayer player)
+            {
+                var dir = faceTarget - player.Position;
+                if (dir.LengthSquared() > 0.0001f)
+                    player.PrepareAiFacing(MathF.Atan2(dir.X, dir.Z), leadSeconds: 0f, turnSeconds: 2.45f);
+            }
         }
     }
 

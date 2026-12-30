@@ -9,4 +9,5 @@ public sealed class UmadP5FullStateOverrides
     public UmadP5FloodStateOverrides Flood { get; } = new();
     public UmadP5CelestriadStateOverrides Celestriad { get; } = new();
     public UmadP5ExaflaresStateOverrides Exaflares { get; } = new();
+    public bool? Orchestra1PlayerWave1Holy { get; set; }
 }

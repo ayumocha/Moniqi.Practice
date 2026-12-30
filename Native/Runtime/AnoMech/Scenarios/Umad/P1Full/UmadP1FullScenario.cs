@@ -19,27 +19,48 @@ namespace AnoMech.Scenarios.Umad.P1Full;
 
 using Constants = UmadConstants;
 
-internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
+internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1DrillSlice.FullP1) : IUmadStage, IUmadTankTarget
 {
 
     private const float Gi2Offset = 78.0f;
     private const float Gi3Offset = 146.0f;
 
+    private readonly UmadP1SliceSpec sliceSpec = UmadPracticeDirector.GetP1SliceSpec(drillSlice);
+    internal UmadP1DrillSlice DrillSlice => sliceSpec.Slice;
+    public bool IsDrillSlice => sliceSpec.Slice != UmadP1DrillSlice.FullP1;
+    internal float DrillShift => sliceSpec.ShiftSeconds;
+    internal float DrillEndFightTime => sliceSpec.EndFightTime;
+    public float DrillCompleteAt => IsDrillSlice ? MathF.Max(4f, sliceSpec.EndFightTime - sliceSpec.ShiftSeconds) : 198.68f;
+    public UmadDrillSliceSpec DrillSpec => UmadPracticeDirector.GetSliceSpec(1, (int)sliceSpec.Slice);
+
+    private float ShiftedTime(float fightTime) => fightTime - DrillShift;
+
     public void PlanDefense(UmadDefenseAi plan)
     {
-        plan.Tank(16.60f, state.Vicious1Tank, state.EarlyImmunity ? TankDefense.Invulnerability : TankDefense.Heavy);
-        plan.Tank(67.06f, state.Overdrive1Tank, TankDefense.Heavy);
-        plan.Tank(Gi2Offset + 20.47f, state.Vicious2Tank, state.EarlyImmunity ? TankDefense.Heavy : TankDefense.Invulnerability);
-        plan.Tank(Gi2Offset + 58.82f, state.Overdrive2Tank, TankDefense.Invulnerability);
-        plan.Group(39.37f);
-        plan.Group(43.60f);
-        plan.Group(47.20f);
-        plan.Group(Gi2Offset + 10.69f);
-        plan.Group(Gi2Offset + 29.14f);
-        plan.Group(Gi2Offset + 45.80f);
-        plan.Group(Gi3Offset + 22.78f);
-        plan.Group(Gi3Offset + 28.46f);
-        plan.Group(Gi3Offset + 42.19f);
+        void PlanTank(float fightTime, PartyRole tank, TankDefense def)
+        {
+            if (fightTime < DrillShift || fightTime > DrillEndFightTime) return;
+            plan.Tank(fightTime - DrillShift, tank, def);
+        }
+        void PlanGroup(float fightTime)
+        {
+            if (fightTime < DrillShift || fightTime > DrillEndFightTime) return;
+            plan.Group(fightTime - DrillShift);
+        }
+
+        PlanTank(16.60f, state.Vicious1Tank, state.EarlyImmunity ? TankDefense.Invulnerability : TankDefense.Heavy);
+        PlanTank(67.06f, state.Overdrive1Tank, TankDefense.Heavy);
+        PlanTank(Gi2Offset + 20.47f, state.Vicious2Tank, state.EarlyImmunity ? TankDefense.Heavy : TankDefense.Invulnerability);
+        PlanTank(Gi2Offset + 58.82f, state.Overdrive2Tank, TankDefense.Invulnerability);
+        PlanGroup(39.37f);
+        PlanGroup(43.60f);
+        PlanGroup(47.20f);
+        PlanGroup(Gi2Offset + 10.69f);
+        PlanGroup(Gi2Offset + 29.14f);
+        PlanGroup(Gi2Offset + 45.80f);
+        PlanGroup(Gi3Offset + 22.78f);
+        PlanGroup(Gi3Offset + 28.46f);
+        PlanGroup(Gi3Offset + 42.19f);
     }
 
     private sealed class PuddleEntry(SimEventObject prop, Vector2 pos, float armedAt)
@@ -145,7 +166,13 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
     };
 
     private void At(float fightTime, Action action)
-        => world.Events.Add(fightTime, action);
+    {
+        if (IsDrillSlice && (fightTime < DrillShift || fightTime > DrillEndFightTime)) return;
+        world.Events.Add(fightTime - DrillShift, action);
+    }
+
+    private void AtRaw(float elapsedSeconds, Action action)
+        => world.Events.Add(elapsedSeconds, action);
 
     private void AtGi2(float gi2Time, Action action)
         => At(Gi2Offset + gi2Time, action);
@@ -162,16 +189,54 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
         party = world.Party;
         var earlyImmunity = party.Get(PartyRole.MainTank) is { Proxy.ClassJob: 19 or 37 } mt &&
             party.IsBotDriven(mt) && party.Get(PartyRole.OffTank) is { } ot && party.IsBotDriven(ot);
+        UmadPracticeDirector.Active.ApplyP1(options, world);
         state = new UmadP1FullState(world.Rng, options, earlyImmunity);
+        UmadPracticeDirector.Active.ObserveP1(state, party.PlayerRole);
         currentAggroTank = state.Vicious1Tank;
 
         SpawnInitialActors();
+        if (IsDrillSlice) PrepareDrillSliceState();
 
         ScheduleGravenImage1();
         ScheduleGravenImage2();
         ScheduleGravenImage3();
 
-        new UmadP1FullAi().Run(state, world);
+        new UmadP1FullAi().Run(state, world, DrillShift, DrillEndFightTime);
+        UmadTeaching.AttachP1(state, world, DrillShift, DrillEndFightTime);
+    }
+
+    private void PrepareDrillSliceState()
+    {
+        AtRaw(0.35f, () => SetBossAggro(state.Vicious1Tank));
+        switch (DrillSlice)
+        {
+            case UmadP1DrillSlice.Gi1Wave2:
+                AtRaw(2.35f, () =>
+                {
+                    colossusProp?.PlayBeat(EObjAnimAppear.State, EObjAnimAppear.Bitmask);
+                    statuePropA1?.PlayBeat(EObjAnimAppear.State, EObjAnimAppear.Bitmask);
+                    statuePropA2?.PlayBeat(EObjAnimAppear.State, EObjAnimAppear.Bitmask);
+                });
+                break;
+            case UmadP1DrillSlice.Gi2All:
+                AtRaw(2.35f, () =>
+                {
+                    colossusProp?.PlayBeat(EObjAnimAppear.State, EObjAnimAppear.Bitmask);
+                    var dur = MathF.Max(5f, ShiftedTime(Gi2Offset + 41.49f) - 2.35f);
+                    party.Get(state.Gi2.Trap2Support)?.AddStatus(Constants.StatusId.DoubleTroubleTrap, dur);
+                    party.Get(state.Gi2.Trap2Dps)?.AddStatus(Constants.StatusId.DoubleTroubleTrap, dur);
+                });
+                break;
+            case UmadP1DrillSlice.Gi3All:
+                AtRaw(2.35f, () =>
+                {
+                    colossusProp?.PlayBeat(EObjAnimAppear.State, EObjAnimAppear.Bitmask);
+                    var dur = MathF.Max(5f, ShiftedTime(Gi3Offset + 22.78f) - 2.35f);
+                    party.Get(state.Gi3.ConfettiStackSupport)?.AddStatus(Constants.StatusId.DoubleTroubleTrap, dur);
+                    party.Get(state.Gi3.ConfettiStackDps)?.AddStatus(Constants.StatusId.DoubleTroubleTrap, dur);
+                });
+                break;
+        }
     }
 
     public void Tick(float delta, float elapsed)
@@ -205,15 +270,15 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
         kefka?.KeepFacing(GetTank(state.Vicious1Tank));
 
         // The first statue beat is at 26s. Keep invisible decoration and helpers off the pull frame.
-        At(.55f, PrepareGazeStatues);
-        At(.85f, PrepareEarlierStatues);
-        At(1.1f, PrepareLateStatues);
-        for (var i = 0; i < 4; ++i) At(1.4f + i * .15f, PrepareGravenGroup);
-        At(2.1f, () => gi2CleaveHelper = SpawnGravenHelper(Vector3.Zero));
+        AtRaw(.55f, PrepareGazeStatues);
+        AtRaw(.85f, PrepareEarlierStatues);
+        AtRaw(1.1f, PrepareLateStatues);
+        for (var i = 0; i < 4; ++i) AtRaw(1.4f + i * .15f, PrepareGravenGroup);
+        AtRaw(2.1f, () => gi2CleaveHelper = SpawnGravenHelper(Vector3.Zero));
         var delay = 2.25f;
         foreach (var role in state.Gi3.Debuffs.Keys)
         {
-            At(delay, () => PrepareTetherStatue(role));
+            AtRaw(delay, () => PrepareTetherStatue(role));
             delay += .075f;
         }
     }
@@ -512,7 +577,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
             if (dest2.Length() > 18.5f) dest2 = Vector2.Normalize(dest2) * 18.5f;
             var dest = new Vector3(dest2.X, member.Position.Y, dest2.Y);
             var target = member;
-            world.Events.Add(0.60f, () => { if (target.IsAlive()) target.CarryTo(dest); });
+            world.Events.Add(0.60f, () => { if (target.IsAlive()) target.CarryTo(dest, keepInPractice: true); });
         }
     }
 
@@ -615,7 +680,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
             SpawnIceCones(s.IceDiagonalB, s.IceIsLie);
         });
         AtGi2(10.69f, () => Gi2ResolveGravityBullets(1, s.R1DpsGetsGravity));
-        AtGi2(11.29f, () => Gi2SpawnPuddles(1, s.R1GravityDrops, Gi2Offset + 11.29f));
+        AtGi2(11.29f, () => Gi2SpawnPuddles(1, s.R1GravityDrops, ShiftedTime(Gi2Offset + 11.29f)));
         AtGi2(14.71f, () => Gi2ResolveRockBullets(s.R1DpsGetsGravity));
 
         AtGi2(14.50f, () => ScheduledSwap(state.Vicious2Tank));
@@ -635,7 +700,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
         AtGi2(21.00f, () => Gi2TelegraphHalfRoomCleave(s.Cleave1EastUnsafe));
         AtGi2(24.51f, () => Gi2ResolveHalfRoomCleave(s.Cleave1EastUnsafe));
         AtGi2(29.14f, () => Gi2ResolveGravityBullets(2, s.R2DpsGetsGravity));
-        AtGi2(29.69f, () => Gi2SpawnPuddles(2, s.R2GravityDrops, Gi2Offset + 29.69f));
+        AtGi2(29.69f, () => Gi2SpawnPuddles(2, s.R2GravityDrops, ShiftedTime(Gi2Offset + 29.69f)));
         AtGi2(33.15f, () => Gi2ResolveRockBullets(s.R2DpsGetsGravity));
         AtGi2(34.20f, () => Gi2TelegraphHalfRoomCleave(s.Cleave2EastUnsafe));
         AtGi2(37.70f, () => Gi2ResolveHalfRoomCleave(s.Cleave2EastUnsafe));
@@ -1028,7 +1093,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
         {
             if (party.Get(role) is not { } member || !member.IsAlive()) continue;
             var confused = UmadP1TeleTrouncingState.IsDps(role) == state.Gi3.DpsGetsConfused;
-            if (confused) member.ActorControl.SetConfused(true);
+            if (confused) member.ActorControl.SetConfused(true, keepInPractice: true);
             else member.AddStatus(Constants.StatusId.Sleep, 6.000f);
         }
     }
@@ -1117,7 +1182,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
         arrowPushLock[role] = ArrowBindDuration;
         var h = arrow.Rotation;
         var dest = arrow.Position + new Vector3(MathF.Sin(h), 0f, MathF.Cos(h)) * ArrowPushDistance;
-        member.CarryTo(dest);
+        member.CarryTo(dest, keepInPractice: true);
     }
 
     private void UntrackArrow(SimEventObject arrow)

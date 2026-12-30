@@ -12,7 +12,7 @@ namespace AnoMech.Scenarios.Umad.P1Full;
 
 public sealed class UmadP1FullAi : IScenarioAi<UmadP1FullState>
 {
-    public string Name => "CN PF Full P1 (盗火/外内泥/回转寿司)";
+    public string Name => "CN PF Full P1 (鸟野一套: 固定半场/MT组上/方逆全固定)";
 
     private const float Gi2Offset = 78.0f;
     private const float Gi3Offset = 146.0f;
@@ -54,6 +54,9 @@ public sealed class UmadP1FullAi : IScenarioAi<UmadP1FullState>
     };
 
     public void Run(UmadP1FullState state, SimWorld world)
+        => Run(state, world, 0f, float.MaxValue);
+
+    public void Run(UmadP1FullState state, SimWorld world, float timeShift, float endFightTime)
     {
         var ai = new AiManager(world);
         var party = world.Party;
@@ -62,40 +65,65 @@ public sealed class UmadP1FullAi : IScenarioAi<UmadP1FullState>
         var g3 = state.Gi3;
         var gi3AssignedSpots = new Dictionary<PartyRole, Vector2>();
 
-        ai.Move(0.1f, () => OpenerSpots(state.Vicious1Tank), jitter: 0.25f);
-        ai.Move(30.5f, () => Gi1PreKnockbackSpots(g1), jitter: 0.1f);
-        ai.Move(36.85f, () => Gi1Magic1ResolveSpots(g1), jitter: 0f);
-        ai.Move(39.45f, Gi1HorizontalLineupSpots, jitter: 0.1f);
-        ai.Move(43.65f, () => Gi1TowerSoakSpots(g1), jitter: 0f);
-        ai.Move(47.25f, () => Gi1Trap1StackSpots(g1), jitter: 0f);
-        ai.Move(51.60f, () => Gi1Magic2SafeSpots(g1), jitter: 0f);
-        ai.Move(52.20f, () => Gi1Magic2SafeSpots(g1), jitter: 0f);
-        ai.Move(55.6f, () => Gi1RaidwideStackSpots(state.Vicious1Tank), jitter: 0.2f);
-        ai.Move(64.5f, () => Gi1OverdriveSpots(state.Overdrive1Tank), jitter: 0.2f);
+        void Move(float fightTime, Func<IAiMove> move, float jitter = 0f)
+        {
+            if (fightTime < timeShift || fightTime > endFightTime) return;
+            ai.Move(fightTime - timeShift, move, jitter: jitter);
+        }
+
+        if (timeShift > 0f)
+            ai.Move(0.15f, () => OpenerSpots(state.Vicious1Tank), jitter: 0.2f);
+
+        Move(0.1f, () => OpenerSpots(state.Vicious1Tank), jitter: 0.25f);
+        Move(30.5f, () => Gi1PreKnockbackSpots(g1), jitter: 0.1f);
+        Move(36.85f, () => Gi1Magic1ResolveSpots(g1), jitter: 0f);
+        Move(39.45f, Gi1HorizontalLineupSpots, jitter: 0.1f);
+        Move(43.65f, () => Gi1TowerSoakSpots(g1), jitter: 0f);
+        Move(47.25f, () => Gi1Trap1StackSpots(g1), jitter: 0f);
+        Move(51.60f, () => Gi1Magic2SafeSpots(g1), jitter: 0f);
+        Move(52.20f, () => Gi1Magic2SafeSpots(g1), jitter: 0f);
+        Move(55.6f, () => Gi1RaidwideStackSpots(state.Vicious1Tank), jitter: 0.2f);
+        Move(64.5f, () => Gi1OverdriveSpots(state.Overdrive1Tank), jitter: 0.2f);
 
         var t2 = Gi2Offset;
-        ai.Move(t2 + 0.5f, () => OpenerSpots(state.Overdrive1Tank), jitter: 0.2f);
-        ai.Move(t2 + 4.3f, () => Gi2Round1GravitySpots(g2), jitter: 0f);
-        ai.Move(t2 + 10.75f, () => Gi2RockSpreadSpots(g2.R1DpsGetsGravity), jitter: 0.1f);
-        ai.Move(t2 + 14.80f, () => Gi2Tankbuster2Spots(state.Vicious2Tank), jitter: 0.15f);
-        ai.Move(t2 + 21.05f, () => Gi2Cleave1SafeSpots(g2, state.Vicious2Tank), jitter: 0.1f);
-        ai.Move(t2 + 24.60f, () => Gi2Round2GravitySpots(g2), jitter: 0f);
-        ai.Move(t2 + 29.20f, () => Gi2RockSpreadSpots(g2.R2DpsGetsGravity), jitter: 0.1f);
-        ai.Move(t2 + 33.25f, () => Gi2Cleave2SafeSpots(g2), jitter: 0.1f);
-        ai.Move(t2 + 37.85f, () => Gi2Trap2StackSpots(g2), jitter: 0f);
-        ai.Move(t2 + 41.55f, () => Gi2HeavyGravityWave1ApproachSpots(g2), jitter: 0f);
-        ai.Move(t2 + 43.10f, () => Gi2HeavyGravityWave1Spots(g2), jitter: 0f);
-        ai.Move(t2 + 45.10f, () => Gi2HeavyGravityWave2Spots(g2), jitter: 0f);
-        ai.Move(t2 + 47.60f, () => Gi2RaidwideStackSpots(state.Overdrive2Tank), jitter: 0.2f);
+        Move(t2 + 0.5f, () => OpenerSpots(state.Overdrive1Tank), jitter: 0.2f);
+        Move(t2 + 4.3f, () => Gi2Round1GravitySpots(g2), jitter: 0f);
+        Move(t2 + 10.75f, () => Gi2RockSpreadSpots(g2.R1DpsGetsGravity), jitter: 0.1f);
+        Move(t2 + 14.80f, () => Gi2Tankbuster2Spots(state.Vicious2Tank), jitter: 0.15f);
+        Move(t2 + 21.05f, () => Gi2Cleave1SafeSpots(g2, state.Vicious2Tank), jitter: 0.1f);
+        Move(t2 + 24.60f, () => Gi2Round2GravitySpots(g2), jitter: 0f);
+        Move(t2 + 29.20f, () => Gi2RockSpreadSpots(g2.R2DpsGetsGravity), jitter: 0.1f);
+        Move(t2 + 33.25f, () => Gi2Cleave2SafeSpots(g2), jitter: 0.1f);
+        Move(t2 + 37.85f, () => Gi2Trap2StackSpots(g2), jitter: 0f);
+        Move(t2 + 41.55f, () => Gi2HeavyGravityWave1ApproachSpots(g2), jitter: 0f);
+        Move(t2 + 43.10f, () => Gi2HeavyGravityWave1Spots(g2), jitter: 0f);
+        Move(t2 + 45.10f, () => Gi2HeavyGravityWave2Spots(g2), jitter: 0f);
+        Move(t2 + 47.60f, () => Gi2RaidwideStackSpots(state.Overdrive2Tank), jitter: 0.2f);
 
         var t3 = Gi3Offset;
-        ai.Move(t3 + 7.6f, () => Gi3ArrowDropSpots(g3, firstDrop: true), jitter: 0f);
-        ai.Move(t3 + 14.50f, () => Gi3ArrowDropSpots(g3, firstDrop: false), jitter: 0f);
-        ai.Move(t3 + 17.55f, () => Gi3Confetti3StackSpots(g3), jitter: 0.1f);
-        ai.Move(t3 + 23.55f, Gi3CardinalStagingSpots, jitter: 0f);
-        ai.Move(t3 + 26.0f, Gi3CardinalSandwichSpots, jitter: 0f);
-        ai.Move(t3 + 35.15f, () => Gi3MysteryMagicSpots(g3, party, gi3AssignedSpots, preTurnStep: true), jitter: 0f);
-        ai.Move(t3 + 40.30f, () => Gi3MysteryMagicSpots(g3, party, gi3AssignedSpots, preTurnStep: false), jitter: 0f);
+        Move(t3 + 7.6f, () => Gi3ArrowDropSpots(g3, firstDrop: true), jitter: 0f);
+        Move(t3 + 14.50f, () => Gi3ArrowDropSpots(g3, firstDrop: false), jitter: 0f);
+        Move(t3 + 17.55f, () => Gi3Confetti3StackSpots(g3), jitter: 0.1f);
+        Move(t3 + 23.55f, Gi3CardinalStagingSpots, jitter: 0f);
+        Move(t3 + 26.0f, Gi3CardinalSandwichSpots, jitter: 0f);
+        Move(t3 + 35.15f, () => Gi3MysteryMagicSpots(g3, party, gi3AssignedSpots, preTurnStep: true), jitter: 0f);
+        Move(t3 + 40.30f, () => Gi3MysteryMagicSpots(g3, party, gi3AssignedSpots, preTurnStep: false), jitter: 0f);
+        var gazeLockTime = t3 + 40.35f;
+        if (gazeLockTime >= timeShift && gazeLockTime <= endFightTime)
+            world.Events.Add(gazeLockTime - timeShift, () => HoldPlayerFacingForGi3Gaze(world, g3));
+    }
+
+    private static void HoldPlayerFacingForGi3Gaze(SimWorld world, UmadP1TeleTrouncingState g3)
+    {
+        if (world.Party.Player is not { } player || !player.IsAlive() || !world.Party.IsBotDriven(player)) return;
+        // Normal (purple) gaze statue is at NE (5.25, -66): face away (South, rot = 0).
+        // Inverted (yellow ?) gaze statue is at NW (-5, -75): face toward it (North, rot = PI).
+        var target = g3.GazeInverted ? new Vector3(-5f, 0f, -75f) : new Vector3(5.25f, 0f, -66f);
+        var toStatue = target - player.Position;
+        var desired = g3.GazeInverted ? toStatue : -toStatue;
+        if (desired.LengthSquared() < 0.001f) desired = g3.GazeInverted ? new Vector3(0f, 0f, -1f) : new Vector3(0f, 0f, 1f);
+        var rot = MathF.Atan2(desired.X, desired.Z);
+        player.PrepareAiFacing(rot, leadSeconds: 0.15f, turnSeconds: 1.50f);
     }
 
     private static Vector2[] DeriveLineAnchors()
@@ -161,27 +189,27 @@ public sealed class UmadP1FullAi : IScenarioAi<UmadP1FullState>
         {
             return role switch
             {
-                PartyRole.MainTank => new Vector2(-6.2f, 1.2f),
-                PartyRole.OffTank => new Vector2(-1.2f, 7.0f),
-                PartyRole.RegenHealer => new Vector2(-6.5f, 15.0f),
-                PartyRole.ShieldHealer => new Vector2(-15.0f, 9.5f),
-                PartyRole.MeleeDpsA => new Vector2(6.2f, -1.2f),
-                PartyRole.MeleeDpsB => new Vector2(1.2f, -7.0f),
-                PartyRole.PhysRangedDps => new Vector2(9.2f, -12.0f),
-                _ => new Vector2(16.5f, -2.5f),
+                PartyRole.MainTank => new Vector2(-6.5f, 1.0f),
+                PartyRole.OffTank => new Vector2(-1.0f, 6.5f),
+                PartyRole.RegenHealer => new Vector2(-14.0f, 1.0f),
+                PartyRole.ShieldHealer => new Vector2(-9.0f, 9.0f),
+                PartyRole.MeleeDpsA => new Vector2(6.5f, -1.0f),
+                PartyRole.MeleeDpsB => new Vector2(1.0f, -6.5f),
+                PartyRole.PhysRangedDps => new Vector2(14.0f, -1.0f),
+                _ => new Vector2(9.0f, -9.0f),
             };
         }
 
         return role switch
         {
-            PartyRole.MainTank => new Vector2(-1.2f, -7.0f),
-            PartyRole.OffTank => new Vector2(-6.2f, -1.2f),
-            PartyRole.RegenHealer => new Vector2(-10.0f, -9.2f),
-            PartyRole.ShieldHealer => new Vector2(-17.0f, -1.8f),
-            PartyRole.MeleeDpsA => new Vector2(1.2f, 7.0f),
-            PartyRole.MeleeDpsB => new Vector2(6.4f, 1.2f),
-            PartyRole.PhysRangedDps => new Vector2(10.0f, 9.2f),
-            _ => new Vector2(16.5f, 2.0f),
+            PartyRole.MainTank => new Vector2(-1.0f, -6.5f),
+            PartyRole.OffTank => new Vector2(-6.5f, -1.0f),
+            PartyRole.RegenHealer => new Vector2(-9.0f, -9.0f),
+            PartyRole.ShieldHealer => new Vector2(-14.0f, -1.0f),
+            PartyRole.MeleeDpsA => new Vector2(1.0f, 6.5f),
+            PartyRole.MeleeDpsB => new Vector2(6.5f, 1.0f),
+            PartyRole.PhysRangedDps => new Vector2(9.0f, 9.0f),
+            _ => new Vector2(14.0f, 1.0f),
         };
     }
 
@@ -352,13 +380,13 @@ public sealed class UmadP1FullAi : IScenarioAi<UmadP1FullState>
 
     private static IAiMove Gi2Round1GravitySpots(UmadP1GravenImage2State state)
     {
-        var northX = state.IceDiagonalB ? 2.2f : -2.2f;
+        var northX = state.IceDiagonalB ? 1.2f : -1.2f;
         var southX = -northX;
         var coords = new Vector2?[8];
         foreach (var role in UmadP1GravenImage2State.AllRoles)
             coords[(int)role] = UmadP1GravenImage2State.IsLightParty1(role)
-                ? new Vector2(northX, -18.4f)
-                : new Vector2(southX, 18.4f);
+                ? new Vector2(northX, -18.8f)
+                : new Vector2(southX, 18.8f);
         return AiMove.Create(coords);
     }
 

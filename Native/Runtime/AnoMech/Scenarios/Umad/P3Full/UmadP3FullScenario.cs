@@ -18,8 +18,15 @@ using static AnoMech.Scenarios.Umad.P3Full.UmadP3FullState;
 
 namespace AnoMech.Scenarios.Umad.P3Full;
 
-internal sealed class UmadP3FullScenario : IUmadStage
+internal sealed class UmadP3FullScenario(int drillSliceIndex = 0) : IUmadStage
 {
+    private readonly UmadDrillSliceSpec drillSpec = UmadPracticeDirector.GetSliceSpec(3, drillSliceIndex);
+    public bool IsDrillSlice => !drillSpec.IsFull;
+    public float DrillCompleteAt => IsDrillSlice ? MathF.Max(4f, drillSpec.EndFightTime - drillSpec.ShiftSeconds) : PreTargetableDurationSec + UmadRun.TwinsEnrage;
+    public UmadDrillSliceSpec DrillSpec => drillSpec;
+    private float DrillShift => drillSpec.ShiftSeconds;
+    private float DrillEndFightTime => drillSpec.EndFightTime;
+
     // 20293 starts ~30.41s before P3 knockdown ends (matches LimitCut 108.67s - 7.30s - 70.96s).
 
     // 3把通关日志实测：击倒(0x306)结束至双神可选中为 7.30s / 7.28s / 7.30s
@@ -31,20 +38,30 @@ internal sealed class UmadP3FullScenario : IUmadStage
 
     public void PlanDefense(UmadDefenseAi plan)
     {
+        void PlanGroup(float at)
+        {
+            if (IsDrillSlice && (at < DrillShift || at > DrillEndFightTime)) return;
+            plan.Group(at - DrillShift);
+        }
+        void PlanTank(float at, PartyRole role, TankDefense def)
+        {
+            if (IsDrillSlice && (at < DrillShift || at > DrillEndFightTime)) return;
+            plan.Tank(at - DrillShift, role, def);
+        }
         const float intro = PreTargetableDurationSec;
         const float cut = intro + LimitCutBaseSec;
         const float hole = intro + BlackHoleBaseSec;
-        plan.Group(intro + 41.62f);
-        plan.Group(intro + 68.66f);
-        plan.Tank(intro + 50.92f, state.Thunder1SoloTank, TankDefense.Invulnerability);
-        plan.Tank(cut + 38.57f, state.Thunder2FirstTank, TankDefense.Shared);
-        plan.Tank(cut + 41.60f, state.Thunder2SecondTank, TankDefense.Shared);
-        plan.Tank(cut + 55.83f, state.Thunder3FirstTank, TankDefense.Heavy);
-        plan.Tank(cut + 58.86f, state.Thunder3SecondTank, TankDefense.Heavy);
-        plan.Tank(hole + 42.63f, state.Thunder4SoloTank, TankDefense.Invulnerability);
+        PlanGroup(intro + 41.62f);
+        PlanGroup(intro + 68.66f);
+        PlanTank(intro + 50.92f, state.Thunder1SoloTank, TankDefense.Invulnerability);
+        PlanTank(cut + 38.57f, state.Thunder2FirstTank, TankDefense.Shared);
+        PlanTank(cut + 41.60f, state.Thunder2SecondTank, TankDefense.Shared);
+        PlanTank(cut + 55.83f, state.Thunder3FirstTank, TankDefense.Heavy);
+        PlanTank(cut + 58.86f, state.Thunder3SecondTank, TankDefense.Heavy);
+        PlanTank(hole + 42.63f, state.Thunder4SoloTank, TankDefense.Invulnerability);
         var mtFirst = state.Thunder5Swap == P3ThunderSwapOrder.MtThenSt;
-        plan.Tank(hole + 83.94f, mtFirst ? PartyRole.MainTank : PartyRole.OffTank, TankDefense.Heavy);
-        plan.Tank(hole + 86.94f, mtFirst ? PartyRole.OffTank : PartyRole.MainTank, TankDefense.Heavy);
+        PlanTank(hole + 83.94f, mtFirst ? PartyRole.MainTank : PartyRole.OffTank, TankDefense.Heavy);
+        PlanTank(hole + 86.94f, mtFirst ? PartyRole.OffTank : PartyRole.MainTank, TankDefense.Heavy);
     }
 
     private static readonly float[] PlaceCloneLc = [8.803f, 10.808f, 12.815f, 14.821f, 16.830f, 18.836f, 20.840f, 22.846f];
@@ -79,7 +96,7 @@ internal sealed class UmadP3FullScenario : IUmadStage
     private readonly Queue<SimCharacter> pendingQuakes = new();
     private bool accretionActive;
     internal PartyRole TankLbRole => state.TankLbRole;
-    internal const float TankLbOffset = PreTargetableDurationSec + LimitCutBaseSec + 14.94f;
+    internal float TankLbOffset => MathF.Max(0.5f, (PreTargetableDurationSec + LimitCutBaseSec + 14.94f) - DrillShift);
     internal float NextAccretionHeal { get; private set; }
 
     private sealed class WhiteHoleCheck : IEnemyActionEffect
@@ -146,7 +163,13 @@ internal sealed class UmadP3FullScenario : IUmadStage
     private Vector3 WindCrystalPos => OnCircle3(SpotHeading(state.WindSpot), 14f);
 
     private void At(float p3Time, Action action)
-        => world.Events.Add(p3Time, action);
+    {
+        if (IsDrillSlice && (p3Time < DrillShift || p3Time > DrillEndFightTime)) return;
+        world.Events.Add(p3Time - DrillShift, action);
+    }
+
+    private void AtRaw(float elapsedSeconds, Action action)
+        => world.Events.Add(elapsedSeconds, action);
 
     private void AtCombat(float combatTime, Action action)
         => At(PreTargetableDurationSec + combatTime, action);
@@ -164,7 +187,9 @@ internal sealed class UmadP3FullScenario : IUmadStage
         helpers = casters;
         world = worldParam;
         party = world.Party;
+        UmadPracticeDirector.Active.ApplyP3(options, world);
         state = new UmadP3FullState(world, options);
+        UmadPracticeDirector.Active.ObserveP3(state, party.PlayerRole);
         fireCrystal = null;
         waterCrystal = null;
         windCrystal = null;
@@ -176,13 +201,64 @@ internal sealed class UmadP3FullScenario : IUmadStage
         blackHolePositions = Enumerable.Range(0, 4).Select(GenerateBlackHolePositions).ToArray();
         Array.Clear(blackSparkCooldown);
 
-        new UmadP3FullAi().Run(state, world);
+        new UmadP3FullAi().Run(state, world, DrillShift, DrillEndFightTime);
+        UmadTeaching.AttachP3(state, world, DrillShift, DrillEndFightTime);
 
         SpawnActors();
+        if (IsDrillSlice) PrepareDrillSliceState();
         ScheduleOpenerAndBowels();
         ScheduleLimitCut();
         ScheduleBlackHoleAndStomp();
         ScheduleEnding();
+    }
+
+    private void PrepareDrillSliceState()
+    {
+        if (drillSpec.SliceIndex == 2)
+        {
+            // LimitCut slice: bosses already visible/targetable, Kefka transformed, wind crystal & wind debuffs active.
+            AtRaw(0.20f, () =>
+            {
+                chaos?.PlayActionTimeline(ActionTimelineId.WarpEnd);
+                exdeath?.PlayActionTimeline(ActionTimelineId.WarpEnd);
+                chaos?.SetTargetable(true);
+                exdeath?.SetTargetable(true);
+                BossFollow(chaos, party.Get(state.Decisive1ChaosTank));
+                BossFollow(exdeath, party.Get(state.Decisive1ExdeathTank));
+                kefka?.SetPosition(new Placement(new Vector3(0f, 0f, -10f), 0f));
+                kefka?.AddStatusParam(StatusId.KefkaTrance, 0x1FF);
+                kefka?.SetAnimationState(0, 1);
+                SpawnWindCrystal();
+                var windRem = MathF.Max(12f, (PreTargetableDurationSec + 22.54f + 68.0f) - (DrillShift + 0.20f));
+                foreach (var role in Enum.GetValues<PartyRole>())
+                {
+                    if (party.Get(role) is not { } member || !member.IsAlive()) continue;
+                    member.AddStatus(state.Winds[role] == Wind.Headwind ? StatusId.Headwind : StatusId.Tailwind, windRem);
+                }
+            });
+        }
+        else if (drillSpec.SliceIndex == 3)
+        {
+            // BlackHole slice: bosses already visible/targetable with Decisive2 firewalls & tank follow.
+            AtRaw(0.20f, () =>
+            {
+                chaos?.PlayActionTimeline(ActionTimelineId.WarpEnd);
+                exdeath?.PlayActionTimeline(ActionTimelineId.WarpEnd);
+                chaos?.SetTargetable(true);
+                exdeath?.SetTargetable(true);
+                chaos?.AddStatus(StatusId.EpicVillain);
+                exdeath?.AddStatus(StatusId.FatedVillain);
+                foreach (var role in Enum.GetValues<PartyRole>())
+                {
+                    if (party.Get(role) is not { } member || !member.IsAlive()) continue;
+                    var chaosGroup = role == state.Decisive2ChaosTank ||
+                                     role is PartyRole.ShieldHealer or PartyRole.MeleeDpsA or PartyRole.MeleeDpsB;
+                    member.AddStatus(chaosGroup ? StatusId.EpicHero : StatusId.FatedHero);
+                }
+                BossFollow(chaos, party.Get(state.Decisive2ChaosTank));
+                BossFollow(exdeath, party.Get(state.Decisive2ExdeathTank));
+            });
+        }
     }
 
     public void Tick(float delta, float elapsed)
@@ -205,7 +281,7 @@ internal sealed class UmadP3FullScenario : IUmadStage
         }
 
         if (blackHolePositions is null) return;
-        var bhElapsed = elapsed - (PreTargetableDurationSec + BlackHoleBaseSec);
+        var bhElapsed = (elapsed + DrillShift) - (PreTargetableDurationSec + BlackHoleBaseSec);
         var wave = bhElapsed switch
         {
             > 28.17f and < 41.33f => 0,
@@ -976,6 +1052,12 @@ internal sealed class UmadP3FullScenario : IUmadStage
             TargetableStatus = 5,
             Placement = new Placement(waterPos, SpotHeading(state.WaterSpot) + MathF.PI),
         });
+        SpawnWindCrystal();
+    }
+
+    private void SpawnWindCrystal()
+    {
+        var windPos = WindCrystalPos;
         var windLayout = state.WindSpot switch
         {
             1 => EObjId.WindCrystalSeLayoutId,

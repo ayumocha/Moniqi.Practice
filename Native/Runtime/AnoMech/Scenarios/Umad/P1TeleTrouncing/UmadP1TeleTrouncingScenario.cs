@@ -672,7 +672,7 @@ public sealed class UmadP1TeleTrouncingScenario : IMultiplayerReplayable
         arrowPushLock[role] = ArrowBindDuration;
         var heading = arrow.Rotation;
         var destination = arrow.Position + new Vector3(MathF.Sin(heading), 0f, MathF.Cos(heading)) * ArrowPushDistance;
-        member.CarryTo(destination);
+        member.CarryTo(destination, keepInPractice: true);
     }
 
     // Heading as SimCast's facing calc: south=0, increasing clockwise toward east (north matches
@@ -849,7 +849,7 @@ public sealed class UmadP1TeleTrouncingScenario : IMultiplayerReplayable
             // past its expiry.
             if (confused)
             {
-                member.ActorControl.SetConfused(true);
+                member.ActorControl.SetConfused(true, keepInPractice: true);
                 continue;
             }
             var status = member.AddStatus(Constants.StatusId.Sleep, 6.000f);

@@ -23,6 +23,9 @@ namespace AnoMech.Scenarios.Umad;
 internal interface IUmadStage : IWorldEventListener
 {
     IReadOnlyList<SimEnemy> Bosses { get; }
+    bool IsDrillSlice => false;
+    float DrillCompleteAt => float.MaxValue;
+    UmadDrillSliceSpec DrillSpec => default;
     void Start(SimWorld world, EnemyCastHelpers casters);
     void Tick(float delta, float elapsed);
     void PlanDefense(UmadDefenseAi plan) { }
@@ -36,9 +39,9 @@ internal interface IUmadTankTarget
 }
 
 // One pull owns the job clocks, damage meter, party and gauge. A phase only owns its mechanics.
-internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiveCombatEncounter100, IPartyEnmityControl
+internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiveCombatEncounter100, IPartyEnmityControl, ITeachingOverviewProvider
 {
-    private sealed class Movement : IScenarioAi { public string Name => "国服野队 · 阪鈴"; }
+    private sealed class Movement : IScenarioAi { public string Name => "国服野队 · 鸟野一套"; }
     private static readonly IPhase[] Phases = [UmadZone.P1, UmadZone.P2, UmadZone.P3, UmadZone.P4, UmadZone.P5];
     internal const float TwinsIntro = 219.58f - UmadP3FullScenario.PreTargetableDurationSec;
     internal const float TwinsEnrage = 307.95f;
@@ -46,6 +49,7 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
     CombatJobSync ICombatEncounter100.GearContract => Equipment;
     internal int StartingStage { get; } = startingStage is >= 1 and <= 5 ? startingStage : throw new ArgumentOutOfRangeException(nameof(startingStage));
     internal int Stage { get; private set; } = startingStage;
+    public TeachingOverview TeachingOverview => UmadTeaching.OverviewForStage(Stage);
     internal string CurrentPhaseName => Phases[Stage - 1].Name;
     internal bool Cleared { get; private set; }
     public string Name => "绝妖星乱舞";
@@ -132,7 +136,7 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
         active.Pull == Plugin.Multiplayer?.Session.PullId && active.Context == arena.DamageContext ? active.Window : null;
 
     public (PartyRole Role, float At)? TankLimitBreak => phase is UmadP3FullScenario twins && !finishingTwins && !twinsEnraging
-        ? (twins.TankLbRole, phaseStart + UmadP3FullScenario.TankLbOffset) : null;
+        ? (twins.TankLbRole, phaseStart + twins.TankLbOffset) : null;
     public uint Raidwide(uint cast) => UmadNumbers.Raidwide(cast);
     SimCharacter? IPartyEnmitySource.EnmityHolder(SimEnemy enemy) =>
         PartyEngaged && phase is IUmadTankTarget tank && DamageTargets.Contains(enemy)
@@ -220,6 +224,7 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
             mirror = null;
             Stage = StartingStage;
             Cleared = failed = false;
+            arena.Teaching.SetOverview(UmadTeaching.OverviewForStage(StartingStage));
         }
         if (StartingStage <= 4)
             Natives.TimelinePreload.Preload([
@@ -249,7 +254,21 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
         world.EnemyDamageConfirmed += RecordTankHits;
         helpers = new EnemyCastHelpers(world, BNpcBaseId.KefkaHelper, 37);
         world.SetDamageContext(Phase.Name);
+        world.Teaching.SetOverview(UmadTeaching.OverviewForStage(StartingStage));
         preparing = PullCountdown.PlayerInitiated(world);
+        var director = UmadPracticeDirector.Active;
+        var selectedSlice = director.GetSelectedSliceSpec(StartingStage);
+        if (preparing && !selectedSlice.IsFull &&
+            director.SkipCountdownOnce && Plugin.Game is { Mode: SessionMode.Local } && world.Teaching.Enabled)
+        {
+            director.SkipCountdownOnce = false;
+            preparing = false;
+            PullCountdown.Pulled(world);
+            StartEncounter();
+            world.Announce($"切片演练开始：{selectedSlice.FullTitle}");
+            return;
+        }
+        director.SkipCountdownOnce = false;
         if (!preparing) { StartEncounter(); return; }
         if (StartingStage != 3) CountdownTarget = world.StagedEnemy(BossConfig(StartingStage).BNpcBaseId);
         var preparation = world.Events.CreateScope();
@@ -301,11 +320,17 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
         if (chained) world.SetDamageContext(arena.Name);
         scope = world.Events.CreateScope();
         scope.OwnMechanicObjects();
+        var sliceIndex = !chained && Plugin.Game is { Mode: SessionMode.Local } && world.Teaching.Enabled
+            ? UmadPracticeDirector.Active.GetSelectedSlice(next)
+            : 0;
         phase = next switch
         {
-            1 => new UmadP1FullScenario(), 2 => new UmadP2FullScenario(),
-            3 => new UmadP3FullScenario(), 4 => new UmadP4FullScenario(),
-            5 => new UmadP5FullScenario(chained), _ => throw new ArgumentOutOfRangeException(nameof(next))
+            1 => new UmadP1FullScenario((UmadP1DrillSlice)sliceIndex),
+            2 => new UmadP2FullScenario(sliceIndex),
+            3 => new UmadP3FullScenario(sliceIndex),
+            4 => new UmadP4FullScenario(sliceIndex),
+            5 => new UmadP5FullScenario(chained, sliceIndex),
+            _ => throw new ArgumentOutOfRangeException(nameof(next))
         };
         scope.Run(() =>
         {
@@ -332,39 +357,73 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
                 Fail($"绝妖星 P{next} 首领未能入场，请重试。");
                 return;
             }
-            switch (next)
+            if (phase.IsDrillSlice)
             {
-                case 1:
-                    At(198.68f, () =>
-                    {
-                        puzzleSolved = ((UmadP1FullScenario)phase).PuzzleSolved;
-                        CheckThreshold(15);
-                    });
-                    At(209.38f, () => Begin(2));
-                    break;
-                case 2:
-                    At(172.80f, () =>
-                    {
-                        if (DamageTargets[0].Health != 1) Fail("绝妖星 P2 狂暴，未能将凯夫卡打至 1 HP。");
-                        else if (!puzzleSolved) Fail("绝妖星 P1 三次神像的解谜未完成，无法进入双神阶段。");
-                    });
-                    At(TwinsIntro - 30.41f, () => Music(UmadZone.P3));
-                    At(TwinsIntro, () => Begin(3));
-                    break;
-                case 3:
-                    At(UmadP3FullScenario.PreTargetableDurationSec + TwinsEnrage, StartTwinsEnrage);
-                    break;
-                case 4:
-                    At(132.57f, () => CheckThreshold(25));
-                    At(133.57f, () => Begin(5));
-                    break;
-                case 5:
-                    At(FinalEnrage, () =>
-                    {
-                        if (!DamageTargets[0].Dead) Fail("绝妖星 P5 狂暴，未能在最终读条结束前击败凯夫卡。");
-                    });
-                    break;
+                var drillSpec = phase.DrillSpec;
+                At(phase.DrillCompleteAt, () => CompleteDrillSlice(drillSpec));
             }
+            else
+            {
+                switch (next)
+                {
+                    case 1:
+                        At(198.68f, () =>
+                        {
+                            puzzleSolved = ((UmadP1FullScenario)phase).PuzzleSolved;
+                            CheckThreshold(15);
+                        });
+                        At(209.38f, () => Begin(2));
+                        break;
+                    case 2:
+                        At(172.80f, () =>
+                        {
+                            if (DamageTargets[0].Health != 1) Fail("绝妖星 P2 狂暴，未能将凯夫卡打至 1 HP。");
+                            else if (!puzzleSolved) Fail("绝妖星 P1 三次神像的解谜未完成，无法进入双神阶段。");
+                        });
+                        At(TwinsIntro - 30.41f, () => Music(UmadZone.P3));
+                        At(TwinsIntro, () => Begin(3));
+                        break;
+                    case 3:
+                        At(UmadP3FullScenario.PreTargetableDurationSec + TwinsEnrage, StartTwinsEnrage);
+                        break;
+                    case 4:
+                        At(132.57f, () => CheckThreshold(25));
+                        At(133.57f, () => Begin(5));
+                        break;
+                    case 5:
+                        At(FinalEnrage, () =>
+                        {
+                            if (!DamageTargets[0].Dead) Fail("绝妖星 P5 狂暴，未能在最终读条结束前击败凯夫卡。");
+                        });
+                        break;
+                }
+            }
+        });
+    }
+
+    private void CompleteDrillSlice(UmadDrillSliceSpec spec)
+    {
+        if (failed || Cleared) return;
+        var director = UmadPracticeDirector.Active;
+        var mistakeCount = world.Teaching.Mistakes.Count;
+        var loop = director.AutoLoopDrill && Plugin.Game is { Mode: SessionMode.Local } && world.Teaching.Enabled;
+        director.RecordDrillCompletion(spec, mistakeCount, loop);
+        world.Announce(director.LastDrillBanner);
+        if (!loop)
+        {
+            Cleared = true;
+            world.SimEvents.Meter.Finish();
+            return;
+        }
+        At(2.2f, () =>
+        {
+            if (Plugin.Game is not { Mode: SessionMode.Local } g || !ReferenceEquals(g.World, world)) return;
+            director.SkipCountdownOnce = true;
+            Plugin.Framework.Run(() =>
+            {
+                if (!g.ReturnToLocalOpening()) return;
+                g.BeginCountdown(_ => { }, PullCountdown.Minimum);
+            });
         });
     }
 

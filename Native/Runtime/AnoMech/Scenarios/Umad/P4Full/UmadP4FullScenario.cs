@@ -14,18 +14,30 @@ using static AnoMech.Scenarios.Umad.UmadConstants;
 
 namespace AnoMech.Scenarios.Umad.P4Full;
 
-internal sealed class UmadP4FullScenario : IUmadStage
+internal sealed class UmadP4FullScenario(int drillSliceIndex = 0) : IUmadStage
 {
+    private readonly UmadDrillSliceSpec drillSpec = UmadPracticeDirector.GetSliceSpec(4, drillSliceIndex);
+    public bool IsDrillSlice => !drillSpec.IsFull;
+    public float DrillCompleteAt => IsDrillSlice ? MathF.Max(4f, drillSpec.EndFightTime - drillSpec.ShiftSeconds) : 132.57f;
+    public UmadDrillSliceSpec DrillSpec => drillSpec;
+    private float DrillShift => drillSpec.ShiftSeconds;
+    private float DrillEndFightTime => drillSpec.EndFightTime;
+
     public const float PreKefkaSaysOffsetSec = 3.72f;
 
     public void PlanDefense(UmadDefenseAi plan)
     {
+        void PlanGroup(float at)
+        {
+            if (IsDrillSlice && (at < DrillShift || at > DrillEndFightTime)) return;
+            plan.Group(at - DrillShift);
+        }
         // Grand Cross is cast by Neo Exdeath, outside the attackable boss list.
-        plan.Group(PreKefkaSaysOffsetSec + 16.51f);
-        plan.Group(PreKefkaSaysOffsetSec + 20.37f);
-        plan.Group(PreKefkaSaysOffsetSec + 31.43f);
-        plan.Group(PreKefkaSaysOffsetSec + 35.30f);
-        plan.Group(PreKefkaSaysOffsetSec + 50.26f);
+        PlanGroup(PreKefkaSaysOffsetSec + 16.51f);
+        PlanGroup(PreKefkaSaysOffsetSec + 20.37f);
+        PlanGroup(PreKefkaSaysOffsetSec + 31.43f);
+        PlanGroup(PreKefkaSaysOffsetSec + 35.30f);
+        PlanGroup(PreKefkaSaysOffsetSec + 50.26f);
     }
 
     private readonly UmadP4FullStateOverrides options = new();
@@ -37,8 +49,15 @@ internal sealed class UmadP4FullScenario : IUmadStage
     private SimParty party = null!;
     private SimEnemy? kefka, neoExdeath, chaos;
 
-    private void AtCombat(float t, Action action) => world.Events.Add(t, action);
-    private void AtKs(float t, Action action) => world.Events.Add(PreKefkaSaysOffsetSec + t, action);
+    private void AtCombat(float t, Action action)
+    {
+        if (IsDrillSlice && (t < DrillShift || t > DrillEndFightTime)) return;
+        world.Events.Add(t - DrillShift, action);
+    }
+
+    private void AtKs(float t, Action action) => AtCombat(PreKefkaSaysOffsetSec + t, action);
+
+    private void AtRaw(float elapsedSeconds, Action action) => world.Events.Add(elapsedSeconds, action);
 
     public IReadOnlyList<SimEnemy> Bosses => kefka is null ? [] : [kefka];
 
@@ -48,14 +67,18 @@ internal sealed class UmadP4FullScenario : IUmadStage
         world = worldParam;
         party = worldParam.Party;
 
+        UmadPracticeDirector.Active.ApplyP4(options, world);
         state = new UmadP4FullState(world, options);
+        UmadPracticeDirector.Active.ObserveP4(state, party.PlayerRole);
         ks = state.KefkaSays;
 
-        new UmadP4FullAi().Run(state, world);
+        new UmadP4FullAi().Run(state, world, DrillShift, DrillEndFightTime);
+        UmadTeaching.AttachP4(state, world, DrillShift, DrillEndFightTime);
 
         ScheduleKefka();
         ScheduleNeoExdeath();
         ScheduleChaos();
+        if (IsDrillSlice) PrepareDrillSliceState();
         ScheduleKefkaLightning();
         ScheduleKefkaBlizzard();
         ScheduleChaosRaidwides();
@@ -65,6 +88,55 @@ internal sealed class UmadP4FullScenario : IUmadStage
         ScheduleInstanceEvents();
         ScheduleDebuffs();
         ScheduleAccelerationBomb();
+    }
+
+    private void PrepareDrillSliceState()
+    {
+        if (drillSpec.SliceIndex != 2) return;
+        // Pre-apply Wave 1 & Wave 2 debuffs and stored Chaos statuses with exact remaining durations.
+        AtRaw(0.30f, () =>
+        {
+            var ksNow = (DrillShift + 0.30f) - PreKefkaSaysOffsetSec;
+            ushort[] debuffs = [StatusId.AccelerationBomb, StatusId.AccelerationBomb, StatusId.ForkedLightning, StatusId.CompressedWater];
+
+            var w1Elapsed = ksNow - 20.36f;
+            var d1 = ks.Wave1First ? 51f : 76f;
+            float[] durationW1 = [51f, 76f, d1, d1];
+            ks.Wave1.ForEach((i, c) =>
+            {
+                var rem = durationW1[i % 4] - w1Elapsed;
+                if (rem > 0.5f) c.AddStatus(debuffs[i % 4], rem);
+            });
+            var shriek1Rem = 60f - w1Elapsed;
+            if (shriek1Rem > 0.5f)
+            {
+                ks.Wave1.Get(0)?.AddStatus(StatusId.CursedShriek, shriek1Rem);
+                ks.Wave1.Get(4)?.AddStatus(StatusId.CursedShriek, shriek1Rem);
+            }
+
+            var chaos0Rem = ks.ChaosMysteries[0].Cast.DurationFirst - (ksNow - 27.28f);
+            if (chaos0Rem > 0.5f)
+                party.ForEachActive(c => c.AddStatus(ks.ChaosMysteries[0].Cast.Status, chaos0Rem));
+
+            var w2Elapsed = ksNow - 35.28f;
+            var d2 = ks.Wave1First ? 61f : 36f;
+            float[] durationW2 = [61f, 36f, d2, d2];
+            ks.Wave2.ForEach((i, c) =>
+            {
+                var rem = durationW2[i % 4] - w2Elapsed;
+                if (rem > 0.5f) c.AddStatus(debuffs[i % 4], rem);
+            });
+            var shriek2Rem = 69f - w2Elapsed;
+            if (shriek2Rem > 0.5f)
+            {
+                ks.Wave2.Get(0)?.AddStatus(StatusId.CursedShriek, shriek2Rem);
+                ks.Wave2.Get(4)?.AddStatus(StatusId.CursedShriek, shriek2Rem);
+            }
+
+            var chaos1Rem = ks.ChaosMysteries[1].Cast.DurationSecond - (ksNow - 40.99f);
+            if (chaos1Rem > 0.5f)
+                party.ForEachActive(c => c.AddStatus(ks.ChaosMysteries[1].Cast.Status, chaos1Rem));
+        });
     }
 
     private void ScheduleKefka()

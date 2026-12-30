@@ -38,6 +38,21 @@ public enum P3TankLbUser
     St = 1,
 }
 
+public enum P3PlayerElementOverride
+{
+    Auto = 0,
+    Fire = 1,
+    Water = 2,
+    None = 3,
+}
+
+public enum P3PlayerWindOverride
+{
+    Auto = 0,
+    Headwind = 1,
+    Tailwind = 2,
+}
+
 public sealed class UmadP3FullStateOverrides
 {
     public const float DefaultBossFollowStopOffset = 2.0f;
@@ -53,7 +68,13 @@ public sealed class UmadP3FullStateOverrides
     public bool? Clockwise { get; set; }
     public int? StartSpot { get; set; }
     public int? PlayerNumber { get; set; }
-    public BlackHoleTetherPriority TetherPriority { get; set; } = BlackHoleTetherPriority.Random;
+    public P3PlayerElementOverride PlayerElement { get; set; } = P3PlayerElementOverride.Auto;
+    public P3PlayerWindOverride PlayerWind { get; set; } = P3PlayerWindOverride.Auto;
+    public int? PlayerBlackHoleLine { get; set; }
+    public bool? PlayerAccretion { get; set; }
+    public uint? FirstSlap { get; set; }
+    public bool? SupportsStackFirst { get; set; }
+    public BlackHoleTetherPriority TetherPriority { get; set; } = BlackHoleTetherPriority.Hdt;
     public P3TankTargetBoss Decisive1MtBoss { get; set; } = P3TankTargetBoss.Exdeath;
     public P3TankTargetBoss Decisive2MtBoss { get; set; } = P3TankTargetBoss.Chaos;
     public P3ThunderSoloTank Thunder1Solo { get; set; } = P3ThunderSoloTank.Mt;

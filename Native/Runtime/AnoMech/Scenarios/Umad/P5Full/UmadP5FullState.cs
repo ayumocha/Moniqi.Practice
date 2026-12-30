@@ -35,7 +35,19 @@ public sealed class UmadP5FullState
         Celestriad = new UmadP5CelestriadState(world.Rng, world.Party, overrides.Celestriad, continuous: true);
         Exaflares = new UmadP5ExaflaresState(world.Rng, overrides.Exaflares);
 
-        Orchestra1Wave1Holy = world.Rng.Shuffle(NonTankRoles).Take(3).ToArray();
+        var orch1 = world.Rng.Shuffle(NonTankRoles).Take(3).ToList();
+        if (overrides.Orchestra1PlayerWave1Holy is { } wantHoly && !world.Party.PlayerRole.IsTank())
+        {
+            var has = orch1.Contains(world.Party.PlayerRole);
+            if (wantHoly && !has)
+                orch1[0] = world.Party.PlayerRole;
+            else if (!wantHoly && has)
+            {
+                var replacement = NonTankRoles.First(r => r != world.Party.PlayerRole && !orch1.Contains(r));
+                orch1[orch1.IndexOf(world.Party.PlayerRole)] = replacement;
+            }
+        }
+        Orchestra1Wave1Holy = orch1.ToArray();
 
         Orchestra2Wave1Holy = world.Rng.Shuffle(NonTankRoles).Take(3).ToArray();
 

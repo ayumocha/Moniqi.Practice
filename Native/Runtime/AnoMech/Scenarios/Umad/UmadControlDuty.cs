@@ -20,7 +20,7 @@ internal sealed class UmadControlDuty(Game game) : IControlDuty
         id = "umad", name = Title, available = true, validation = "从所选阶段连续练习至 P5，团灭后回到所选起点。",
         phases = PracticeEntry.Umad.Select(entry => new PhaseInfo
         {
-            id = entry.Id, name = entry.Label, available = true, strategy = "国服野队 · 阪鈴",
+            id = entry.Id, name = entry.Label, available = true, strategy = "国服野队 · 鸟野一套",
             validation = "使用入场时的 100 级职业。" + PracticeEntry.UmadProfile
         }).ToArray()
     };

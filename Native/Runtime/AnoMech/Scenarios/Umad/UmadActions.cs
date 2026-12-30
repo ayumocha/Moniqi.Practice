@@ -53,6 +53,7 @@ public static class UmadActions
             OnOthers(Knockback(UmadConstants.KnockbackId.DoubleTroubleTrapStack, knockbackDelay: 0.70f)),
         ],
         Timing = new() { DamageDelay = 0.64f },
+        KeepPracticeKnockback = true,
     };
 
     public static readonly EnemyAction IndulgentWill = new(UmadConstants.ActionId.IndulgentWill)
@@ -212,6 +213,7 @@ public static class UmadActions
         Area = new() { CastTypeOverride = CastType.Circle },
         Effects = [Knockback(112U, knockbackDelay: 0.60f)],
         Timing = new() { DamageDelay = 0.80f },
+        KeepPracticeKnockback = true,
     };
 
     // -- P3 Bowels of Agony --
@@ -461,6 +463,7 @@ public static class UmadActions
             new ConsumeWindEffect(),
         ],
         Timing = new() { DamageDelay = 1.06f },
+        KeepPracticeKnockback = true,
     };
 
     private enum WindFacing { NoWind, Correct, Opposite, Sideways }

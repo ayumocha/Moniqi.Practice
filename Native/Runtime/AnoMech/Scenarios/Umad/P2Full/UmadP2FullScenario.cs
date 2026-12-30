@@ -16,8 +16,15 @@ using static AnoMech.Scenarios.Umad.UmadConstants;
 
 namespace AnoMech.Scenarios.Umad.P2Full;
 
-internal sealed class UmadP2FullScenario : IUmadStage, IUmadTankTarget
+internal sealed class UmadP2FullScenario(int drillSliceIndex = 0) : IUmadStage, IUmadTankTarget
 {
+    private readonly UmadDrillSliceSpec drillSpec = UmadPracticeDirector.GetSliceSpec(2, drillSliceIndex);
+    public bool IsDrillSlice => !drillSpec.IsFull;
+    public float DrillCompleteAt => IsDrillSlice ? MathF.Max(4f, drillSpec.EndFightTime - drillSpec.ShiftSeconds) : 172.80f;
+    public UmadDrillSliceSpec DrillSpec => drillSpec;
+    private float DrillShift => drillSpec.ShiftSeconds;
+    private float DrillEndFightTime => drillSpec.EndFightTime;
+
     public PartyRole Lead { get; private set; } = PartyRole.MainTank;
     public void SetLead(PartyRole role)
     {
@@ -39,17 +46,32 @@ internal sealed class UmadP2FullScenario : IUmadStage, IUmadTankTarget
 
     public void PlanDefense(UmadDefenseAi plan)
     {
+        void PlanBoth(float at, TankDefense def)
+        {
+            if (IsDrillSlice && (at < DrillShift || at > DrillEndFightTime)) return;
+            plan.Both(at - DrillShift, def);
+        }
+        void PlanTank(float at, PartyRole role, TankDefense def)
+        {
+            if (IsDrillSlice && (at < DrillShift || at > DrillEndFightTime)) return;
+            plan.Tank(at - DrillShift, role, def);
+        }
+        void PlanGroup(float at)
+        {
+            if (IsDrillSlice && (at < DrillShift || at > DrillEndFightTime)) return;
+            plan.Group(at - DrillShift);
+        }
         void Embrace(float at, UltimateEmbraceMode mode)
         {
             if (mode == UltimateEmbraceMode.DualTankShare)
-                plan.Both(at, TankDefense.Heavy);
-            else plan.Tank(at, mode == UltimateEmbraceMode.StSolo ? PartyRole.OffTank : PartyRole.MainTank,
+                PlanBoth(at, TankDefense.Heavy);
+            else PlanTank(at, mode == UltimateEmbraceMode.StSolo ? PartyRole.OffTank : PartyRole.MainTank,
                 TankDefense.Invulnerability);
         }
         Embrace(12.23f, state.FirstUltimateEmbrace);
-        plan.Group(ForsakenOffset + 2.46f + 7f);
-        plan.Group(ForsakenOffset + 110.84f + 5f);
-        plan.Both(162.45f, TankDefense.Heavy);
+        PlanGroup(ForsakenOffset + 2.46f + 7f);
+        PlanGroup(ForsakenOffset + 110.84f + 5f);
+        PlanBoth(162.45f, TankDefense.Heavy);
         Embrace(169.48f, state.SecondUltimateEmbrace);
     }
 
@@ -75,7 +97,13 @@ internal sealed class UmadP2FullScenario : IUmadStage, IUmadTankTarget
     private int trinePropsPlaced;
 
     private void At(float fightTime, Action action)
-        => world.Events.Add(fightTime, action);
+    {
+        if (IsDrillSlice && (fightTime < DrillShift || fightTime > DrillEndFightTime)) return;
+        world.Events.Add(fightTime - DrillShift, action);
+    }
+
+    private void AtRaw(float elapsedSeconds, Action action)
+        => world.Events.Add(elapsedSeconds, action);
 
     private void AtForsaken(float forsakenTime, Action action)
         => At(ForsakenOffset + forsakenTime, action);
@@ -88,16 +116,20 @@ internal sealed class UmadP2FullScenario : IUmadStage, IUmadTankTarget
 
         world = worldParam;
         party = world.Party;
+        UmadPracticeDirector.Active.ApplyP2(options, world);
         state = new UmadP2FullState(world.Rng, party, options);
+        UmadPracticeDirector.Active.ObserveP2(state, party.PlayerRole);
         kefkaHuman = null;
         endAttackTargets = [];
         towerRound = 0;
         trinePropsPlaced = 0;
         ClearTrineProps();
 
-        new UmadP2FullAi().Run(state, world);
+        new UmadP2FullAi().Run(state, world, DrillShift, DrillEndFightTime);
+        UmadTeaching.AttachP2(state, world, DrillShift, DrillEndFightTime);
 
         SpawnActors();
+        if (IsDrillSlice) AtRaw(0.20f, () => SetLead(PartyRole.MainTank));
         SchedulePreForsaken();
         ScheduleForsaken();
         ScheduleTrineAndWings();
@@ -141,7 +173,7 @@ internal sealed class UmadP2FullScenario : IUmadStage, IUmadTankTarget
             ScheduleCloneEndAttack(clone, 32.35f, 0, i);
             ScheduleCloneEndAttack(clone, 53.59f, 1, i);
             ScheduleCloneEndAttack(clone, 74.61f, 2, i);
-            ScheduleCloneEndAttack(clone, 95.51f, 3, i);
+            ScheduleCloneEndAttack(clone, 95.65f, 3, i);
         }
     }
 

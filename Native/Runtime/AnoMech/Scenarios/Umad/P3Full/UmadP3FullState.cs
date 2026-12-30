@@ -134,6 +134,19 @@ public sealed class UmadP3FullState
 
         var supports = rng.Shuffle(SupportRoles).ToArray();
         var dps = rng.Shuffle(DpsRoles).ToArray();
+        if (overrides.PlayerElement != P3PlayerElementOverride.Auto)
+        {
+            var pool = party.PlayerRole.IsDps() ? dps : supports;
+            var curIdx = Array.IndexOf(pool, party.PlayerRole);
+            var targetIdx = overrides.PlayerElement switch
+            {
+                P3PlayerElementOverride.Fire => 0,
+                P3PlayerElementOverride.Water => 1,
+                _ => 2,
+            };
+            if (curIdx >= 0 && curIdx != targetIdx)
+                (pool[curIdx], pool[targetIdx]) = (pool[targetIdx], pool[curIdx]);
+        }
         FireSupport = supports[0];
         WaterSupport = supports[1];
         FireDps = dps[0];
@@ -150,6 +163,19 @@ public sealed class UmadP3FullState
         var winds = new Dictionary<PartyRole, Wind>(8);
         for (var i = 0; i < shuffled.Length; i++)
             winds[shuffled[i]] = i < headwindTarget ? Wind.Headwind : Wind.Tailwind;
+        if (overrides.PlayerWind != P3PlayerWindOverride.Auto)
+        {
+            var wantedWind = overrides.PlayerWind == P3PlayerWindOverride.Headwind ? Wind.Headwind : Wind.Tailwind;
+            if (winds[party.PlayerRole] != wantedWind)
+            {
+                var donor = AllRoles.FirstOrDefault(r => r != party.PlayerRole && winds[r] == wantedWind);
+                if (donor != party.PlayerRole)
+                {
+                    winds[donor] = winds[party.PlayerRole];
+                    winds[party.PlayerRole] = wantedWind;
+                }
+            }
+        }
         Winds = winds;
 
         StartSpot = overrides.StartSpot is >= 0 and <= 7 ? overrides.StartSpot.Value : rng.NextInt(8);
@@ -169,6 +195,24 @@ public sealed class UmadP3FullState
             ThunderSet1 = Thunder4SoloTank == PartyRole.MainTank ? ThunderIIIAssignment.MtInvulnsBoth : ThunderIIIAssignment.OtInvulnsBoth,
             ThunderSet2 = Thunder5Swap == P3ThunderSwapOrder.MtThenSt ? ThunderIIIAssignment.ShareMtFirst : ThunderIIIAssignment.ShareOtFirst,
         };
+        if (overrides.PlayerBlackHoleLine is >= 1 and <= 3)
+        {
+            bhOverrides.LineNumber.Mine = overrides.PlayerBlackHoleLine.Value;
+            bhOverrides.LineNumber[party.PlayerRole] = overrides.PlayerBlackHoleLine.Value;
+        }
+        if (overrides.PlayerAccretion is { } acc && !party.PlayerRole.IsTank() && overrides.PlayerBlackHoleLine != 3)
+        {
+            bhOverrides.Accretion.Mine = acc;
+            bhOverrides.Accretion[party.PlayerRole] = acc;
+        }
+        if (overrides.FirstSlap is { } firstSlap)
+            bhOverrides.SlapAttacks[0] = firstSlap;
+        if (overrides.SupportsStackFirst is { } supFirst)
+        {
+            var sup = rng.NextSupportRole();
+            var d = rng.NextDpsRole();
+            bhOverrides.StackTargets = supFirst ? [sup, d] : [d, sup];
+        }
         BlackHole = new UmadP3BlackHoleState(world, bhOverrides);
     }
 
@@ -223,11 +267,12 @@ public sealed class UmadP3FullState
             },
             BlackHoleTetherPriority.Hdt => role switch
             {
-                PartyRole.RegenHealer => 0,
-                PartyRole.ShieldHealer => 1,
-                PartyRole.MeleeDpsA => 2,
+                // Matches CN PF bird HDT ("43765812"): H2 > H1 > D3 > D2 > D1 > D4 > MT > ST.
+                PartyRole.ShieldHealer => 0,
+                PartyRole.RegenHealer => 1,
+                PartyRole.PhysRangedDps => 2,
                 PartyRole.MeleeDpsB => 3,
-                PartyRole.PhysRangedDps => 4,
+                PartyRole.MeleeDpsA => 4,
                 PartyRole.CasterDps => 5,
                 PartyRole.MainTank => 6,
                 _ => 7,

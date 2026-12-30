@@ -619,7 +619,9 @@ internal sealed class UmadP3FullBlackHoleAi
         var seat = TetherSeat(playerIndex);
         assignedHole[seat] = null;
         var player = world.Party.Get(priorityRoles[seat]);
-        if (player is null || !player.IsAlive() || !world.Party.IsBotDriven(player)) return;
+        if (player is null || !player.IsAlive()) return;
+        if (player is SimPlayer sp) world.Teaching.Point(sp.Role, Vector3.Zero, world.Events.Elapsed + 4.0f, "解完回场中");
+        if (!world.Party.IsBotDriven(player)) return;
         player.MoveTo(new Vector3(0f, 0f, 0f));
     }
 
@@ -627,7 +629,7 @@ internal sealed class UmadP3FullBlackHoleAi
     {
         var seat = TetherSeat(playerIndex);
         var player = world.Party.Get(priorityRoles[seat]);
-        if (player is null || !player.IsAlive() || !world.Party.IsBotDriven(player)) return;
+        if (player is null || !player.IsAlive()) return;
         if (TetherHeldBy(player) is not null)
         {
             if ((world.Events.Elapsed - phaseStart) < until)
@@ -635,6 +637,8 @@ internal sealed class UmadP3FullBlackHoleAi
             return;
         }
         assignedHole[seat] = null;
+        if (player is SimPlayer sp) world.Teaching.Point(sp.Role, Vector3.Zero, world.Events.Elapsed + 4.0f, "解完回场中");
+        if (!world.Party.IsBotDriven(player)) return;
         (player as ISimPartyMember)?.UseSprint(3.0f);
         player.MoveTo(new Vector3(0f, 0f, 0f));
     }
@@ -767,6 +771,12 @@ internal sealed class UmadP3FullBlackHoleAi
         var bh = tether.A is { } a ? new Vector2(a.Position.X, a.Position.Z) : Vector2.Zero;
         var from = player is null ? "(no player)" : $"({player.Position.X:F1},{player.Position.Z:F1})";
         AnoMech.Core.DiagnosticLog.Info($"[UmadP3BlackHoleAi] GrabTether: {role} intercepting tetherIndex {tetherIndex} (black hole at ({bh.X:F1},{bh.Y:F1})) from {from}, margin={intercept}.");
+        if (player is SimPlayer sp && tether.A is { } holeObj)
+        {
+            var toCenter = bh.LengthSquared() > 1f ? Vector2.Normalize(-bh) : Vector2.UnitY;
+            var grabSpot = bh + toCenter * MathF.Min(intercept, 3.0f);
+            world.Teaching.Point(sp.Role, new Vector3(grabSpot.X, 0f, grabSpot.Y), world.Events.Elapsed + 3.5f, $"接{tetherIndex + 1}号黑洞线");
+        }
         if (player is not null && world.Party.IsBotDriven(player))
         {
             (player as ISimPartyMember)?.UseSprint(3.0f);
@@ -781,10 +791,22 @@ internal sealed class UmadP3FullBlackHoleAi
     {
         var seat = TetherSeat(playerIndex);
         var player = world.Party.Get(priorityRoles[seat]);
-        if (player is null || !player.IsAlive() || !world.Party.IsBotDriven(player)) return;
+        if (player is null || !player.IsAlive()) return;
+        var hole = assignedHole.GetValueOrDefault(seat);
+        if (player is SimPlayer sp && !world.Party.IsBotDriven(player))
+        {
+            var holePos = hole is not null ? new Vector2(hole.Position.X, hole.Position.Z) : Vector2.Zero;
+            if (holePos.LengthSquared() > 1f)
+            {
+                var melee = sp.Role.IsTank() || sp.Role is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB;
+                var pullSpot = PickSafeTetherPullSpot(holePos, melee);
+                world.Teaching.Point(sp.Role, new Vector3(pullSpot.X, 0f, pullSpot.Y), world.Events.Elapsed + 6.0f, "顺时针67°拉线位");
+            }
+            return;
+        }
+        if (!world.Party.IsBotDriven(player)) return;
         var role = (player as ISimPartyMember)?.Role.ToString() ?? $"player#{seat}";
 
-        var hole = assignedHole.GetValueOrDefault(seat);
         var assigned = hole is null ? null : SortedTethers().FirstOrDefault(t => ReferenceEquals(t.A, hole));
         if (assigned is not { A: { } blackHole, B: { } held } || !ReferenceEquals(held, player))
         {
@@ -878,8 +900,8 @@ internal sealed class UmadP3FullBlackHoleAi
 
     private IAiMove StompBlizzardCorners() =>
         AiMove.Create(
-                  new(-0.5f, -10f), new(0.5f, -10f), new(-0.5f, -10.5f), new(0.5f, -10.5f),
-                  new(-0.5f, 10f), new(0.5f, 10f), new(-0.5f, 10.5f), new(0.5f, 10.5f))
+                  new(-0.5f, -11.0f), new(0.5f, -11.0f), new(-0.5f, -11.3f), new(0.5f, -11.3f),
+                  new(-0.5f, 11.0f), new(0.5f, 11.0f), new(-0.5f, 11.3f), new(0.5f, 11.3f))
               .NaturalOrder()
               .ApplyPositions(state.KefkaPosition[4].Apply);
 

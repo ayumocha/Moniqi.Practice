@@ -13,6 +13,12 @@ public sealed class UmadZone : IZone
 
     private static readonly Dictionary<byte, ushort> P3ArenaMapEffectOverrides = new() { [0x00] = 0x200, [0x13] = 4 };
 
+    // 77 is the zone-in weather between pulls; pre-apply the P1 floor on zone-in so
+    // P1/P2/P3/P5 floor layers never overlap and z-fight before starting a run.
+    public static readonly Phase Entrance = new(Instance, "Entrance", 77, 0,
+        arenaMapEffectOverrides: new Dictionary<byte, ushort> { [0x00] = 0x10 });
+    public IPhase? EntrancePhase => Entrance;
+
     // 77 is the zone-in weather between pulls; a pull switches to 78.
     public static readonly Phase P1 = new(Instance, "P1", 78, 20291,
         arenaMapEffectOverrides: new Dictionary<byte, ushort> { [0x00] = 0x10 });

@@ -10,7 +10,7 @@ namespace AnoMech.Scenarios.Umad.P4Full;
 
 public sealed class UmadP4FullAi : IScenarioAi<UmadP4FullState>
 {
-    public string Name => "CN PF Full P4 (国服野队/固定队)";
+    public string Name => "CN PF Full P4 (鸟野一套: 水雷ABCD/人前人后)";
 
     private const float ConeHalfAngle = MathF.PI / 4f;
     private const float LineHalfWidth = 5f;
@@ -37,37 +37,59 @@ public sealed class UmadP4FullAi : IScenarioAi<UmadP4FullState>
     };
 
     private float ksOffset;
+    private float timeShift;
+    private float endFightTime = float.MaxValue;
     private float AtKs(float t) => ksOffset + t;
 
     public void Run(UmadP4FullState state, SimWorld world)
+        => Run(state, world, 0f, float.MaxValue);
+
+    internal void Run(UmadP4FullState state, SimWorld world, float shiftSeconds, float endTime)
     {
         var ks = state.KefkaSays;
         ksOffset = UmadP4FullScenario.PreKefkaSaysOffsetSec;
+        timeShift = shiftSeconds;
+        endFightTime = endTime;
         var ai = new AiManager(world);
 
-        ai.Move(0.1f, () => Stack(new Vector2(0f, 3.5f)), jitter: 0.6f);
-        ai.Move(AtKs(2f), () => Stack(new Vector2(0f, 0f)), jitter: 1.0f);
-        ai.Move(AtKs(11.3f), () => Stack(SafeSpot(ks.Mystery[0])), jitter: 0.6f, sprint: true);
-        ai.Move(AtKs(26.1f), () => Stack(SafeSpot(ks.Mystery[1])), jitter: 0.6f, sprint: true);
-        ai.Move(AtKs(41.2f), () => Stack(SafeSpot(ks.Mystery[2])), jitter: 0.6f, sprint: true);
+        void Move(float fightTime, Func<IAiMove> move, float jitter = 0f, bool sprint = false)
+        {
+            if (timeShift > 0f && (fightTime < timeShift || fightTime > endFightTime)) return;
+            ai.Move(MathF.Max(0.1f, fightTime - timeShift), move, jitter: jitter, sprint: sprint);
+        }
 
-        ai.Move(AtKs(57.5f), () => FloodOfNaught(ks), jitter: 1.5f, sprint: true);
-        ai.Move(AtKs(63.2f), () => ResolveElements(ks.ElemRoles[0], ks.ElemTrue[0]), sprint: true);
+        void EventAt(float fightTime, Action action)
+        {
+            if (timeShift > 0f && (fightTime < timeShift || fightTime > endFightTime)) return;
+            world.Events.Add(MathF.Max(0.1f, fightTime - timeShift), action);
+        }
 
-        ai.Move(AtKs(72.0f), () => CnWave1Gaze(ks.Wave1, ks.Mystery[3], ks.Wave1True), jitter: 0f, sprint: true);
-        world.Events.Add(AtKs(79.4f), () => FaceWave1GazeBots(world, ks.Wave1, ks.Mystery[3], ks.Wave1True));
+        if (timeShift > 0f)
+            ai.Move(0.15f, () => Stack(new Vector2(0f, 0f)), jitter: 0.6f);
 
-        ai.Move(AtKs(81.0f), () => Stack(new Vector2(0f, 0f)), jitter: 0.6f, sprint: true);
-        ai.Move(AtKs(87.6f), () => StrayFlames(ks.InfernoMystery), jitter: 0.5f, sprint: true);
+        Move(0.1f, () => Stack(new Vector2(0f, 3.5f)), jitter: 0.6f);
+        Move(AtKs(2f), () => Stack(new Vector2(0f, 0f)), jitter: 1.0f);
+        Move(AtKs(11.3f), () => Stack(SafeSpot(ks.Mystery[0])), jitter: 0.6f, sprint: true);
+        Move(AtKs(26.1f), () => Stack(SafeSpot(ks.Mystery[1])), jitter: 0.6f, sprint: true);
+        Move(AtKs(41.2f), () => Stack(SafeSpot(ks.Mystery[2])), jitter: 0.6f, sprint: true);
 
-        ai.Move(AtKs(92.5f), () => ResolveElementsUnderBlizzard(ks.ElemRoles[1], ks.ElemTrue[1], ks.Mystery[3]), sprint: true);
+        Move(AtKs(57.5f), () => FloodOfNaught(ks), jitter: 1.5f, sprint: true);
+        Move(AtKs(63.2f), () => ResolveElements(ks.ElemRoles[0], ks.ElemTrue[0]), sprint: true);
 
-        ai.Move(AtKs(97.5f), () => CnWave2Gaze(ks.Wave2, ks.Wave2True), jitter: 0f, sprint: true);
-        world.Events.Add(AtKs(103.4f), () => FaceWave2GazeBots(world, ks.Wave2, ks.Wave2True));
+        Move(AtKs(72.0f), () => CnWave1Gaze(world, ks.Wave1, ks.Mystery[3], ks.Wave1True), jitter: 0f, sprint: true);
+        EventAt(AtKs(79.4f), () => FaceWave1GazeBots(world, ks.Wave1, ks.Mystery[3], ks.Wave1True));
 
-        ai.Move(AtKs(105.0f), () => Stack(new Vector2(0f, 0f)), jitter: 0.6f, sprint: true);
-        ai.Move(AtKs(110.3f), () => StraySprayAndMystery(ks.TsunamiMystery, ks.Mystery[4]), jitter: 0.3f, sprint: true);
-        ai.Move(AtKs(116.5f), () => Stack(new Vector2(0f, 0f)), jitter: 0.6f);
+        Move(AtKs(81.0f), () => Stack(new Vector2(0f, 0f)), jitter: 0.6f, sprint: true);
+        Move(AtKs(87.6f), () => StrayFlames(ks.InfernoMystery), jitter: 0.5f, sprint: true);
+
+        Move(AtKs(92.5f), () => ResolveElementsUnderBlizzard(ks.ElemRoles[1], ks.ElemTrue[1], ks.Mystery[3]), sprint: true);
+
+        Move(AtKs(97.5f), () => CnWave2Gaze(world, ks.Wave2, ks.Wave2True), jitter: 0f, sprint: true);
+        EventAt(AtKs(103.4f), () => FaceWave2GazeBots(world, ks.Wave2, ks.Wave2True));
+
+        Move(AtKs(105.0f), () => Stack(new Vector2(0f, 0f)), jitter: 0.6f, sprint: true);
+        Move(AtKs(110.3f), () => StraySprayAndMystery(ks.TsunamiMystery, ks.Mystery[4]), jitter: 0.3f, sprint: true);
+        Move(AtKs(116.5f), () => Stack(new Vector2(0f, 0f)), jitter: 0.6f);
 
         ScheduleAccelerationBombDodge(ks, world);
     }
@@ -86,8 +108,10 @@ public sealed class UmadP4FullAi : IScenarioAi<UmadP4FullState>
             null;
 
         if (bomb is not ({ } resolveTime, false)) return;
+        var fightTime = AtKs(resolveTime - 0.6f);
+        if (timeShift > 0f && (fightTime < timeShift || fightTime > endFightTime)) return;
 
-        world.Events.Add(AtKs(resolveTime - 0.6f), () =>
+        world.Events.Add(MathF.Max(0.1f, fightTime - timeShift), () =>
         {
             var member = world.Party.Get(role);
             if (member == null || !member.IsAlive() || !world.Party.IsBotDriven(member)) return;
@@ -118,33 +142,46 @@ public sealed class UmadP4FullAi : IScenarioAi<UmadP4FullState>
         return (right, down);
     }
 
-    private static IAiMove CnWave1Gaze(RoleList wave, MysteryCast thunder, bool isTrue)
+    private static bool FirstEyeTakesLeft(SimWorld world, PartyRole firstRole, PartyRole secondRole, Vector2 left, Vector2 right)
+    {
+        // Matches MeowKdy P4Guide_XmlPetrifyFirstTakesLeft: H1/H2/D4 pick nearest eye spot first,
+        // then closer player picks first, then lower party index breaks ties.
+        var firstIdx = (int)firstRole;
+        var secondIdx = (int)secondRole;
+        var firstPos = world.Party.Get(firstRole) is { } m1 ? new Vector2(m1.Position.X, m1.Position.Z) : Vector2.Zero;
+        var secondPos = world.Party.Get(secondRole) is { } m2 ? new Vector2(m2.Position.X, m2.Position.Z) : Vector2.Zero;
+        var firstLeft = Vector2.DistanceSquared(firstPos, left);
+        var firstRight = Vector2.DistanceSquared(firstPos, right);
+        var secondLeft = Vector2.DistanceSquared(secondPos, left);
+        var secondRight = Vector2.DistanceSquared(secondPos, right);
+        var firstPriority = firstIdx is 2 or 3 or 7;
+        var secondPriority = secondIdx is 2 or 3 or 7;
+        var firstNearest = MathF.Min(firstLeft, firstRight);
+        var secondNearest = MathF.Min(secondLeft, secondRight);
+        var firstChooses = firstPriority != secondPriority
+            ? firstPriority
+            : firstNearest < secondNearest || (firstNearest == secondNearest && firstIdx < secondIdx);
+        return firstChooses ? firstLeft <= firstRight : secondLeft > secondRight;
+    }
+
+    private static IAiMove CnWave1Gaze(SimWorld world, RoleList wave, MysteryCast thunder, bool isTrue)
     {
         var (right, down) = Wave1GazeBasis(thunder);
         var coords = new Vector2?[8];
         int[] others = [1, 2, 3, 5, 6, 7];
 
-        if (isTrue)
+        var leftEye = isTrue ? right * -1f + down * 8f : right * -4f + down * 1f;
+        var rightEye = isTrue ? right * 1f + down * 8f : right * 4f + down * 1f;
+        var firstTakesLeft = FirstEyeTakesLeft(world, wave[0], wave[4], leftEye, rightEye);
+        coords[(int)wave[0]] = firstTakesLeft ? leftEye : rightEye;
+        coords[(int)wave[4]] = firstTakesLeft ? rightEye : leftEye;
+
+        var crowdBase = isTrue ? 4f : 8f;
+        for (var k = 0; k < others.Length; k++)
         {
-            coords[(int)wave[0]] = right * -1f + down * 8f;
-            coords[(int)wave[4]] = right * 1f + down * 8f;
-            for (var k = 0; k < others.Length; k++)
-            {
-                var rx = (k % 3 - 1f) * 0.45f;
-                var dy = 4f + (k / 3 - 0.5f) * 0.45f;
-                coords[(int)wave[others[k]]] = right * rx + down * dy;
-            }
-        }
-        else
-        {
-            coords[(int)wave[0]] = right * -4f + down * 1f;
-            coords[(int)wave[4]] = right * 4f + down * 1f;
-            for (var k = 0; k < others.Length; k++)
-            {
-                var rx = (k % 3 - 1f) * 0.45f;
-                var dy = 8f + (k / 3 - 0.5f) * 0.45f;
-                coords[(int)wave[others[k]]] = right * rx + down * dy;
-            }
+            var rx = (k % 3 - 1f) * 0.45f;
+            var dy = crowdBase + (k / 3 - 0.5f) * 0.45f;
+            coords[(int)wave[others[k]]] = right * rx + down * dy;
         }
         return AiMove.Create(coords).NaturalOrder();
     }
@@ -161,41 +198,34 @@ public sealed class UmadP4FullAi : IScenarioAi<UmadP4FullState>
             if (m is null || !m.IsAlive()) continue;
             if (!world.Party.IsBotDriven(m)) continue;
             var role = (PartyRole)i;
+            Vector3 faceTarget;
             if (role == wave[0] && g4 is not null)
-                m.Face(isTrue ? m.Position - (g4.Position - m.Position) : g4.Position);
+                faceTarget = isTrue ? m.Position - (g4.Position - m.Position) : g4.Position;
             else if (role == wave[4] && g0 is not null)
-                m.Face(isTrue ? m.Position - (g0.Position - m.Position) : g0.Position);
+                faceTarget = isTrue ? m.Position - (g0.Position - m.Position) : g0.Position;
             else
-                m.Face(m.Position - down3 * 5f);
+                faceTarget = m.Position - down3 * 5f;
+            FaceBot(m, faceTarget);
         }
     }
 
-    private static IAiMove CnWave2Gaze(RoleList wave, bool isTrue)
+    private static IAiMove CnWave2Gaze(SimWorld world, RoleList wave, bool isTrue)
     {
         var coords = new Vector2?[8];
         int[] others = [1, 2, 3, 5, 6, 7];
 
-        if (isTrue)
+        var leftEye = isTrue ? new Vector2(-1f, 8f) : new Vector2(-4f, 0f);
+        var rightEye = isTrue ? new Vector2(1f, 8f) : new Vector2(4f, 0f);
+        var firstTakesLeft = FirstEyeTakesLeft(world, wave[0], wave[4], leftEye, rightEye);
+        coords[(int)wave[0]] = firstTakesLeft ? leftEye : rightEye;
+        coords[(int)wave[4]] = firstTakesLeft ? rightEye : leftEye;
+
+        var crowdBase = isTrue ? 4f : 8f;
+        for (var k = 0; k < others.Length; k++)
         {
-            coords[(int)wave[0]] = new Vector2(-1f, 8f);
-            coords[(int)wave[4]] = new Vector2(1f, 8f);
-            for (var k = 0; k < others.Length; k++)
-            {
-                var x = (k % 3 - 1f) * 0.45f;
-                var y = 4f + (k / 3 - 0.5f) * 0.45f;
-                coords[(int)wave[others[k]]] = new Vector2(x, y);
-            }
-        }
-        else
-        {
-            coords[(int)wave[0]] = new Vector2(-4f, 0f);
-            coords[(int)wave[4]] = new Vector2(4f, 0f);
-            for (var k = 0; k < others.Length; k++)
-            {
-                var x = (k % 3 - 1f) * 0.45f;
-                var y = 8f + (k / 3 - 0.5f) * 0.45f;
-                coords[(int)wave[others[k]]] = new Vector2(x, y);
-            }
+            var x = (k % 3 - 1f) * 0.45f;
+            var y = crowdBase + (k / 3 - 0.5f) * 0.45f;
+            coords[(int)wave[others[k]]] = new Vector2(x, y);
         }
         return AiMove.Create(coords).NaturalOrder();
     }
@@ -210,12 +240,25 @@ public sealed class UmadP4FullAi : IScenarioAi<UmadP4FullState>
             if (m is null || !m.IsAlive()) continue;
             if (!world.Party.IsBotDriven(m)) continue;
             var role = (PartyRole)i;
+            Vector3 faceTarget;
             if (role == wave[0] && g4 is not null)
-                m.Face(isTrue ? m.Position - (g4.Position - m.Position) : g4.Position);
+                faceTarget = isTrue ? m.Position - (g4.Position - m.Position) : g4.Position;
             else if (role == wave[4] && g0 is not null)
-                m.Face(isTrue ? m.Position - (g0.Position - m.Position) : g0.Position);
+                faceTarget = isTrue ? m.Position - (g0.Position - m.Position) : g0.Position;
             else
-                m.Face(m.Position - Vector3.UnitZ * 5f);
+                faceTarget = m.Position - Vector3.UnitZ * 5f;
+            FaceBot(m, faceTarget);
+        }
+    }
+
+    private static void FaceBot(SimCharacter member, Vector3 target)
+    {
+        member.Face(target);
+        if (member is SimPlayer player)
+        {
+            var dir = target - player.Position;
+            if (dir.LengthSquared() > 0.0001f)
+                player.PrepareAiFacing(MathF.Atan2(dir.X, dir.Z), leadSeconds: 0f, turnSeconds: 1.55f);
         }
     }
 
