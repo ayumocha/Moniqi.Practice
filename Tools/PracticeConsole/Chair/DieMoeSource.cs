@@ -44,7 +44,7 @@ namespace Moniqi.Desktop
             return result;
         }
 
-        private static bool ExportSize(long bytes) => bytes is 393665 or 427717 or 528197;
+        private static bool ExportSize(long bytes) => bytes is 393665 or 411354 or 427717 or 528197;
 
         internal static DieMoeSource FromConfig(string config, bool readRules)
         {

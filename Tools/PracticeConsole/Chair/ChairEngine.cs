@@ -137,7 +137,7 @@ namespace Moniqi.Desktop
                         var match = rule.Pattern.Match(line);
                         if (!match.Success || rule.DenyPending && queue.Values.Any(v => v.Id == rule.Id)) continue;
                         var ctx = new Context { Vars = vars, Config = config, Entity = Entity, Environment = rule.Environment,
-                            Started = clock, Now = clock, Match = match, Event = line, Zone = profile.Group == "U6a" ? "968" : "1238" };
+                            Started = clock, Now = clock, Match = match, Event = line, Zone = ChairProfile.ZoneFor(profile.Group).ToString(Inv) };
                         if (!Test(rule.Condition, ctx)) continue;
                         if (rule.Interrupt) Cancel(rule.Id);
                         Matches++; lastFired[rule] = clock;

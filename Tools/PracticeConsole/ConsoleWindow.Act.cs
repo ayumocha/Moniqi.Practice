@@ -115,12 +115,12 @@ namespace Moniqi.Desktop
                     await speech.Test();
                     return;
                 }
-                var group = Id(Duty) switch { "fru" => "U7a", "dragonsong" => "U6a", _ => PracticeCallouts.Group(current) };
+                var group = Id(Duty) switch { "fru" => "U7a", "dragonsong" => "U6a", "umad" => "U7b", _ => PracticeCallouts.Group(current) };
                 var profile = group == null ? chairProfiles.Values.OrderBy(p => p.Group).FirstOrDefault() :
                     chairProfiles.TryGetValue(group, out var chosen) ? chosen : null;
                 if (profile == null)
                 {
-                    var dutyName = group == "U6a" ? "龙诗" : group == "U7a" ? "伊甸" : "宝宝椅";
+                    var dutyName = ChairProfile.DutyLabel(group);
                     await speech.Test();
                     if (IsLoaded && !ActOverlays.InPull(current) && route == SelectedCallout)
                         SpeechReceipt.Text += $"　未载入{dutyName}规则，本次仅测试基础语音。";
@@ -171,7 +171,7 @@ namespace Moniqi.Desktop
                 }
                 if (imported.Rules.Count == 0)
                 {
-                    SpeechReceipt.Text = "没有匹配的 U6a 或 U7a 原版文件，未更改设置。请检查导出版本。";
+                    SpeechReceipt.Text = "没有匹配的 U6a、U7a 或 U7b 原版文件，未更改设置。请检查导出版本。";
                     return false;
                 }
                 bool sameSource = settings.chairProfileHashes != null && imported.Rules.Values.All(p =>
@@ -191,6 +191,7 @@ namespace Moniqi.Desktop
                 var result = "已只读载入 " + string.Join("、", imported.Rules.Values.Select(p => p.Group + " " + p.Version)) + "。";
                 if (!chairProfiles.ContainsKey("U6a")) result += "龙诗需另选 U6a XML。";
                 if (!chairProfiles.ContainsKey("U7a")) result += "伊甸需另选 U7a XML。";
+                if (!chairProfiles.ContainsKey("U7b")) result += "绝妖星需另选 U7b XML。";
                 SpeechReceipt.Text = Save() ? result : result + "设置保存失败。";
                 return true;
             }

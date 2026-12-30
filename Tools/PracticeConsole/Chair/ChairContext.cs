@@ -47,6 +47,7 @@ namespace Triggernometry.Core
             if (name.IndexOf(':') >= 0) return null;
             switch (name)
             {
+                case "_since": return ((Now - Started) / 1000).ToString(CultureInfo.InvariantCulture);
                 case "_sincems": return (Now - Started).ToString(CultureInfo.InvariantCulture);
                 case "_timestampms": return Now.ToString(CultureInfo.InvariantCulture);
                 case "_event": return Event;

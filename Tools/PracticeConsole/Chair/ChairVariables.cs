@@ -184,6 +184,18 @@ namespace Moniqi.Desktop
                         ctx.Row = table.Rows[i].Values.Select(cell => cell.ToString()).ToArray();
                     }
                     if (op == "GetAllEntities") { vars.Table[name] = PartyTable(ctx.Expand(x), ctx.Expand(y)); return; }
+                    if (op == "Copy") { vars.Table[target] = (VariableTable)table.Duplicate(); return; }
+                    if (op == "FilterLine")
+                    {
+                        var filtered = new VariableTable();
+                        for (int i = 0; i < table.Height; ++i)
+                        {
+                            BindRow(i);
+                            if (Truth(ctx.Number(y))) filtered.SetRow(filtered.Height, ctx.Row);
+                        }
+                        vars.Table[target] = filtered;
+                        return;
+                    }
                     if (op == "SortLine") { table.Rows = Order(ctx, table.Height, y, BindRow).Select(i => table.Rows[i]).ToList(); return; }
                     int col = x == "" ? table.Width : Bound(ctx.Number(x));
                     int row = y == "" || y == ":" ? table.Height : Bound(ctx.Number(y));

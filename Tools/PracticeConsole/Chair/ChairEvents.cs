@@ -112,9 +112,10 @@ namespace Moniqi.Desktop
                 case "ist": return Bit(a.Seat is 0 or 1);
                 case "ish": return Bit(a.Seat is 2 or 3);
                 case "isth": return Bit(a.Seat is >= 0 and < 4);
+                case "isd": return Bit(a.Seat >= 4);
                 case "isr": return Bit(a.Seat == 6 || a.Seat == 7);
                 case "hastankstance": return Bit(a.TankStance);
-                case "x": return F(a.X); case "y": return F(a.Y); case "heading": return F(a.H);
+                case "x": return F(a.X); case "y": return F(a.Y); case "z": return F(a.Z); case "heading": return F(a.H);
                 case "xy": case "x, y": case "x,y": return F(a.X) + ", " + F(a.Y);
                 case "pos": return F(a.X) + ", " + F(a.Y) + ", " + F(a.Z);
                 case "distanceto": case "anglefrom": case "dirfrom":
@@ -132,9 +133,11 @@ namespace Moniqi.Desktop
             var fields = ArgHelper.SplitArguments(columns);
             var properties = fields.Select(f => new MemberExpression(f)).ToArray();
             table.SetRow(0, fields);
+            bool needNotT = filter.Contains("!IsT");
+            bool needT = !needNotT && filter.Contains("IsT");
             foreach (var a in party)
             {
-                if (!a.Exists || filter.Contains("!IsT") && a.Seat < 2 || filter.Contains("HP > 0") && a.Hp == 0) continue;
+                if (!a.Exists || needNotT && a.Seat < 2 || needT && a.Seat >= 2 || filter.Contains("HP > 0") && a.Hp == 0) continue;
                 table.SetRow(table.Height, properties.Select(p => Entity(a.Id, p.Name, p.Args)).ToArray());
             }
             return table;
@@ -175,7 +178,7 @@ namespace Moniqi.Desktop
             switch (f[0])
             {
                 case "M0" when f.Length == 5:
-                    Emit($"101:{(profile.Group == "U6a" ? "8003759A" : "00000000")}:{f[2]}:{f[3]}:"); break;
+                    Emit($"101:{(profile.Group == "U6a" ? "8003759A" : profile.Group == "U7b" ? "800375D2" : "00000000")}:{f[2]}:{f[3]}:"); break;
                 case "M1" or "M2" or "M3" when f.Length == 9:
                     id = Alias(f[2], true);
                     if (!actors.TryGetValue(id, out var npc) || npc.Seat >= 0) break;
@@ -209,17 +212,52 @@ namespace Moniqi.Desktop
                 case "M5" when f.Length == 6:
                     if (actors.TryGetValue(Alias(f[2], true), out var anim))
                     {
+                        var prevBase = anim.Base;
                         anim.Base = Hex(f[3]);
                         if (anim.Base == 17819 && f[4] == "1E43" && profile.Group == "U7a")
                             Position(anim);
+                        if (profile.Group == "U7b" && prevBase != anim.Base && anim.Base is 19508 or 19509)
+                            Emit($"03:{anim.Id}:敌人:::::::{anim.Base}:::::::{Coords(anim)}:");
                         Emit($"10197:{anim.Id}:敌人::{Hex(f[3])}:{Coords(anim)}:{f[4]}:");
                     }
                     break;
                 case "M6" when f.Length == 6: Emit($"10A:{Alias(f[2], true)}:{f[3]}:{f[4]}:"); break;
                 case "M7" when f.Length == 5:
                     Emit($"10B:{actors.Values.FirstOrDefault(a => a.Exists && a.Base == 12604)?.Id ?? "40000000"}::{f[2]}:{f[3]}:"); break;
+                case "M8" when f.Length == 5:
+                    Emit($"21:800375D2:{f[2]}:{f[3]}:"); break;
+                case "M9" when f.Length == 6:
+                    id = Alias(f[3]); tid = Alias(f[4]);
+                    if (int.TryParse(f[2], NumberStyles.Integer, Inv, out var markIdx) && markIdx >= 0 && markIdx < Marks.Length &&
+                        actors.TryGetValue(tid, out var marked))
+                    {
+                        var markName = Marks[markIdx];
+                        foreach (var a in actors.Values) if (a.Mark == markName) a.Mark = "";
+                        marked.Mark = markName; Set("myMarker", me.Mark);
+                    }
+                    Emit($"1D:Add:{f[2]}:{id}:{Label(id)}:{tid}:{Label(tid)}:"); break;
+                case "MA" when f.Length == 11:
+                    id = Alias(f[2], true);
+                    if (actors.TryGetValue(id, out var eobj) && eobj.Seat < 0)
+                    {
+                        var row = Hex(f[3]);
+                        if (row > 0) eobj.Base = row;
+                        eobj.X = Read(f[4]); eobj.Y = Read(f[5]); eobj.Z = Read(f[6]); eobj.H = Read(f[7]); eobj.Exists = true;
+                        // In P1 full practice, the lower statue (2015163, y=0) plays 0x10/0x20 before
+                        // Wave Cannon lasers instead of retail's 0x40/0x80 transition into P1-1b.
+                        if (profile.Group == "U7b" && eobj.Base == 2015163 && f[9] == "20" && eobj.Z < 5 && Phase == "P11a")
+                            Emit($"1019D:{eobj.Id}:物件::{eobj.Base}:{Coords(eobj)}:40:80:");
+                        // P1-3 enters P13 on Tele-trouncing / arrow debuffs; suppress the later
+                        // colossus beat 80 so U7b does not clear ^U7b13 variables mid-mechanic.
+                        if (profile.Group == "U7b" && eobj.Base == 2015156 && f[9] == "80" && Phase == "P13")
+                            break;
+                        Emit($"1019D:{eobj.Id}:物件::{eobj.Base}:{Coords(eobj)}:{f[8]}:{f[9]}:");
+                    }
+                    break;
                 case "20" when f.Length == 14:
                     id = Alias(f[2], true); tid = Alias(f[6]);
+                    if (profile.Group == "U7b" && f[4] == "BAB9" && Phase != "P13")
+                        Emit("1019D:40000000:物件::2015156:100:65:0:0:40:80:");
                     Emit($"14:{id}:{Label(id)}:{f[4]}:技能:{tid}:{Label(tid)}:{Duration(f[8])}:{f[9]}:{f[10]}:{f[11]}:{f[12]}:");
                     if (profile.Group == "U6a" && f[4] == "63D3")
                     {
@@ -253,12 +291,17 @@ namespace Moniqi.Desktop
                     fields[0] = id; fields[1] = Label(id); fields[2] = f[4]; fields[3] = "技能"; fields[4] = tid; fields[5] = Label(tid);
                     Array.Copy(f, 30, fields, 28, 4); Array.Copy(f, 40, fields, 38, 7);
                     Emit((f[0] == "21" ? "15:" : "16:") + string.Join(":", fields));
-                    if (f[45] == "0" || f[45] == "") Emit($"108:{id}:{f[4]}:{f[44]}:0:{f[40]}:{f[41]}:{f[42]}:{f[43]}:");
+                    if (f[45] == "0" || f[45] == "") Emit($"108:{id}:{f[4]}:{f[44]}:0:{f[40]}:{f[41]}:{f[42]}:{f[43]}:{tid}:");
                     break;
                 case "26" or "30" when f.Length == 13:
                     id = Alias(f[5]); tid = Alias(f[7]);
                     if (actors.TryGetValue(tid, out var recipient) && Hex(f[2]) is 79 or 91 or 743 or 1833) recipient.TankStance = f[0] == "26";
                     var duration = Read(f[4]) == 0 && f[0] == "26" ? "9999.00" : Duration(f[4]);
+                    // Standalone P1 GI3 (Tele-trouncing) practice spawns the colossus with beat 2
+                    // instead of beat 80; enter P13 before the GI3 arrow debuffs arrive.
+                    if (profile.Group == "U7b" && f[0] == "26" && Phase != "P13" &&
+                        f[2] is "130C" or "130D" or "130E" or "130F")
+                        Emit("1019D:40000000:物件::2015156:100:65:0:0:40:80:");
                     Emit($"{(f[0] == "26" ? "1A" : "1E")}:{f[2]}:状态:{duration}:{id}:{Label(id)}:{tid}:{Label(tid)}:{f[9]}:{f[10]}:{f[11]}:");
                     if (f[0] == "26" && f[2] == "BA0" && doomSource != null && Phase == "P52" &&
                         tid.StartsWith("1") && doomTargets.Add(tid))
@@ -269,7 +312,12 @@ namespace Moniqi.Desktop
                     tid = Alias(f[2]); Emit($"1B:{tid}:{Label(tid)}:0000:0000:{f[6]}:0:"); break;
                 case "35" when f.Length == 10:
                     id = Alias(f[2]); tid = Alias(f[4]); Emit($"23:{id}:{Label(id)}:{tid}:{Label(tid)}:0000:0000:{f[8]}:");
-                    if (actors.TryGetValue(id, out var caster) && caster.Base > 0) Emit($"1023:{f[8]}:{id}:敌人::{caster.Base}:{Coords(caster)}:{tid}:"); break;
+                    if (actors.TryGetValue(id, out var caster) && caster.Base > 0)
+                    {
+                        Emit($"1023:{f[8]}:{id}:敌人::{caster.Base}:{Coords(caster)}:{tid}:");
+                        Emit($"1110:{id}:敌人::{caster.Base}:{Coords(caster)}:{tid}:{f[8]}:");
+                    }
+                    break;
                 case "271" when f.Length == 10:
                     if (actors.TryGetValue(Alias(f[2], true), out var moved))
                     { moved.X = Read(f[6]); moved.Y = Read(f[7]); moved.Z = Read(f[8]); moved.H = Read(f[3]); }

@@ -16,6 +16,10 @@ namespace Moniqi.Desktop
         internal const string Six = "4FF28C925B8B7666752B16BB2F72B1D04D6C22C87515A6C7B35A5EE9B503CD8B";
         internal const string Seven = "1963FA2911FBA3C48B07640D978E2CD3DCD34E8B0CA13DC6915C1FC2FE9B70EA";
         internal const string SevenDieMoe = "4425C47EDB4726FBAA7EF41B50288451DBCEB64F1BBB3F00CEB389E082A68470";
+        internal const string SevenB = "CF4DB1C0E78C317B09FB647770C645E9BDF67A94577F0B08A49AA2833CAD06ED";
+        internal static readonly string[] Groups = { "U6a", "U7a", "U7b" };
+        internal static string DutyLabel(string group) => group switch { "U6a" => "龙诗", "U7a" => "伊甸", "U7b" => "绝妖星", _ => "宝宝椅" };
+        internal static uint ZoneFor(string group) => group switch { "U6a" => 968u, "U7a" => 1238u, "U7b" => 1363u, _ => 0u };
         internal readonly string Group, Version, InitialMarks, Digest;
         internal readonly bool Legacy;
         internal readonly List<Rule> Rules = new List<Rule>();
@@ -61,7 +65,7 @@ namespace Moniqi.Desktop
                 if (reader.Read(bytes, 0, bytes.Length) != bytes.Length) return null;
             using var sha = SHA256.Create();
             var hash = BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "");
-            if (hash != Six && hash != Seven && hash != SevenDieMoe) return null;
+            if (hash != Six && hash != Seven && hash != SevenDieMoe && hash != SevenB) return null;
             using var document = XmlReader.Create(new MemoryStream(bytes), new XmlReaderSettings
             { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 1_000_000 });
             return new ChairProfile(XDocument.Load(document), hash);
@@ -69,7 +73,7 @@ namespace Moniqi.Desktop
         private ChairProfile(XDocument doc, string hash)
         {
             Digest = hash;
-            Group = hash == Six ? "U6a" : "U7a"; Legacy = hash == SevenDieMoe;
+            Group = hash == Six ? "U6a" : hash == SevenB ? "U7b" : "U7a"; Legacy = hash == SevenDieMoe;
             string Registered(string key) => Attr(doc.Descendants("Variable").FirstOrDefault(x => Attr(x, "Name") == "bby." + key), "Value");
             Version = Legacy ? "0.10.2" : Registered(Group + ".Version");
             InitialMarks = Registered("_InitWaymarks");
@@ -77,7 +81,8 @@ namespace Moniqi.Desktop
             foreach (var trigger in doc.Descendants("Trigger"))
             {
                 if (Attr(trigger, "Enabled") != "true" || !trigger.Ancestors().All(Enabled) ||
-                    Attr(trigger, "Source") is not ("" or "Log")) continue;
+                    Attr(trigger, "Source") is not ("" or "Log") ||
+                    string.IsNullOrEmpty(Attr(trigger, "RegularExpression"))) continue;
                 var env = new Dictionary<string, string>();
                 foreach (var parent in trigger.Ancestors().Reverse())
                     foreach (var line in Attr(parent, "RawEnvironmentVariables").Split('\n'))

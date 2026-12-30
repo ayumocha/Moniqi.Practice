@@ -39,6 +39,7 @@ namespace Moniqi.Desktop
             {
                 case "dragonsong": case "dsr": return "U6a";
                 case "fru": return "U7a";
+                case "umad": return "U7b";
                 default: return null;
             }
         }

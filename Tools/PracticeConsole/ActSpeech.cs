@@ -194,7 +194,7 @@ namespace Moniqi.Desktop
             if (profiles != null && profile == null && mode != CalloutMode.Cafe && !omega)
             {
                 if (run != null) Stop();
-                Notify(group == null ? "此副本没有原版宝宝椅，可在高级设置中切回基础播报。" : $"本轮未播报，缺少 {(group == "U6a" ? "龙诗" : "伊甸")}规则。");
+                Notify(group == null ? "此副本没有原版宝宝椅，可在高级设置中切回基础播报。" : $"本轮未播报，缺少 {ChairProfile.DutyLabel(group)}规则。");
                 return;
             }
             // A guest can receive the roster and log in different snapshots. Preserve the cursor.
@@ -205,7 +205,7 @@ namespace Moniqi.Desktop
                 return;
             }
             if (profile != null &&
-                (feed?.scene != 1 || feed.zone != (group == "U6a" ? 968u : 1238u) ||
+                (feed?.scene != 1 || feed.zone != ChairProfile.ZoneFor(group) ||
                  string.IsNullOrEmpty(feed.run) || feed.lines == null || feed.last < feed.lines.Length ||
                  seat is < 0 or >= 8 || self == null))
             {
@@ -267,7 +267,7 @@ namespace Moniqi.Desktop
             if (run != null || sending != null || mode is not (CalloutMode.DieMoe or CalloutMode.Cafe or CalloutMode.Triggernometry or CalloutMode.Local))
                 return Task.CompletedTask;
             return Send(new PracticeCallouts.Alert { Group = "Test", Speech = "测试，" + alert.Speech,
-                Caption = (alert.Group == "U6a" ? "龙诗" : "伊甸") + " H1 测试 · " + alert.Caption }, true);
+                Caption = ChairProfile.DutyLabel(alert.Group) + " H1 测试 · " + alert.Caption }, true);
         }
 
         private async Task Send(PracticeCallouts.Alert cue, bool test)

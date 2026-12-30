@@ -74,7 +74,7 @@ namespace Moniqi.Desktop
             foreach (var profile in profiles.OrderBy(p => p.Group))
             {
                 var page = new StackPanel { Margin = new Thickness(12, 10, 14, 10) };
-                tabs.Items.Add(new TabItem { Header = (profile.Group == "U6a" ? "龙诗 · " : "伊甸 · ") + profile.Version,
+                tabs.Items.Add(new TabItem { Header = ChairProfile.DutyLabel(profile.Group) + " · " + profile.Version,
                     Padding = new Thickness(15, 7, 15, 7), Content = new ScrollViewer
                     { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = page } });
                 var groups = profile.Options.Where(o => o.ShowForSpeech).GroupBy(o =>

@@ -14,13 +14,19 @@ namespace Moniqi.Desktop
         internal static Dictionary<string, ChairProfile> Restore(IDictionary<string, string> saved, string directory, string bundled)
         {
             var found = FindSelected(saved, directory, bundled);
-            foreach (var group in new[] { "U6a", "U7a" })
+            foreach (var group in ChairProfile.Groups)
             {
                 string selected = null;
                 saved?.TryGetValue(group, out selected);
                 if (found.ContainsKey(group)) continue;
                 // An older console may have saved the preferences without our digest fields.
-                foreach (var digest in group == "U6a" ? new[] { ChairProfile.Six } : new[] { ChairProfile.Seven, ChairProfile.SevenDieMoe })
+                var digests = group switch
+                {
+                    "U6a" => new[] { ChairProfile.Six },
+                    "U7b" => new[] { ChairProfile.SevenB },
+                    _ => new[] { ChairProfile.Seven, ChairProfile.SevenDieMoe }
+                };
+                foreach (var digest in digests)
                 {
                     if (selected != null && selected != digest) continue;
                     try
@@ -82,7 +88,7 @@ namespace Moniqi.Desktop
         private static Dictionary<string, ChairProfile> FindSelected(IDictionary<string, string> saved, params string[] directories)
         {
             var profiles = new Dictionary<string, ChairProfile>();
-            foreach (string group in new[] { "U6a", "U7a" })
+            foreach (string group in ChairProfile.Groups)
                 foreach (string directory in directories)
                 {
                     try

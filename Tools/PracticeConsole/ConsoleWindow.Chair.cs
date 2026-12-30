@@ -70,7 +70,7 @@ namespace Moniqi.Desktop
 
         private async Task DiscoverChairAsync()
         {
-            var missing = new[] { "U6a", "U7a" }.Where(g => settings.chairRules && !chairProfiles.ContainsKey(g)).ToArray();
+            var missing = ChairProfile.Groups.Where(g => settings.chairRules && !chairProfiles.ContainsKey(g)).ToArray();
             var pinned = settings.chairProfileHashes == null ? null : new Dictionary<string, string>(settings.chairProfileHashes);
             try
             {
@@ -117,7 +117,7 @@ namespace Moniqi.Desktop
                 }
                 // ACT can be restarted from another folder or with a different port.
                 // With complete profiles only read the lightweight endpoint preferences.
-                if ((chairProfiles.Count == 2 || !settings.chairRules) && found.DieMoe != null)
+                if ((chairProfiles.Count == ChairProfile.Groups.Length || !settings.chairRules) && found.DieMoe != null)
                     nextChairSearch = DateTime.UtcNow.AddSeconds(30);
             }
             catch (Exception e) when (e is not OutOfMemoryException)
@@ -135,16 +135,17 @@ namespace Moniqi.Desktop
         {
             bool enabled = SelectedCallout != CalloutMode.Off;
             ChairStrategy.IsEnabled = chairProfiles.Count > 0;
-            ChairImport.Visibility = enabled && settings.chairRules && chairProfiles.Count < 2 ? Visibility.Visible : Visibility.Collapsed;
+            ChairImport.Visibility = enabled && settings.chairRules && chairProfiles.Count < ChairProfile.Groups.Length ? Visibility.Visible : Visibility.Collapsed;
             AdvancedChairImport.Visibility = ChairImport.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
             string loaded = string.Join("　", chairProfiles.Values.OrderBy(p => p.Group).Select(p =>
-                $"{(p.Group == "U6a" ? "龙诗" : "伊甸")} {p.Version}（{p.Rules.Count} 条）"));
+                $"{ChairProfile.DutyLabel(p.Group)} {p.Version}（{p.Rules.Count} 条）"));
+            var missingNames = ChairProfile.Groups.Where(g => !chairProfiles.ContainsKey(g)).Select(ChairProfile.DutyLabel).ToArray();
             ChairVoiceCount.Text = !enabled ? ""
                 : Id(Duty) == "top" || PracticeCallouts.IsOmega(current)
                     ? "绝欧米茄按本轮练习席位和机制播报，无需在 ACT 设置小队。"
                 : !settings.chairRules ? "基础练习播报已开启。"
                 : loaded == "" ? IsCafe ? "咖啡 ACT 使用基础练习播报，可按需载入宝宝椅规则。" : "未找到宝宝椅规则。请打开呆萌，或手动选择文件。"
-                : loaded + (chairProfiles.Count == 2 ? "　按练习席位自动分配" : chairProfiles.ContainsKey("U6a") ? "　缺少伊甸规则" : "　缺少龙诗规则");
+                : loaded + (missingNames.Length == 0 ? "　按练习席位自动分配" : "　缺少" + string.Join("、", missingNames) + "规则");
         }
 
         private void ChairChanged(object sender, RoutedEventArgs e)

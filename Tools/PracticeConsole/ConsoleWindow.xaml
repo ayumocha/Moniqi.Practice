@@ -1603,7 +1603,7 @@
           <WrapPanel Margin="0,4,0,6">
            <Button x:Name="ChairStrategy" Content="攻略设置" Click="EditChairStrategy" Margin="0,0,8,0"/>
           </WrapPanel>
-           <TextBlock Text="支持龙诗 U6a 1.2.1，伊甸 U7a 0.10.2、0.15.0。可选 .7z、ACT 主程序或 XML。绝欧使用练习席位播报，无需在 ACT 保存小队。" Style="{StaticResource Caption}"/>
+           <TextBlock Text="支持龙诗 U6a 1.2.1，伊甸 U7a 0.10.2/0.15.0，绝妖星 U7b 1.0.7。可选 .7z、ACT 主程序或 XML。绝欧使用练习席位播报，无需在 ACT 保存小队。" Style="{StaticResource Caption}"/>
            <Button Content="重置为基础练习播报" Click="ResetChairVoices" HorizontalAlignment="Left" Margin="0,0,0,4"/>
          </StackPanel>
          <CheckBox x:Name="DesktopPanels" Content="只用帮手的本地面板（不使用 ACT 样式）" Click="ActChanged" Margin="0,6,0,10"/>
