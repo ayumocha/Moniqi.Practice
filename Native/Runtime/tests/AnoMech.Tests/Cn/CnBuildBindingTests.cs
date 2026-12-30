@@ -53,7 +53,7 @@ public sealed class CnBuildBindingTests
     public void AcceptsVerifiedSoilPatchesWithoutTrustingTheAssemblyVersionAlone()
     {
         var builds = Build.SoilBuilds.ToArray();
-        Assert.That(builds.Select(b => b.Release), Does.Contain("26-12-29-01").And.Contain("26-12-23-01"));
+        Assert.That(builds.Select(b => b.Release), Does.Contain("26-12-30-01").And.Contain("26-12-29-01").And.Contain("26-12-23-01"));
         Assert.That(builds.Select(b => b.Release), Does.Contain("26-12-23-02").And.Contain("26-12-24-01"));
         Assert.That(builds.Select(b => b.Release), Does.Contain("26-12-18-02").And.Contain("26-12-21-01"));
         foreach (var previous in Build.PreviousSoil ?? [])
