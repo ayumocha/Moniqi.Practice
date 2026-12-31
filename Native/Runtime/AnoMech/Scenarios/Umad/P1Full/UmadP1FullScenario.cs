@@ -49,15 +49,25 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
         }
 
         PlanTank(16.60f, state.Vicious1Tank, state.EarlyImmunity ? TankDefense.Invulnerability : TankDefense.Heavy);
+        PlanTank(20.40f, state.Vicious1Tank, state.EarlyImmunity ? TankDefense.Invulnerability : TankDefense.Heavy);
         PlanTank(67.06f, state.Overdrive1Tank, TankDefense.Heavy);
         PlanTank(Gi2Offset + 20.47f, state.Vicious2Tank, state.EarlyImmunity ? TankDefense.Heavy : TankDefense.Invulnerability);
+        PlanTank(Gi2Offset + 24.31f, state.Vicious2Tank, state.EarlyImmunity ? TankDefense.Heavy : TankDefense.Invulnerability);
         PlanTank(Gi2Offset + 58.82f, state.Overdrive2Tank, TankDefense.Invulnerability);
+        // The boss keeps swinging while the healers split to resolve Tele-trouncing.
+        PlanTank(Gi3Offset + 7.45f, state.Overdrive2Tank, TankDefense.Shared);
+        PlanTank(Gi3Offset + 13.48f, state.Overdrive2Tank, TankDefense.Shared);
+        PlanTank(Gi3Offset + 45.75f, state.Overdrive2Tank, TankDefense.Shared);
         PlanGroup(39.37f);
         PlanGroup(43.60f);
         PlanGroup(47.20f);
+        PlanGroup(51.50f);
+        PlanGroup(64f);
         PlanGroup(Gi2Offset + 10.69f);
         PlanGroup(Gi2Offset + 29.14f);
+        PlanGroup(Gi2Offset + 41.10f);
         PlanGroup(Gi2Offset + 45.80f);
+        PlanGroup(Gi2Offset + 55.7f);
         PlanGroup(Gi3Offset + 22.78f);
         PlanGroup(Gi3Offset + 28.46f);
         PlanGroup(Gi3Offset + 42.19f);
@@ -115,6 +125,7 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
     private SimEventObject? gazeAnimStatueInverted;
     private SimEventObject? colossusProp;
 
+    internal UmadAssignments? Picks { get; init; }
     private readonly UmadP1FullStateOverrides options = new();
 
     private static readonly Vector3 UpperStatuePos = new(0f, 18.5f, -44f);
@@ -190,7 +201,10 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
         party = world.Party;
         var earlyImmunity = party.Get(PartyRole.MainTank) is { Proxy.ClassJob: 19 or 37 } mt &&
             party.IsBotDriven(mt) && party.Get(PartyRole.OffTank) is { } ot && party.IsBotDriven(ot);
-        UmadPracticeDirector.Active.ApplyP1(options, world);
+        if (Picks is { Mode: UmadPracticeSelectionMode.Manual })
+            Picks.Apply(options, world.Rng.Fork("umad.p1.picks"));
+        else if (Picks?.Mode != UmadPracticeSelectionMode.Random)
+            UmadPracticeDirector.Active.ApplyP1(options, world);
         state = new UmadP1FullState(world.Rng, options, earlyImmunity);
         UmadPracticeDirector.Active.ObserveP1(state, party.PlayerRole);
         currentAggroTank = state.Vicious1Tank;
@@ -208,7 +222,15 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
 
     private void PrepareDrillSliceState()
     {
-        AtRaw(0.35f, () => SetBossAggro(state.Vicious1Tank));
+        currentAggroTank = DrillShift switch
+        {
+            >= Gi2Offset + 48f => state.Overdrive2Tank,
+            >= Gi2Offset + 21.15f => Other(state.Vicious2Tank),
+            >= Gi2Offset + 14.50f => state.Vicious2Tank,
+            >= 64f => state.Overdrive1Tank,
+            >= 17.25f => Other(state.Vicious1Tank),
+            _ => state.Vicious1Tank
+        };
         switch (DrillSlice)
         {
             case UmadP1DrillSlice.Gi1Wave2:
@@ -268,7 +290,7 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
     {
         kefka = world.SpawnEnemy(UmadRun.BossConfig(1));
         currentAggroTank = state.Vicious1Tank;
-        kefka?.KeepFacing(GetTank(state.Vicious1Tank));
+
 
         // The first statue beat is at 26s. Keep invisible decoration and helpers off the pull frame.
         AtRaw(.55f, PrepareGazeStatues);
@@ -454,13 +476,24 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
     public PartyRole Lead => currentAggroTank;
     public void SetLead(PartyRole role) => SetBossAggro(role);
 
+    private SimCharacter? firstBuster;
+    private float secondAt;
+    internal SimCharacter? RecoveryTarget => world.Events.Elapsed < secondAt &&
+        world.Events.Elapsed >= secondAt - 3.5f && firstBuster is { Dead: false, Health: > 0 } victim &&
+        victim.Health < victim.MaxHealth ? victim : null;
     private void ScheduledSwap(PartyRole role)
     {
-        if (role != currentAggroTank && kefka != null && party.Get(role) is { } tank && tank.IsAlive() && party.IsBotDriven(tank))
-        {
-            world.SimEvents.Threat.Provoke(kefka, tank);
-            SetBossAggro(role);
-        }
+        if (kefka != null && world.SimEvents.Listener is UmadRun run) run.PlannedSwap(kefka, role);
+    }
+
+    private SimCharacter? CurrentTarget() => kefka != null && world.SimEvents.Listener is UmadRun run
+        ? run.Ranked(kefka) : GetTank(Lead);
+
+    private void SecondBuster()
+    {
+        if (kefka == null) return;
+        var target = world.SimEvents.Listener is UmadRun run ? run.SecondBuster(kefka, firstBuster) : GetTank(Other(Lead));
+        if (target != null) kefka.Cast(UmadActions.ViciousDestruction2, target);
     }
 
     private void SetBossAggro(PartyRole tankRole)
@@ -476,20 +509,21 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
     private void ScheduleGravenImage1()
     {
         var s = state.Gi1;
-        At(0.5f, () => SetBossAggro(state.Vicious1Tank));
         foreach (var at in new[] { 4.48f, 7.50f, 22.80f, 61.80f, 74.20f })
-            At(at, () => kefka?.Cast(UmadActions.AutoAttack, GetTank(currentAggroTank), animationVariation: 1));
+            At(at, () => kefka?.Cast(UmadActions.AutoAttack, CurrentTarget(), animationVariation: 1));
 
         At(11.60f, () =>
         {
-            if (GetTank(Lead) is not { } tank) return;
+            secondAt = world.Events.Elapsed + 8.8f;
+            firstBuster = CurrentTarget();
+            if (firstBuster is not { } tank) return;
             tank.AttachLockonVfx(Constants.LockonId.TankBuster);
             kefka?.Cast(UmadActions.ViciousDestruction1, tank);
         });
         At(17.25f, () => ScheduledSwap(Other(state.Vicious1Tank)));
         At(19.80f, () =>
         {
-            if (GetTank(Other(Lead)) is { } tank) kefka?.Cast(UmadActions.ViciousDestruction2, tank);
+            SecondBuster();
         });
         At(26.00f, () => kefka?.Cast(Constants.ActionId.KefkaPoof, animationLock: 1.1f));
 
@@ -552,7 +586,7 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
         foreach (var at in new[] { 67.06f, 69.15f, 71.24f })
             At(at, () =>
             {
-                if (GetTank(Lead) is { } target) kefka?.Cast(UmadActions.Overdrive, target);
+                if (CurrentTarget() is { } target) kefka?.Cast(UmadActions.Overdrive, target);
             });
     }
 
@@ -663,7 +697,7 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
     {
         var s = state.Gi2;
         foreach (var at in new[] { 2.50f, 5.50f, 26.50f, 36.00f, 49.00f, 65.50f })
-            AtGi2(at, () => kefka?.Cast(UmadActions.AutoAttack, GetTank(currentAggroTank), animationVariation: 1));
+            AtGi2(at, () => kefka?.Cast(UmadActions.AutoAttack, CurrentTarget(), animationVariation: 1));
 
         AtGi2(0.45f, () =>
         {
@@ -687,14 +721,16 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
         AtGi2(14.50f, () => ScheduledSwap(state.Vicious2Tank));
         AtGi2(15.47f, () =>
         {
-            if (GetTank(Lead) is not { } tank) return;
+            secondAt = world.Events.Elapsed + 8.8f;
+            firstBuster = CurrentTarget();
+            if (firstBuster is not { } tank) return;
             tank.AttachLockonVfx(Constants.LockonId.TankBuster);
             kefka?.Cast(UmadActions.ViciousDestruction1, tank);
         });
         AtGi2(21.15f, () => ScheduledSwap(Other(state.Vicious2Tank)));
         AtGi2(23.71f, () =>
         {
-            if (GetTank(Other(Lead)) is { } tank) kefka?.Cast(UmadActions.ViciousDestruction2, tank);
+            SecondBuster();
         });
 
         AtGi2(20.64f, () => Gi2TetherGravityAndRock(2, s.R2DpsGetsGravity));
@@ -723,7 +759,7 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
         foreach (var at in new[] { 58.82f, 60.91f, 63.01f })
             AtGi2(at, () =>
             {
-                if (GetTank(Lead) is { } tank) kefka?.Cast(UmadActions.Overdrive, tank);
+                if (CurrentTarget() is { } tank) kefka?.Cast(UmadActions.Overdrive, tank);
             });
     }
 
@@ -926,7 +962,7 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
         var s = state.Gi3;
         AtGi3(1.59f, () => kefka?.Cast(Constants.ActionId.TeleTrouncing, animationLock: 3.1f));
         foreach (var at in new[] { 7.45f, 10.47f, 13.48f, 34.48f, 45.75f, 48.77f })
-            AtGi3(at, () => kefka?.Cast(UmadActions.AutoAttack, GetTank(currentAggroTank), animationVariation: 1));
+            AtGi3(at, () => kefka?.Cast(UmadActions.AutoAttack, CurrentTarget(), animationVariation: 1));
 
         AtGi3(7.34f, Gi3ApplyArrowDebuffs);
         AtGi3(14.42f, () => Gi3SpawnArrowBursts(first: true));

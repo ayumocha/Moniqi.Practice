@@ -38,8 +38,11 @@ internal sealed class UmadP4FullScenario(int drillSliceIndex = 0) : IUmadStage
         PlanGroup(PreKefkaSaysOffsetSec + 31.43f);
         PlanGroup(PreKefkaSaysOffsetSec + 35.30f);
         PlanGroup(PreKefkaSaysOffsetSec + 50.26f);
+        PlanGroup(75.6f);
+        PlanGroup(100.7f);
     }
 
+    internal UmadAssignments? Picks { get; init; }
     private readonly UmadP4FullStateOverrides options = new();
 
     private UmadP4FullState state = null!;
@@ -59,6 +62,9 @@ internal sealed class UmadP4FullScenario(int drillSliceIndex = 0) : IUmadStage
 
     private void AtRaw(float elapsedSeconds, Action action) => world.Events.Add(elapsedSeconds, action);
 
+    private SimCharacter? Leader() => kefka != null && world.SimEvents.Listener is UmadRun run
+        ? run.Ranked(kefka) : party.Get(PartyRole.MainTank);
+
     public IReadOnlyList<SimEnemy> Bosses => kefka is null ? [] : [kefka];
 
     public void Start(SimWorld worldParam, EnemyCastHelpers casters)
@@ -67,7 +73,10 @@ internal sealed class UmadP4FullScenario(int drillSliceIndex = 0) : IUmadStage
         world = worldParam;
         party = worldParam.Party;
 
-        UmadPracticeDirector.Active.ApplyP4(options, world);
+        if (Picks is { Mode: UmadPracticeSelectionMode.Manual })
+            Picks.Apply(options, world.Rng.Fork("umad.p4.picks"));
+        else if (Picks?.Mode != UmadPracticeSelectionMode.Random)
+            UmadPracticeDirector.Active.ApplyP4(options, world);
         state = new UmadP4FullState(world, options);
         UmadPracticeDirector.Active.ObserveP4(state, party.PlayerRole);
         ks = state.KefkaSays;
@@ -143,29 +152,29 @@ internal sealed class UmadP4FullScenario(int drillSliceIndex = 0) : IUmadStage
     {
         kefka = world.SpawnEnemy(UmadRun.BossConfig(4));
 
-        AtCombat(2.05f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
+        AtCombat(2.05f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
 
-        AtKs(1.36f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
+        AtKs(1.36f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
         AtKs(1.45f, () => kefka?.Cast(ActionId.KefkaSays, animationLock: 3.1f));
-        AtKs(9.41f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
+        AtKs(9.41f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
         AtKs(9.59f, () => kefka?.Cast(ActionId.KefkaPoof, animationLock: 1.1f));
         AtKs(10.93f, () => kefka?.AttachLockonVfx(ks.Mystery[0].Blizzard.Lockon));
         AtKs(10.93f, () => kefka?.AttachLockonVfx(ks.Mystery[0].Lightning.Lockon));
         AtKs(11.02f, () => kefka?.Cast(ActionId.MysteryMagic, animationLock: 3.1f));
-        AtKs(17.45f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
-        AtKs(20.49f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
-        AtKs(23.53f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
+        AtKs(17.45f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
+        AtKs(20.49f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
+        AtKs(23.53f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
         AtKs(25.85f, () => kefka?.AttachLockonVfx(ks.Mystery[1].Blizzard.Lockon));
         AtKs(25.85f, () => kefka?.AttachLockonVfx(ks.Mystery[1].Lightning.Lockon));
         AtKs(25.94f, () => kefka?.Cast(ActionId.MysteryMagic, animationLock: 3.1f));
-        AtKs(31.57f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
-        AtKs(34.61f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
-        AtKs(37.64f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
-        AtKs(40.68f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
+        AtKs(31.57f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
+        AtKs(34.61f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
+        AtKs(37.64f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
+        AtKs(40.68f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
         AtKs(40.99f, () => kefka?.AttachLockonVfx(ks.Mystery[2].Blizzard.Lockon));
         AtKs(40.99f, () => kefka?.AttachLockonVfx(ks.Mystery[2].Lightning.Lockon));
         AtKs(41.08f, () => kefka?.Cast(ActionId.MysteryMagic, animationLock: 3.1f));
-        AtKs(48.76f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
+        AtKs(48.76f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
 
         AtKs(49.25f, () => kefka?.Cast(ActionId.KefkaRest, animationLock: 2.1f));
         AtKs(53.05f, () => kefka?.SetModelState((byte)0x04));
@@ -174,7 +183,7 @@ internal sealed class UmadP4FullScenario(int drillSliceIndex = 0) : IUmadStage
 
         AtKs(68.20f, () => kefka?.Cast(ActionId.ManaCharge, animationLock: 3.1f));
         AtKs(72.00f, () => kefka?.AddStatus(StatusId.ManaCharge));
-        AtKs(73.20f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
+        AtKs(73.20f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
 
         AtKs(74.37f, () => kefka?.AddStatus(StatusId.ThunderCharged));
         AtKs(74.37f, () => kefka?.AttachLockonVfx(ks.Mystery[3].Lightning.Lockon));
@@ -182,8 +191,8 @@ internal sealed class UmadP4FullScenario(int drillSliceIndex = 0) : IUmadStage
         {
             kefka?.Cast(ActionId.ThrummingThunderIII_Cast, animationLock: 3.1f);
         });
-        AtKs(81.24f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
-        AtKs(84.28f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
+        AtKs(81.24f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
+        AtKs(84.28f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
         AtKs(84.60f, () => kefka?.Cast(UmadActions.UltimaUpsurge));
 
         AtKs(92.33f, () => kefka?.AddStatus(StatusId.BlizzardCharged));
@@ -194,8 +203,8 @@ internal sealed class UmadP4FullScenario(int drillSliceIndex = 0) : IUmadStage
         });
         AtKs(98.13f, () => kefka?.RemoveStatus(StatusId.ManaCharge));
 
-        AtKs(100.41f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
-        AtKs(103.45f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
+        AtKs(100.41f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
+        AtKs(103.45f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
         AtKs(103.54f, () => kefka?.AttachLockonVfx(ks.ManaReleaseBlizzardLockon));
         AtKs(103.54f, () => kefka?.AttachLockonVfx(ks.ManaReleaseLightningLockon));
         AtKs(103.63f, () =>
@@ -204,9 +213,9 @@ internal sealed class UmadP4FullScenario(int drillSliceIndex = 0) : IUmadStage
         });
         AtKs(111.56f, () => kefka?.RemoveStatus(StatusId.BlizzardCharged));
         AtKs(111.56f, () => kefka?.RemoveStatus(StatusId.ThunderCharged));
-        AtKs(113.51f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
-        AtKs(116.51f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
-        AtKs(119.54f, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank)));
+        AtKs(113.51f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
+        AtKs(116.51f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
+        AtKs(119.54f, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));
 
         AtCombat(127.58f, () => kefka?.Cast(UmadActions.UltimaUpsurge));
     }

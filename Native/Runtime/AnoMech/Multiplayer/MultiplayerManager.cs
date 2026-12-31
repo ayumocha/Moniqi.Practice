@@ -388,6 +388,7 @@ public sealed partial class MultiplayerManager : IDisposable
         {
             HostId = MyPeerId, ScenarioIndex = IsLan || Embedded.IsRunning || projectRoom ? ProjectRoomDuty.All[0].WireId : -1,
             AiBonuses = Plugin.Config.ReadAiBonuses(),
+            UmadPicks = Scenarios.Umad.UmadAssignments.Read(Plugin.Config.PracticeUi?.HostPicks).Encode(),
             Invincible = Plugin.Game.GodMode, MobileCast = Plugin.Config.CasterAiMobileCast,
         };
         OpenStream(host: true);
@@ -1039,6 +1040,8 @@ public sealed partial class MultiplayerManager : IDisposable
         if (!IsHost || LobbyLocked || scenario == null) return;
         var index = WireIndex(scenario);
         if (index < 0 || index == Session.ScenarioIndex) return;
+        if (UmadSelected != (scenario is Scenarios.Umad.UmadRun))
+            Session.AiBonuses = Plugin.Config.ReadAiBonuses(scenario is Scenarios.Umad.UmadRun);
         Session.ScenarioIndex = index;
         Session.RoomPhase = null;
         Session.ScenarioSettings.Clear();
@@ -1210,8 +1213,8 @@ public sealed partial class MultiplayerManager : IDisposable
     internal void SetRoomAiBonuses(AiBonusSettings settings)
     {
         if (!CanSetRoomAiBonuses) throw new InvalidOperationException("联机 AI 增益仅限已连接的房主设置。");
-        Plugin.Config.SaveAiBonuses(settings);
-        Session.AiBonuses = Plugin.Config.ReadAiBonuses();
+        Plugin.Config.SaveAiBonuses(settings, UmadSelected);
+        Session.AiBonuses = Plugin.Config.ReadAiBonuses(UmadSelected);
         BroadcastLobbyState();
     }
 
@@ -1356,6 +1359,8 @@ public sealed partial class MultiplayerManager : IDisposable
         }
         var scenarioIndex = WireIndex(selectedScenario);
         if (scenarioIndex < 0) return;
+        if (UmadSelected != (selectedScenario is Scenarios.Umad.UmadRun))
+            Session.AiBonuses = Plugin.Config.ReadAiBonuses(selectedScenario is Scenarios.Umad.UmadRun);
         Session.ScenarioIndex = scenarioIndex;
         Session.SelectedAi = selectedScenario is Scenarios.Tea.P3AlexanderPrime.TeaP3AlexanderPrimeScenario tea
             ? tea.OpeningId == Scenarios.Tea.TeaControlDuty.P3Cn ? 1 : 0 : strat;

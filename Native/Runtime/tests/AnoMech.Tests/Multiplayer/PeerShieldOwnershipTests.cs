@@ -46,6 +46,14 @@ public sealed class PeerShieldOwnershipTests
             .RoomShields().Single(l => l.Status == 2612 && l.Source == sage && l.Target == tank);
         var inputs = new List<(double At, int Client, Action<TestClient> Input)>();
         for (var i = 0; i < 55; i++) inputs.Add((2.8 + i * .1, 1, _ => runtime!.Tick()));
+        // A manual MT must secure the first auto. Seat assignment alone no
+        // longer forces the boss onto the recipient of the guest's Haima.
+        inputs.Add((3.25, 0, c =>
+        {
+            var run = (global::AnoMech.Scenarios.Umad.UmadRun)c.Game.ActiveScenario!;
+            var boss = run.DamageTargets.Single();
+            c.Fake.UserActions.Act(new(PlayerActionStep.Resolved, ActionType.Action, 7533, boss.GameObjectId.Id, 0, 113));
+        }));
         inputs.Add((3.45, 1, c =>
         {
             var target = c.Game.World.Party.Get(tank)!;
@@ -55,6 +63,9 @@ public sealed class PeerShieldOwnershipTests
         inputs.Add((4.4, 0, c =>
         {
             Assert.That(c.Game.World.Party.Get(tank)!.PracticeProtected, Is.False);
+            var run = (global::AnoMech.Scenarios.Umad.UmadRun)c.Game.ActiveScenario!;
+            Assert.That(run.Ranked(run.DamageTargets.Single()), Is.SameAs(c.Game.World.Party.Get(tank)),
+                string.Join("\n", run.ThreatReview));
             first = Layer(c);
             Assert.That(first.RemainingHp, Is.Positive);
         }));

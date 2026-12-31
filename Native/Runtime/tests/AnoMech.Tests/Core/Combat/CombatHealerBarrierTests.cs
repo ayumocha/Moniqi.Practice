@@ -70,6 +70,18 @@ public sealed class CombatHealerBarrierTests
         effects.Prepare(execution,source,recipient,28,185,90,1000,critical,emergency,0,Empty)!;
     private static CombatResolutionResult Confirm(CombatHealerBarrierPlan plan,uint effective=0)=>new(plan.Execution,"applied","Synthetic confirmed-healing fixture",
         plan.Amount.TotalHealing,effective,1000,1000+effective,123,true,ActionId:plan.Amount.Action,SourceEntityId:plan.Source.EntityId,TargetEntityId:plan.Target.EntityId);
+    [TestCase(40u, 37034u, 3603u)]
+    [TestCase(28u, 37013u, 1801u)]
+    public void AccretionChangesOnlyTheConfirmedHeal(uint job, uint action, uint shield)
+    {
+        var plan = effects.Prepare(Guid.NewGuid(), source, target, job, action, 100, 1001, false, false,
+            1, Empty, receivedHealingPercent: 50)!;
+        Assert.That(plan.Amount.TotalHealing, Is.EqualTo(500));
+        Assert.That(plan.Amount.Barriers.Single().Amount, Is.EqualTo(shield));
+        Assert.That(effects.CommitAfterHealing(plan, Confirm(plan) with { NominalAmount = 1001 }, 1).State, Is.EqualTo("rejected"));
+        Assert.That(effects.CommitAfterHealing(plan, Confirm(plan, 250), 1).State, Is.EqualTo("registered"));
+    }
+
     [Test] public void TwoRecipientsHaveIndependentBarriersAndExplicitAbsorptionWithoutLosingOverheal()
     {
         var execution=Guid.NewGuid();var first=Prepare(target,execution,true);var second=Prepare(other,execution);

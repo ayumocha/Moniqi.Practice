@@ -21,6 +21,7 @@ public sealed class MultiplayerSession
     public HashSet<Guid> DebugBots { get; private set; } = new();
     // A room override belongs to the session, never to a joining player's saved configuration.
     internal AiBonusSettings? AiBonuses { get; set; }
+    internal string? UmadPicks { get; set; }
     internal bool Invincible { get; set; }
     internal HashSet<Guid> ProtectedPlayers { get; private set; } = new();
     internal bool Protects(PartyRole role) =>
@@ -68,9 +69,11 @@ public sealed class MultiplayerSession
         DebugBots = NetGuard.Cap(msg.DebugBots, NetGuard.MaxSessionPeers).ToHashSet();
         AiBonuses = msg.AiDamageBonusPercent is int damage && msg.AiHealingBonusPercent is int healing &&
             AiBonusSettings.InRange(damage) && AiBonusSettings.InRange(healing) &&
+            msg.UmadReductionPercent is null or >= 0 and <= AiBonusSettings.MaxUmadReduction &&
             msg.AiHealingPriority is >= 0 and <= AiBonusSettings.MaxPriority
-            ? new AiBonusSettings { damagePercent = damage, healingPercent = healing,
+            ? new AiBonusSettings { damagePercent = damage, healingPercent = healing, umadReductionPercent = msg.UmadReductionPercent,
                 healingPriority = msg.AiHealingPriority, autoStop = msg.AiAutoStop } : null;
+        UmadPicks = msg.UmadPicks is { Length: <= 256 } data ? data : null;
         Invincible = msg.Invincible;
         ProtectedPlayers = NetGuard.Cap(msg.ProtectedPlayers, NetGuard.MaxSessionPeers)
             .Where(peer => peer != Guid.Empty && ClaimedBy.ContainsValue(peer)).ToHashSet();
@@ -92,7 +95,9 @@ public sealed class MultiplayerSession
         new List<string>(ScenarioSettings), ScenarioSettingsJson, DebugBots: DebugBots.ToList(), RoomPhase: RoomPhase, PullId: PullId)
         {
             LocalPreview = HostId == Guid.Empty,
+            UmadPicks = UmadPicks,
             AiDamageBonusPercent = AiBonuses?.damagePercent,
+            UmadReductionPercent = AiBonuses?.umadReductionPercent,
             AiHealingBonusPercent = AiBonuses?.healingPercent,
             AiHealingPriority = AiBonuses?.healingPriority ?? 0,
             AiAutoStop = AiBonuses?.autoStop == true,

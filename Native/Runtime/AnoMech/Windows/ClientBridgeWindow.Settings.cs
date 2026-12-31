@@ -12,19 +12,29 @@ public sealed partial class ClientBridgeWindow
 
     private AiBonusSettings? aiDraft;
     private Guid aiRoom;
+    private bool aiUmad;
     private void DrawAiPreferences()
     {
         var mp = Plugin.Multiplayer;
         var id = mp.InSession ? mp.Session.HostId : Guid.Empty;
-        var personal = Plugin.Config.ReadAiBonuses();
+        var umad = mp.InSession ? mp.UmadSelected : Plugin.Game.Zone == Scenarios.Umad.UmadZone.Instance;
+        var personal = Plugin.Config.ReadAiBonuses(umad);
         var locked = mp.InSession && !mp.CanSetRoomAiBonuses;
-        if (aiRoom != id || locked) aiDraft = null;
+        if (aiRoom != id || locked || aiUmad != umad) aiDraft = null;
+        aiUmad = umad;
         aiRoom = id;
         var ai = aiDraft ??= mp.InSession ? mp.Session.AiBonuses?.Copy() ?? personal.Copy() : personal.Copy();
         ImGui.TextDisabled(locked ? "由房主设置全队增益" : mp.InSession ? "应用后同步给全队" : "单人练习与新建房间");
         ImGui.BeginDisabled(locked);
-        ImGui.SliderInt("伤害提升", ref ai.damagePercent, 0, AiBonusSettings.Maximum, "+%d%%");
-        ImGui.SliderInt("治疗提升", ref ai.healingPercent, 0, AiBonusSettings.Maximum, "+%d%%");
+        ImGui.SliderInt(umad ? "绝妖星伤害提升" : "伤害提升", ref ai.damagePercent, 0, AiBonusSettings.Maximum, "+%d%%");
+        ImGui.SliderInt(umad ? "绝妖星 AI 治疗提升" : "治疗提升", ref ai.healingPercent, 0, AiBonusSettings.Maximum, "+%d%%");
+        if (umad)
+        {
+            var percent = ai.umadReductionPercent ?? 0;
+            if (ImGui.SliderInt("全队练习减伤", ref percent, 0, AiBonusSettings.MaxUmadReduction, "%d%%"))
+                ai.umadReductionPercent = Math.Clamp(percent, 0, AiBonusSettings.MaxUmadReduction);
+            ImGui.TextWrapped("下一轮生效，真人和 AI 共同降低常规受伤。0% 恢复原伤害，机制即死仍生效。");
+        }
         ImGui.SliderInt("治疗优先级", ref ai.healingPriority, 0, AiBonusSettings.MaxPriority, "%d 档");
         if (PracticeGlass.Toggle("自动停手", ai.autoStop)) ai.autoStop = !ai.autoStop;
         if (ImGui.Button("应用增益"))

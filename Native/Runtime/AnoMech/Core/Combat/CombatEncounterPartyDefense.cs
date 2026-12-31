@@ -34,7 +34,7 @@ public static class CombatEncounterPartyDefense
         (28, 90) => Profile90,
         (35, 90) => RedMageProfile90,
         (40, 90) => SageProfile90,
-        (28 or 35, 100) => PartyDefense100,
+        (28 or 35 or 40, 100) => PartyDefense100,
         (32, 100) => DarkMissionary100,
         _ => null,
     };

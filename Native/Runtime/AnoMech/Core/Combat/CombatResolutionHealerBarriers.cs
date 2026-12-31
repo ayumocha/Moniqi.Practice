@@ -95,7 +95,8 @@ public sealed partial class OwnedWorldCombatTransport:ICombatHealerBarrierTransp
         {reason="Unsupported barrier context or an existing shield would require a reviewed replacement rule.";return null;}
         var keys=exactShields.Snapshot(ShieldActor(target)).Select(s=>s.Key).ToArray();
         var effect=service.Prepare(executionId??Guid.NewGuid(),ShieldActor(source),ShieldActor(target),job,action,level,
-            nominalHealing,critical,emergencyTactics,world.Events.Elapsed,new(true,keys,"Fresh source-aware native/logical status and exact HUD census"),remainingDuration:remainingDuration,stackingProfile:stackingProfile);
+            nominalHealing,critical,emergencyTactics,world.Events.Elapsed,new(true,keys,"Fresh source-aware native/logical status and exact HUD census"),remainingDuration:remainingDuration,stackingProfile:stackingProfile,
+            receivedHealingPercent:HealingPercent(target));
         if(effect==null){reason="Barrier preparation refused without native writes.";return null;}
         var plan=new CombatNativeHealerBarrierPlan(source,target,effect,service);nativeBarrierPlans.Add(plan);
         reason="Prepared; only a matching confirmed healing result can deliver these barriers.";return plan;

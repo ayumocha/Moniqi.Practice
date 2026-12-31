@@ -149,6 +149,7 @@ public sealed class UmadP3FullState
             if (curIdx >= 0 && curIdx != targetIdx)
                 (pool[curIdx], pool[targetIdx]) = (pool[targetIdx], pool[curIdx]);
         }
+        overrides.Assignments?.AssignElements(supports, dps, rng.Fork("umad.elements"));
         FireSupport = supports[0];
         WaterSupport = supports[1];
         FireDps = dps[0];
@@ -162,6 +163,7 @@ public sealed class UmadP3FullState
             _ => 2,
         };
         var shuffled = rng.Shuffle(AllRoles).ToArray();
+        overrides.Assignments?.AssignWind(shuffled, ref headwindTarget, rng.Fork("umad.wind"));
         var winds = new Dictionary<PartyRole, Wind>(8);
         for (var i = 0; i < shuffled.Length; i++)
             winds[shuffled[i]] = i < headwindTarget ? Wind.Headwind : Wind.Tailwind;
@@ -190,6 +192,7 @@ public sealed class UmadP3FullState
             if (curIdx >= 0 && curIdx != wantedIdx)
                 (numbers[curIdx], numbers[wantedIdx]) = (numbers[wantedIdx], numbers[curIdx]);
         }
+        overrides.Assignments?.AssignNumbers(numbers);
         Numbers = numbers;
 
         var bhOverrides = new UmadP3BlackHoleStateOverrides
@@ -197,6 +200,7 @@ public sealed class UmadP3FullState
             ThunderSet1 = Thunder4SoloTank == PartyRole.MainTank ? ThunderIIIAssignment.MtInvulnsBoth : ThunderIIIAssignment.OtInvulnsBoth,
             ThunderSet2 = Thunder5Swap == P3ThunderSwapOrder.MtThenSt ? ThunderIIIAssignment.ShareMtFirst : ThunderIIIAssignment.ShareOtFirst,
         };
+        overrides.Assignments?.AssignLines(bhOverrides, party.PlayerRole);
         if (overrides.PlayerBlackHoleLine is >= 1 and <= 3)
         {
             bhOverrides.LineNumber.Mine = overrides.PlayerBlackHoleLine.Value;

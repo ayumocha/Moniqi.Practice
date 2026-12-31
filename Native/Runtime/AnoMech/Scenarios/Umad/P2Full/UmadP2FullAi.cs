@@ -57,10 +57,10 @@ public sealed class UmadP2FullAi : IScenarioAi<UmadP2FullState>
         var ai = new AiManager(w);
         InitForsakenGroups();
 
-        void Move(float fightTime, Func<IAiMove> move, float jitter = 0f, bool sprint = false)
+        void Move(float fightTime, Func<IAiMove> move, float jitter = 0f, bool sprint = false, bool precise = false)
         {
             if (timeShift > 0f && (fightTime < timeShift || fightTime > endFightTime)) return;
-            ai.Move(MathF.Max(0.1f, fightTime - timeShift), move, jitter: jitter, sprint: sprint);
+            ai.Move(MathF.Max(0.1f, fightTime - timeShift), move, jitter: jitter, sprint: sprint, precise: precise);
         }
 
         if (timeShift > 0f)
@@ -73,16 +73,16 @@ public sealed class UmadP2FullAi : IScenarioAi<UmadP2FullState>
         var tf = ForsakenOffset;
         Move(tf + 1.0f, ForsakenInitialLineup);
         Move(tf + 11.30f, TowerPositions(0), jitter: 0f);
-        Move(tf + 23.60f, TowerPositions(1), jitter: 0f);
+        Move(tf + 23.60f, TowerPositions(1), jitter: 0f, precise: true);
         Move(tf + 33.60f, AllThingsEndsBait(0, 2), sprint: fs.EndAttacks[0] == EndAttack.FuturesEnd);
         Move(tf + 38.75f, TowerPositions(2), jitter: 0f, sprint: fs.EndAttacks[0] == EndAttack.FuturesEnd);
-        Move(tf + 44.65f, TowerPositions(3), jitter: 0f);
+        Move(tf + 44.65f, TowerPositions(3), jitter: 0f, precise: true);
         Move(tf + 54.65f, AllThingsEndsBait(1, 4), sprint: fs.EndAttacks[1] == EndAttack.FuturesEnd);
         Move(tf + 59.90f, TowerPositions(4), jitter: 0f, sprint: fs.EndAttacks[1] == EndAttack.FuturesEnd);
-        Move(tf + 65.70f, TowerPositions(5), jitter: 0f);
+        Move(tf + 65.70f, TowerPositions(5), jitter: 0f, precise: true);
         Move(tf + 75.70f, AllThingsEndsBait(2, 6), sprint: fs.EndAttacks[2] == EndAttack.FuturesEnd);
         Move(tf + 80.90f, TowerPositions(6), jitter: 0f, sprint: fs.EndAttacks[2] == EndAttack.FuturesEnd);
-        Move(tf + 86.75f, TowerPositions(7), jitter: 0f);
+        Move(tf + 86.75f, TowerPositions(7), jitter: 0f, precise: true);
         Move(tf + 96.75f, GatherAtA());
         Move(tf + 101.90f, LastEndBaitAtA(), sprint: fs.EndAttacks[3] == EndAttack.FuturesEnd);
 

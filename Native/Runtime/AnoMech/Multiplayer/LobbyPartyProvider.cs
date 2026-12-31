@@ -122,7 +122,8 @@ internal sealed class LobbyPartyProvider(MultiplayerManager lobby, bool isPeer) 
 
     private static PartyMemberPreset ChooseBot100(PartyRole role, HashSet<byte> usedJobs, CombatJobSync equipment)
     {
-        byte preferred = FruRecordedParty.JobFor(role);
+        byte preferred = role == PartyRole.OffTank && equipment == Scenarios.Umad.UmadRun.Equipment
+            ? (byte)21 : FruRecordedParty.JobFor(role);
         byte[] pool = role switch
         {
             PartyRole.MainTank or PartyRole.OffTank => FruTankPool,

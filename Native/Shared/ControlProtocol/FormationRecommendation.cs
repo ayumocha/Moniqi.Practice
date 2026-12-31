@@ -10,6 +10,9 @@ namespace Moniqi.Control.Protocol
         private static readonly FormationRecommendation Eden = new FormationRecommendation(
             5,
             32, 19, 24, 28, 30, 22, 31, 25);
+        // The second tank needs an immunity for both P3 Thunder and P5 Orchestra.
+        private static readonly FormationRecommendation Umad = new FormationRecommendation(
+            -1, 32, 21, 24, 28, 30, 22, 31, 25);
         private static readonly FormationRecommendation Dragonsong = new FormationRecommendation(
             4,
             21, 19, 24, 28, 22, 34, 23, 25);
@@ -21,7 +24,7 @@ namespace Moniqi.Control.Protocol
             21, 19, 24, 28, 22, 34, 23, 25);
 
         internal static FormationRecommendation? ForDuty(string duty) =>
-            (duty == "fru" || duty == "umad") ? Eden : duty == "dragonsong" ? Dragonsong : duty == "top" ? Omega : duty == "tea" ? Alexander : null;
+            duty == "umad" ? Umad : duty == "fru" ? Eden : duty == "dragonsong" ? Dragonsong : duty == "top" ? Omega : duty == "tea" ? Alexander : null;
 
         internal string Label => "推荐";
         private readonly int playerSeat;
@@ -34,7 +37,7 @@ namespace Moniqi.Control.Protocol
         }
 
         internal string Describe(Func<int, string> jobName) => string.Join(" / ", jobs.Select(jobName)) +
-            (playerSeat < 0 ? "\n" + (this == Alexander ? "绝亚" : "绝欧") + "练习参考阵容，保留当前主控职业和席位。" :
+            (playerSeat < 0 ? "\n" + (this == Umad ? "绝妖星" : this == Alexander ? "绝亚" : "绝欧") + "练习参考阵容，保留当前主控职业和席位。" :
                 "\n实测主控为" + jobName(jobs[playerSeat]) + "（D" + (playerSeat - 3) + "）。");
 
         internal bool TryFill(PracticePartySeat[] seats, out int[] result, out bool exact)

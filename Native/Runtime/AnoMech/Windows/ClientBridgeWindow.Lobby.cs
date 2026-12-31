@@ -255,6 +255,10 @@ public sealed partial class ClientBridgeWindow
     private void DrawRoomDrills(ProjectRoomDuty selected)
     {
         var (stage, scope, slice) = RoomRange(selected.Id);
+        if (PracticeGlass.Options.LastRoomEntry is { } previous && previous != selected.Id &&
+            ProjectRoomDuty.ListedDuties.FirstOrDefault(d => d.Id == previous && d.Id.StartsWith("umad.")) is { } last &&
+            ImGui.SmallButton("上次练习  ·  " + RoomTitle(last)))
+            (stage, scope, slice) = RoomRange(previous);
         var size = (Width - 4 * ImGui.GetStyle().ItemSpacing.X) / 5;
         for (int i = 1; i <= 5; i++)
         {
@@ -280,7 +284,11 @@ public sealed partial class ClientBridgeWindow
         else ImGui.TextWrapped(scope == 0 ? $"P{stage} 开场 → P5 结束" : $"P{stage} 开场 → 本阶段结束");
         var id = RoomEntry(stage, scope, slice);
         if (id != selected.Id && ProjectRoomDuty.ListedDuties.Any(d => d.Id == id))
+        {
+            PracticeGlass.Options.LastRoomEntry = id;
+            Plugin.Config.Save();
             Send(new ControlCommand { action = "roomSelect", roomOptions = new() { scenario = id } });
+        }
     }
 
     private void DrawRoomSelection(MultiplayerManager mp)
@@ -329,6 +337,7 @@ public sealed partial class ClientBridgeWindow
         {
             DrawUmadCredit();
             if (!Plugin.Game.ZoneReady) ImGui.TextDisabled("入场后由房主选择阶段与机制，空位由 AI 补齐。");
+            else DrawPicks(RoomRange(selected.Id).Stage, mp);
         }
 
         if (mp.MyClaimedRole.HasValue && plugin.Controls is { } controls)

@@ -172,6 +172,7 @@ namespace Moniqi.Desktop
             switch (outcome)
             {
                 case "clear": return "通关";
+                case "drill": return "切片完成";
                 case "enrage": return "狂暴";
                 case "failed": return "机制失败";
                 case "wipe": return "团灭";

@@ -14,6 +14,13 @@ namespace AnoMech.Tests;
 
 public sealed class PracticeGlassTests
 {
+    [TestCase(1, 3, false, false, "P1   准备中   H2")]
+    [TestCase(3, 0, true, true, "P3   已准备   MT")]
+    [TestCase(5, 1, true, false, "P5   未准备   ST")]
+    [TestCase(2, -1, true, false, "P2   未准备   待选位")]
+    public void FoldedPreparationKeepsTheSelectedSeatAndReadyState(int stage, int seat, bool room, bool ready, string expected)
+        => Assert.That(ClientBridgeWindow.PreparationLabel(stage, seat, room, ready), Is.EqualTo(expected));
+
     [Test]
     public void AppearanceResetKeepsPracticeChoices()
     {

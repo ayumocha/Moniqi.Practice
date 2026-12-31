@@ -36,6 +36,7 @@ public sealed class UmadP5FullState
     {
         PreTargetableSec = preTargetableSec;
         Flood = new UmadP5FloodState(world.Rng, overrides.Flood);
+        if (overrides.Celestriad.Debuff[world.Party.PlayerRole] is { } mine) overrides.Celestriad.Debuff.Mine = mine;
         Celestriad = new UmadP5CelestriadState(world.Rng, world.Party, overrides.Celestriad, continuous: true);
         Exaflares = new UmadP5ExaflaresState(world.Rng, overrides.Exaflares);
 
@@ -51,7 +52,7 @@ public sealed class UmadP5FullState
                 orch1[orch1.IndexOf(world.Party.PlayerRole)] = replacement;
             }
         }
-        Orchestra1Wave1Holy = orch1.ToArray();
+        Orchestra1Wave1Holy = overrides.HolySeats ?? orch1.ToArray();
 
         Orchestra2Wave1Holy = world.Rng.Shuffle(NonTankRoles).Take(3).ToArray();
 

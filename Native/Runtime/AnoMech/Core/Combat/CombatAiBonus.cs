@@ -61,7 +61,8 @@ public sealed partial class OwnedWorldCombatTransport
 
         // The owning world selects the settings even while the lobby is joining or winding down.
         if (game.Mode == SessionMode.Local)
-            return Plugin.Config is { } local ? new(local.AiDamageBonusPercent, local.AiHealingBonusPercent) : default;
+            return Plugin.Config is not { } local ? default : game.ActiveScenario is Scenarios.Umad.UmadRun
+                ? new(local.UmadDamage, local.UmadHealing) : new(local.AiDamageBonusPercent, local.AiHealingBonusPercent);
 
         // Only the settling client scales a hit. Replayed peer results already carry the final amount.
         return game.Mode is SessionMode.Host or SessionMode.Peer && Plugin.Multiplayer is { InSession: true } room &&

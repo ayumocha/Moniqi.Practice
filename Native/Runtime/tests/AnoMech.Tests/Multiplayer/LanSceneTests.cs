@@ -8,6 +8,7 @@ using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Multiplayer;
 using AnoMech.Scenarios.Dragonsong;
+using AnoMech.Scenarios.Umad;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
 namespace AnoMech.Tests;
@@ -408,6 +409,35 @@ public sealed class LanSceneTests
                 Until(() => h.Check.Reviewing.Contains(guest.PeerId) && !h.AllConfirmed, "review");
                 guest.Do(() => p.ConfirmReady(true));
                 Until(() => h.AllConfirmed && p.AllConfirmed, "confirmed again");
+                if (interruption == null)
+                {
+                    var plan = new UmadAssignments { Mode = UmadPracticeSelectionMode.Manual };
+                    plan.Set(UmadPick.Poison, host.Seat, 1);
+                    plan.Set(UmadPick.Laser, guest.Seat, 1);
+                    var oldRevision = h.Check.Revision;
+                    guest.Do(() => Assert.That(p.UpdatePicks(plan), Is.False));
+                    host.Do(() => Assert.That(h.UpdatePicks(plan), Is.True));
+                    Until(() => p.Session.UmadPicks == plan.Encode() && p.Check.Revision != oldRevision &&
+                        !p.AllConfirmed && !h.AllConfirmed, "picks invalidate old ready votes");
+                    Assert.That(p.Session.AiBonuses!.damagePercent, Is.EqualTo(50));
+                    Assert.That(p.Session.AiBonuses.healingPercent, Is.EqualTo(80));
+                    Assert.That(guest.Config.PracticeUi!.HostPicks, Is.Null);
+                    host.Do(() => h.ConfirmReady(true));
+                    guest.Do(() => p.ConfirmReady(true));
+                    Until(() => h.AllConfirmed && p.AllConfirmed, "ready with host picks");
+                    var previous = guest.Config.UmadReductionPercent;
+                    var bonuses = h.Session.AiBonuses!.Copy();
+                    bonuses.umadReductionPercent = 17;
+                    oldRevision = h.Check.Revision;
+                    guest.Do(() => Assert.Throws<InvalidOperationException>(() => p.SetRoomAiBonuses(bonuses)));
+                    host.Do(() => h.SetRoomAiBonuses(bonuses));
+                    Until(() => p.Session.AiBonuses?.umadReductionPercent == 17 && p.Check.Revision != oldRevision &&
+                        !p.AllConfirmed && !h.AllConfirmed, "new practice reduction revokes ready votes");
+                    guest.Do(() => Assert.That(guest.Config.UmadReductionPercent, Is.EqualTo(previous)));
+                    host.Do(() => h.ConfirmReady(true));
+                    guest.Do(() => p.ConfirmReady(true));
+                    Until(() => h.AllConfirmed && p.AllConfirmed, "ready with practice reduction");
+                }
             }
             host.Do(() => Assert.That(h.BeginCountdown(5), Is.True));
             Until(() => guest.Game.ActiveScenario != null && guest.Game.Events.Elapsed >= 8 &&
@@ -480,6 +510,20 @@ public sealed class LanSceneTests
                 var live = (AnoMech.Scenarios.Umad.UmadRun)host.Game.ActiveScenario!;
                 var peer = (AnoMech.Scenarios.Umad.UmadRun)guest.Game.ActiveScenario!;
                 Until(() => peer.ClockReady, "peer phase clock");
+                if (practiceFlow && interruption == null)
+                {
+                    Assert.That(live.PracticeReduction, Is.EqualTo(17));
+                    Assert.That(peer.PracticeReduction, Is.EqualTo(live.PracticeReduction));
+                    host.Do(() =>
+                    {
+                        var next = h.Session.AiBonuses!.Copy();
+                        next.umadReductionPercent = 33;
+                        h.SetRoomAiBonuses(next);
+                    });
+                    Until(() => p.Session.AiBonuses?.umadReductionPercent == 33, "received next round settings");
+                    Assert.That(live.PracticeReduction, Is.EqualTo(17));
+                    Assert.That(peer.PracticeReduction, Is.EqualTo(17));
+                }
                 Assert.That(peer.StageStart, Is.EqualTo(live.StageStart));
                 Assert.That(peer.PracticeSlice, Is.EqualTo(live.PracticeSlice));
                 Assert.That(peer.ReferenceOffset, Is.EqualTo(live.ReferenceOffset));

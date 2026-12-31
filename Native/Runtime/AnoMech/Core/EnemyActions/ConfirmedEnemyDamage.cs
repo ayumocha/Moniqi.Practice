@@ -30,6 +30,7 @@ internal sealed class ConfirmedEnemyDamage
     internal uint? ConfirmedShieldAbsorbed { get; private set; }
     internal uint BeforePartyDefense { get; }
     internal uint? BeforeMitigation { get; init; }
+    internal ushort[]? OwnerDebuffs { get; init; }
     internal DamageKind Kind { get; }
     internal SimCharacter Target => target.Actor;
 
@@ -101,6 +102,10 @@ internal sealed class ConfirmedEnemyDamage
         }
         if (currentHp != 0 && effective >= currentHp && world.Numbers?.ConsumeLethalProtection(target.Actor) == true)
             effective = currentHp - 1;
+        if (effective >= currentHp && currentHp != 0 && explanation == null && BeforeMitigation.HasValue &&
+            world.Numbers is IIncomingHitReview review)
+            explanation = review.DescribeHit(currentHp, effective, absorption?.ShieldAbsorbed, Kind,
+                target.Statuses, OwnerDebuffs ?? source.Statuses);
         return target.Actor.ApplyIncomingDamage(effective, action, explanation ?? $"受到 {effective} 点伤害", damageSource, execution, BypassesRevival);
     }
 

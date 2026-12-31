@@ -21,6 +21,12 @@ public sealed class PracticeAppearance
     public string LastDuty { get; set; } = "";
     public int LastStage { get; set; } = 1;
     public int LastSlice { get; set; }
+    public string? SoloPicks { get; set; }
+    public string? HostPicks { get; set; }
+    public string? LastRoomEntry { get; set; }
+    public bool Reroll { get; set; } = true;
+    public bool LastProtected { get; set; }
+    public float LastSpeed { get; set; } = 1;
     public int LastMode { get; set; }
     public bool LastFreeze { get; set; } = true;
     public int LastSeat { get; set; } = -2;

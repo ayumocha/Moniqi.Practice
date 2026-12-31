@@ -1045,7 +1045,7 @@ public sealed partial class CombatJobModelBridge : IDisposable
             statusInputs[sequence] = (skill.ActionId, targets[0]);
         else if (edenSeraphism || job == "WHM" && profile.Level == 100 && skill.ActionId == 37011 && transport is OwnedWorldCombatTransport { UsesLevel100Rules: true } ||
             skill.PetCommandEffectActionId > 0 || skill.Key == "KERACHOLE" &&
-            EncounterPartyDefenseProfile is CombatEncounterPartyDefense.SageProfile80 or CombatEncounterPartyDefense.SageProfile90)
+            EncounterPartyDefenseProfile is CombatEncounterPartyDefense.SageProfile80 or CombatEncounterPartyDefense.SageProfile90 or CombatEncounterPartyDefense.PartyDefense100)
             statusInputs[sequence] = (skill.ActionId, source);
         if(healing&&recipients.Length==1)singleHealingTarget=recipients[0];
         if(deferNative || edenSeraphism || pepsis != null)pendingInputs.Add(sequence);

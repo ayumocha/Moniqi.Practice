@@ -9,7 +9,12 @@ internal enum RoundEnd { Unknown, Drill, Phase, Victory, Wipe, Enrage, Gate, Sto
 internal sealed record RoundResult(Guid Id, RoundEnd End, int Start, int Stage, int Slice, float Duration,
     int Count, bool Room, string Detail)
 {
-    internal bool Valid => Id != Guid.Empty && End is >= RoundEnd.Drill and <= RoundEnd.Interrupted &&
+    // A value field preserves record equality across room serialization.
+    public int? PracticeReduction { get; init; }
+    public string Enmity { get; init; } = "";
+    private bool ValidEnmity => Enmity is { Length: <= 10319 } && !Enmity.Contains('\r') &&
+        Enmity.Split('\n') is { Length: <= 80 } lines && lines.All(s => s.Length <= 128);
+    internal bool Valid => (PracticeReduction is null or >= 0 and <= Moniqi.Control.Protocol.AiBonusSettings.MaxUmadReduction) && ValidEnmity && Id != Guid.Empty && End is >= RoundEnd.Drill and <= RoundEnd.Interrupted &&
         Start is >= 1 and <= 5 && Stage >= Start && Stage <= 5 && Slice >= 0 &&
         Slice < UmadPracticeDirector.GetSlicesForStage(Start).Count && Duration is >= 0 and <= 7200 &&
         Count is >= 0 and <= 256 && Detail is { Length: <= 240 };

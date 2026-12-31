@@ -21,7 +21,7 @@ public sealed partial class ClientBridgeWindow
     private const ImGuiWindowFlags GlassFlags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse |
         ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoResize;
     private GlassPage page, beforeSettings, beforeGuide;
-    private bool frozen, live;
+    private bool frozen, live, foldedPreparation;
     private object? glassZone;
     private int settingsSection;
     private int practiceStage, practiceMode, practiceSeat;
@@ -59,6 +59,36 @@ public sealed partial class ClientBridgeWindow
             _ => small ? 24 : 32
         };
         return MathF.Min(units * unit, MathF.Max(1, screen - 8));
+    }
+
+    private bool CanFoldPreparation(Game? game)
+    {
+        if (game == null || page != GlassPage.Home || game.Zone != UmadZone.Instance || !game.ZoneReady ||
+            commandLeave || confirm != null || changingArena || pending != null || game.ActiveScenario != null ||
+            game.CountingDown || game.Opening?.Requested == true || PullCountdown.Remaining(game) is > 0) return false;
+        var room = Plugin.Multiplayer;
+        if (room?.InSession == true) return room.PracticeChecks && room.IsConnected && room.RecoveryNotice == null &&
+            Multiplayer.ProjectRoomDuty.FromWire(room.Session.ScenarioIndex)?.Id.StartsWith("umad.") == true;
+        return CanChooseDrill(game, false) && game.Opening?.Parameters.Scenario is UmadRun;
+    }
+
+    internal static string PreparationLabel(int stage, int seat, bool room, bool ready)
+        => $"P{stage}   {(room ? ready ? "已准备" : "未准备" : "准备中")}   {(seat is >= 0 and < 8 ? RoomSeats[seat] : "待选位")}";
+
+    private void DrawFoldedPreparation(Game game)
+    {
+        var room = Plugin.Multiplayer;
+        var linked = room.InSession;
+        var stage = linked ? RoomRange(Multiplayer.ProjectRoomDuty.FromWire(room.Session.ScenarioIndex)!.Id).Stage : practiceStage;
+        var job = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
+        var seat = linked ? (int?)room.MyClaimedRole ?? -1 : practiceSeat >= 0 ? practiceSeat :
+            practiceSeat == -1 && job is >= 19 and <= 42 ? (int)Core.Game.Party.PartyPresets.SkipRoleForJob((byte)job) :
+            (int)game.World.Party.PlayerRole;
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted(PreparationLabel(stage, seat, linked, linked && room.Check.Ready.Contains(room.MyPeerId)));
+        Right(1.85f * Em);
+        if (Icon(FontAwesomeIcon.EllipsisH, "展开准备面板")) foldedPreparation = false;
+        DrawNotice();
     }
 
     private bool CompactRun(Game? game)
@@ -106,7 +136,9 @@ public sealed partial class ClientBridgeWindow
             lobbyDutyId = Options.LastDuty;
         }
         var view = ImGui.GetMainViewport();
-        var width = WindowWidth(page, CompactRun(game),
+        if (foldedPreparation && (!CanFoldPreparation(game) || game?.Opening != draftOpening && !Plugin.Multiplayer.InSession))
+            foldedPreparation = false;
+        var width = WindowWidth(page, foldedPreparation || CompactRun(game),
             game?.Zone == null && Options.CompactLobby && lobbyPage == LobbyPage.Practice && Plugin.Multiplayer?.InSession != true,
             18 * Scale * Math.Clamp(Options.TextSize, 15, 24) / 18f, view.WorkSize.X);
         if (page == GlassPage.Settings && settingsSection is 3 or 4 or 5 or 6)
@@ -134,7 +166,7 @@ public sealed partial class ClientBridgeWindow
 
     public override void PostDraw() => Pop();
 
-    private void Top(string caption, bool back = false, bool book = false, bool mini = false)
+    private void Top(string caption, bool back = false, bool book = false, bool mini = false, bool fold = false)
     {
         ImGui.PushID("glass-title");
         if (back)
@@ -148,11 +180,16 @@ public sealed partial class ClientBridgeWindow
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(caption);
-        var buttons = (book ? 1 : 0) + (mini ? 1 : 0) + (page != GlassPage.Settings ? 1 : 0) + 1;
+        var buttons = (book ? 1 : 0) + (mini || fold ? 1 : 0) + (page != GlassPage.Settings ? 1 : 0) + 1;
         Right(buttons * (Em * 1.85f + Gap) - Gap);
         if (book)
         {
             if (Icon(FontAwesomeIcon.BookOpen, "攻略手册")) OpenGuide();
+            ImGui.SameLine();
+        }
+        if (fold)
+        {
+            if (Icon(FontAwesomeIcon.Compress, "收起准备面板")) foldedPreparation = true;
             ImGui.SameLine();
         }
         if (mini)
@@ -235,6 +272,11 @@ public sealed partial class ClientBridgeWindow
             Coach.DrawCoachPanel(game, game.World.Teaching, snapshot, live);
             return true;
         }
+        if (foldedPreparation && CanFoldPreparation(game))
+        {
+            DrawFoldedPreparation(game);
+            return true;
+        }
         if (CompactRun(game))
         {
             if (game.ActiveScenario is UmadRun && Plugin.BandSession?.Result?.Result is { } ended)
@@ -273,7 +315,7 @@ public sealed partial class ClientBridgeWindow
             return false;
         if (page == GlassPage.Home && CanChooseDrill(game, Plugin.Multiplayer.InSession))
             return false;
-        Top("一休尼乐队小帮手", page == GlassPage.Tools, book);
+        Top("一休尼乐队小帮手", page == GlassPage.Tools, book, fold: CanFoldPreparation(game));
         if (snapshot != null && game.Zone != UmadZone.Instance && !Plugin.Multiplayer.InSession)
         {
             if (ImGui.Button("副本教练  ·  练习 / 复盘 / 点名设置", new Vector2(Width, 0)))
@@ -414,7 +456,7 @@ public sealed partial class ClientBridgeWindow
         BindPreparation(game, controls);
         var arena = game.Opening?.Parameters.Scenario as UmadRun;
         var chooseArena = arena == null || changingArena;
-        Top(chooseArena ? "绝妖星乱舞   /   选择场地" : "绝妖星乱舞   /   练习准备", book: !chooseArena);
+        Top(chooseArena ? "绝妖星乱舞   /   选择场地" : "绝妖星乱舞   /   练习准备", book: !chooseArena, fold: !chooseArena && CanFoldPreparation(game));
         if (confirm != null)
         {
             ImGui.BeginDisabled(busy);
@@ -430,7 +472,9 @@ public sealed partial class ClientBridgeWindow
             for (var i = 0; i < PracticeEntry.Umad.Length; i++)
             {
                 var entry = PracticeEntry.Umad[i];
-                if (!Row(entry.Id, entry.Label, arena?.StartingStage == i + 1)) continue;
+                var previous = arena == null && Options.LastStage == i + 1 && Options.PreferredJob != 0;
+                if (!Row(entry.Id, previous ? entry.Label + "   ·   上次练习" : entry.Label,
+                    previous || arena?.StartingStage == i + 1)) continue;
                 changingArena = false;
                 if (arena?.StartingStage != i + 1) QueueArena(i + 1);
             }
@@ -488,6 +532,7 @@ public sealed partial class ClientBridgeWindow
         }
         ImGui.SameLine();
         if (ImGui.Button("战斗轴", new Vector2(Width, 0))) OpenBand(5);
+        DrawPicks(practiceStage);
         DrawHintToggles(practiceStage, practiceSeat);
         ImGui.Spacing();
         var seconds = PullCountdown.Clamp(Plugin.Config.PracticeCountdownSeconds);
@@ -580,7 +625,7 @@ public sealed partial class ClientBridgeWindow
             controls.BeginFromPanel(new()
             {
                 action = "start", dutyId = "umad", phaseId = phase,
-                rerollOnRetry = opening == null || game.RerollOnRetry,
+                rerollOnRetry = opening == null ? Options.Reroll : game.RerollOnRetry,
                 seed = game.RerollOnRetry ? Random.Shared.Next(1, int.MaxValue) :
                     opening?.Parameters.Seed ?? Random.Shared.Next(1, int.MaxValue)
             }, result =>
@@ -595,6 +640,11 @@ public sealed partial class ClientBridgeWindow
             if (!CanChooseDrill(game, Plugin.Multiplayer.InSession) || game.Opening == null ||
                 controls.SelectedPhase != phase) return;
             if (game.Opening.Parameters.Scenario is UmadRun prepared) prepared.SingleStage = onlyStage;
+            if (opening == null)
+            {
+                game.GodMode = Options.LastProtected;
+                game.EventTimeScale = Options.LastSpeed is .5f or .75f or 1f or 1.25f or 1.5f or 2f ? Options.LastSpeed : 1f;
+            }
             if (choice.Mode == 0)
             {
                 game.World.Teaching.Enabled = false;

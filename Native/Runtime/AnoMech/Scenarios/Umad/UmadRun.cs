@@ -39,7 +39,7 @@ internal interface IUmadTankTarget
 }
 
 // One pull owns the job clocks, damage meter, party and gauge. A phase only owns its mechanics.
-internal sealed partial class UmadRun(int startingStage = 1, int roomSlice = 0, bool oneStage = false) : IRoomCombatScenario, ILiveCombatEncounter100, IPartyEnmityControl, ITeachingOverviewProvider
+internal sealed partial class UmadRun(int startingStage = 1, int roomSlice = 0, bool oneStage = false) : IRoomCombatScenario, ILiveCombatEncounter100, ITeachingOverviewProvider
 {
     private sealed class Movement : IScenarioAi { public string Name => "国服野队 · 鸟野一套"; }
     private static readonly IPhase[] Phases = [UmadZone.P1, UmadZone.P2, UmadZone.P3, UmadZone.P4, UmadZone.P5];
@@ -48,6 +48,7 @@ internal sealed partial class UmadRun(int startingStage = 1, int roomSlice = 0, 
     internal const CombatJobSync Equipment = CombatJobSync.Level100Raid790V1;
     CombatJobSync ICombatEncounter100.GearContract => Equipment;
     internal int StartingStage { get; } = startingStage is >= 1 and <= 5 ? startingStage : throw new ArgumentOutOfRangeException(nameof(startingStage));
+    private UmadAssignments? picks;
     private readonly int fixedSlice = roomSlice;
     private readonly bool fixedStage = oneStage;
     internal int PracticeSlice { get; private set; } = roomSlice;
@@ -96,6 +97,7 @@ internal sealed partial class UmadRun(int startingStage = 1, int roomSlice = 0, 
     private IUmadStage? phase;
     private IDutyNumbers? previousNumbers;
     private UmadNumbers? numbers;
+    internal int? PracticeReduction { get; private set; }
     private readonly UmadDefenseAi defenses = new();
     public PartyDefenseWindow DefenseWindow => PartyEngaged && !finishingTwins && !twinsEnraging
         ? defenses.Current(world.Events.Elapsed) : default;
@@ -116,18 +118,20 @@ internal sealed partial class UmadRun(int startingStage = 1, int roomSlice = 0, 
         }
         var tank = TankLimitBreak;
         return new(Boss(0), Boss(1), music, musicAt, Cleared, (phase as UmadP3FullScenario)?.NextAccretionHeal ?? 0,
-            preparing, tank?.Role ?? default, tank?.At ?? 0, DefenseWindow, phaseStart, DrillCompleted);
+            preparing, tank?.Role ?? default, tank?.At ?? 0, DefenseWindow, phaseStart, DrillCompleted, PracticeReduction);
     }
 
     internal void FollowWindow(SimWorld arena, Guid pull, RoomLiveWindow window)
     {
         var stage = Array.FindIndex(Phases, p => p.Name == arena.DamageContext.Phase) + 1;
-        if (!float.IsFinite(window.StageStart) || started || stage < StartingStage || !window.Defense.Valid || !float.IsFinite(window.MusicAt) || !float.IsFinite(window.NextHealing) ||
+        if (window.PracticeReduction is < 0 or > Moniqi.Control.Protocol.AiBonusSettings.MaxUmadReduction ||
+            !float.IsFinite(window.StageStart) || started || stage < StartingStage || !window.Defense.Valid || !float.IsFinite(window.MusicAt) || !float.IsFinite(window.NextHealing) ||
             !float.IsFinite(window.TankAt) || window.TankAt < 0 || window.TankAt > 0 && (stage != 3 || !window.TankSeat.IsTank()) ||
             window.Music is not (0 or 1 or 2 or 3 or 5) || window.Cleared && (stage != 5 || window.Music != 5) ||
             window.Preparing != (window.Music == 0) || window.Preparing && stage != StartingStage) return;
         var previous = mirror?.Pull == pull ? mirror.Value.Window.Music : (byte)0;
         if (previous != 0 && (window.Music == 0 || stage < Stage || Cleared && !window.Cleared)) return;
+        if (mirror?.Pull != pull) PracticeReduction = window.PracticeReduction ?? 0;
         mirror = (pull, arena.DamageContext, window);
         Stage = stage;
         phaseStart = window.StageStart;
@@ -153,21 +157,6 @@ internal sealed partial class UmadRun(int startingStage = 1, int roomSlice = 0, 
     public (PartyRole Role, float At)? TankLimitBreak => phase is UmadP3FullScenario twins && !finishingTwins && !twinsEnraging
         ? (twins.TankLbRole, phaseStart + twins.TankLbOffset) : null;
     public uint Raidwide(uint cast) => UmadNumbers.Raidwide(cast);
-    SimCharacter? IPartyEnmitySource.EnmityHolder(SimEnemy enemy) =>
-        PartyEngaged && phase is IUmadTankTarget tank && DamageTargets.Contains(enemy)
-            ? world.Party.Get(tank.Lead) : null;
-
-    bool IPartyEnmityControl.CanTakeLead(SimEnemy enemy, SimCharacter member, ThreatChange change) =>
-        member is ISimPartyMember seat && seat.Role.IsTank() &&
-        (change == ThreatChange.Shirk || !world.Party.IsBotDriven(member));
-
-    void IPartyEnmityControl.SetEnmityHolder(SimEnemy enemy, SimCharacter member)
-    {
-        if (phase is IUmadTankTarget tank && DamageTargets.Contains(enemy) &&
-            member is ISimPartyMember seat && seat.Role.IsTank() && member.IsAlive())
-            tank.SetLead(seat.Role);
-    }
-
     public void OnPlayerAction(PlayerAction action)
     {
         if (started && world.Party.Player is { } local) OnMemberAction(local, action);
@@ -176,18 +165,18 @@ internal sealed partial class UmadRun(int startingStage = 1, int roomSlice = 0, 
     internal void OnMemberAction(SimCharacter actor, PlayerAction action)
     {
         if (action is not { Step: PlayerActionStep.Resolved, ActionId: 7533 } || !PartyEngaged ||
-            phase is not IUmadTankTarget tank || actor is not ISimPartyMember seat || !seat.Role.IsTank() ||
+            actor is not ISimPartyMember seat || !seat.Role.IsTank() ||
             !ReferenceEquals(world.Party.Get(seat.Role), actor) || !actor.IsAlive() ||
             DamageTargets.FirstOrDefault(e => e.GameObjectId.Id == action.TargetId && e.IsAlive() && e.Targetable) is not { } boss)
             return;
-        world.SimEvents.Threat.Provoke(boss, actor);
-        tank.SetLead(seat.Role);
+        Taunt(boss, actor);
     }
     public bool NeedsFullHealth => Stage == 3 && UmadNumbers.WhiteHolePending(DamageTargets);
     public bool HoldInput(SimCharacter actor) => UmadNumbers.HoldInput(actor) ||
         phase is UmadP4FullScenario p4 && p4.PrepareForStillness(actor);
     public int ReceivedHealingPercent(SimCharacter target) => UmadNumbers.HealingPercent(target);
     public (bool Ordered, SimCharacter? Target) RecoveryOrder =>
+        phase is UmadP1FullScenario { RecoveryTarget: { } patient } ? (true, patient) :
         UmadNumbers.RecoveryOrder(world, Stage, (phase as UmadP3FullScenario)?.NextAccretionHeal ?? 0);
     public bool RouteReserved(SimCharacter actor) => Stage switch
     {
@@ -259,8 +248,19 @@ internal sealed partial class UmadRun(int startingStage = 1, int roomSlice = 0, 
     public void Run(SimWorld owner, int? selectedAi)
     {
         world = owner;
+        picks = null;
+        if (Plugin.Game is { } gameOwner && ReferenceEquals(gameOwner.World, owner))
+        {
+            if (gameOwner.Mode == SessionMode.Host && Plugin.Multiplayer is { IsHost: true } host)
+                picks = UmadAssignments.Read(host.Session.UmadPicks);
+            else if (gameOwner.Mode == SessionMode.Local && Plugin.Config?.PracticeUi?.SoloPicks is { } saved)
+                picks = UmadAssignments.Read(saved).ForPlayer(owner.Party.PlayerRole);
+        }
         started = true;
         TerminalReason = null;
+        tankActions.Clear();
+        threat.Clear();
+        threatReview.Clear();
         TerminalTime = PullOrigin = null;
         Stage = StartingStage;
         music = 0;
@@ -272,7 +272,8 @@ internal sealed partial class UmadRun(int startingStage = 1, int roomSlice = 0, 
         Cleared = failed = gaugeStarted = finishingTwins = twinsEnraging = false;
         puzzleSolved = true;
         previousNumbers = world.Numbers;
-        world.Numbers = numbers = new UmadNumbers(world);
+        world.Numbers = numbers = new UmadNumbers(world, UmadNumbers.PracticeReduction(world));
+        PracticeReduction = numbers.Reduction;
         world.EnemyDamageConfirmed += RecordTankHits;
         helpers = new EnemyCastHelpers(world, BNpcBaseId.KefkaHelper, 37);
         world.SetDamageContext(Phase.Name);
@@ -358,11 +359,11 @@ internal sealed partial class UmadRun(int startingStage = 1, int roomSlice = 0, 
         PracticeSlice = sliceIndex;
         phase = next switch
         {
-            1 => new UmadP1FullScenario((UmadP1DrillSlice)sliceIndex),
-            2 => new UmadP2FullScenario(sliceIndex),
-            3 => new UmadP3FullScenario(sliceIndex),
-            4 => new UmadP4FullScenario(sliceIndex),
-            5 => new UmadP5FullScenario(chained, sliceIndex),
+            1 => new UmadP1FullScenario((UmadP1DrillSlice)sliceIndex) { Picks = picks },
+            2 => new UmadP2FullScenario(sliceIndex) { Picks = picks },
+            3 => new UmadP3FullScenario(sliceIndex) { Picks = picks },
+            4 => new UmadP4FullScenario(sliceIndex) { Picks = picks },
+            5 => new UmadP5FullScenario(chained, sliceIndex) { Picks = picks },
             _ => throw new ArgumentOutOfRangeException(nameof(next))
         };
         scope.Run(() =>
@@ -390,6 +391,7 @@ internal sealed partial class UmadRun(int startingStage = 1, int roomSlice = 0, 
                 Fail($"绝妖星 P{next} 首领未能入场，请重试。");
                 return;
             }
+            StartThreat(phase);
             if (phase.IsDrillSlice)
             {
                 var drillSpec = phase.DrillSpec;
@@ -524,6 +526,7 @@ internal sealed partial class UmadRun(int startingStage = 1, int roomSlice = 0, 
         StartGauge();
         if (gaugeStarted) world.Party.LimitBreak.AdvanceReferencePassive(world.Events.Elapsed, true);
         if (finishingTwins) return;
+        UpdateThreat();
         UpdateOffenseWindow();
         scope?.Run(() => phase.Tick(delta, world.Events.Elapsed - phaseStart));
         if (phase.IsDrillSlice) return;

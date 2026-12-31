@@ -16,7 +16,9 @@ public sealed partial class ClientBridgeWindow
     {
         if (!game.CanSetRetrySeed) return;
         var random = game.RerollOnRetry;
-        if (PracticeGlass.Toggle("再练时重新随机点名", random))
+        var manual = game.Zone == Scenarios.Umad.UmadZone.Instance &&
+            cachedData == PracticeGlass.Options.SoloPicks && cachedPicks?.Mode == Scenarios.Umad.UmadPracticeSelectionMode.Manual;
+        if (PracticeGlass.Toggle(manual ? "再练时重抽未指定项" : "再练时重新随机点名", random))
         {
             var seed = random ? game.Opening?.Parameters.Seed ?? game.World.Rng.Seed : 0;
             var run = game.LastRun;
@@ -25,6 +27,11 @@ public sealed partial class ClientBridgeWindow
             {
                 if (Plugin.Multiplayer.InSession || run != game.LastRun || game.Opening != opening || !game.SetRetrySeed(seed))
                     Notice("状态已变化，请重新设置。", true);
+                else if (game.Zone == Scenarios.Umad.UmadZone.Instance)
+                {
+                    PracticeGlass.Options.Reroll = game.RerollOnRetry;
+                    Plugin.Config.Save();
+                }
             };
         }
         if (!random) ImGui.TextDisabled("保留本轮随机种子，重开时生效。");

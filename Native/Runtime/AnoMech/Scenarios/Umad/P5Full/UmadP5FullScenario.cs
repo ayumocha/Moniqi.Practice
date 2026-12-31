@@ -47,6 +47,12 @@ internal sealed class UmadP5FullScenario(bool transition, int drillSliceIndex = 
             if (IsDrillSlice && (at < DrillShift || at > DrillEndFightTime)) return;
             plan.Group(at - DrillShift);
         }
+        PlanGroup(preTargetable + 26.2f);
+        PlanGroup(preTargetable + 49.9f);
+        PlanGroup(preTargetable + 69f);
+        // The first flare tank needs their immunity for Holy in the second orchestra.
+        PlanBoth(preTargetable + 49.9f, TankDefense.Heavy);
+        PlanGroup(preTargetable + 74.7f);
         foreach (var at in roleStacks)
             PlanBoth(preTargetable + at, TankDefense.Shared);
         foreach (var start in new[] { Orchestra1BaseSec, Orchestra2BaseSec })
@@ -62,6 +68,7 @@ internal sealed class UmadP5FullScenario(bool transition, int drillSliceIndex = 
         }
     }
 
+    internal UmadAssignments? Picks { get; init; }
     private readonly UmadP5FullStateOverrides options = new();
 
     private UmadP5FullState state = null!;
@@ -178,7 +185,10 @@ internal sealed class UmadP5FullScenario(bool transition, int drillSliceIndex = 
         activeTrapCenters.Clear();
         Array.Clear(trapCooldown);
         preTargetable = transition ? PreTargetableDurationSec : 0f;
-        UmadPracticeDirector.Active.ApplyP5(options, world);
+        if (Picks is { Mode: UmadPracticeSelectionMode.Manual })
+            Picks.Apply(options, world.Rng.Fork("umad.p5.picks"));
+        else if (Picks?.Mode != UmadPracticeSelectionMode.Random)
+            UmadPracticeDirector.Active.ApplyP5(options, world);
         state = new UmadP5FullState(world, options, preTargetable);
         UmadPracticeDirector.Active.ObserveP5(state, party.PlayerRole);
 
@@ -313,8 +323,8 @@ internal sealed class UmadP5FullScenario(bool transition, int drillSliceIndex = 
 
         AtCombat(baseSec + 5.88f, () =>
         {
-            flareTank = Lead;
-            holyTank = Lead == PartyRole.MainTank ? PartyRole.OffTank : PartyRole.MainTank;
+            flareTank = Lead.IsTank() ? Lead : PartyRole.MainTank;
+            holyTank = flareTank == PartyRole.MainTank ? PartyRole.OffTank : PartyRole.MainTank;
             defensePlan.Tank(preTargetable + baseSec + 12.52f - DrillShift, holyTank, TankDefense.Invulnerability);
             defensePlan.Tank(preTargetable + baseSec + 12.52f - DrillShift, flareTank, TankDefense.Shared);
             CastOnRole(PartyRole.MainTank, UmadActions.OrchestraFlare);
@@ -340,11 +350,7 @@ internal sealed class UmadP5FullScenario(bool transition, int drillSliceIndex = 
 
         AtCombat(baseSec + 9.20f, () =>
         {
-            if (holyTank != Lead && kefka != null && party.Get(holyTank) is { } tank && tank.IsAlive() && party.IsBotDriven(tank))
-            {
-                world.SimEvents.Threat.Provoke(kefka, tank);
-                SetLead(holyTank);
-            }
+            if (kefka != null && world.SimEvents.Listener is UmadRun run) run.PlannedSwap(kefka, holyTank);
         });
 
         AtCombat(baseSec + 12.52f, () =>
@@ -364,6 +370,11 @@ internal sealed class UmadP5FullScenario(bool transition, int drillSliceIndex = 
 
     private void CastOnLead(EnemyAction action)
     {
+        if (kefka != null && world.SimEvents.Listener is UmadRun run)
+        {
+            if (run.Ranked(kefka) is ISimPartyMember member) CastOnRole(member.Role, action);
+            return;
+        }
         var other = Lead == PartyRole.MainTank ? PartyRole.OffTank : PartyRole.MainTank;
         CastOnRole(party.Get(Lead).IsAlive() ? Lead : other, action);
     }

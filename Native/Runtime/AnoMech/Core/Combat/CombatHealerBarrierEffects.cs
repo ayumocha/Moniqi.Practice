@@ -44,12 +44,16 @@ public sealed class CombatHealerBarrierEffects
     {try{ledger.Expire(now);return true;}catch(ArgumentOutOfRangeException){return false;}}
     public CombatHealerBarrierPlan? Prepare(Guid execution,CombatShieldActor source,CombatShieldActor target,uint job,uint action,int level,
         uint nominalHealing,bool critical,bool emergencyTactics,double now,CombatShieldContext context,
-        CombatShieldReplacement replacement=CombatShieldReplacement.RejectExisting,double? remainingDuration=null,string? stackingProfile=null)
+        CombatShieldReplacement replacement=CombatShieldReplacement.RejectExisting,double? remainingDuration=null,string? stackingProfile=null,
+        int receivedHealingPercent=100)
     {
         if(execution==Guid.Empty||prepared.Count>=8192||!Valid(source)||!Valid(target)||!double.IsFinite(now)||
             prepared.ContainsKey((execution,target))||!Enum.IsDefined(replacement))return null;
         var amount=rules.Calculate(rules.Profile,job,action,level,nominalHealing,critical,emergencyTactics);
-        if(amount==null||!Advance(now))return null;
+        if(amount==null||receivedHealingPercent is < 0 or > 100||!Advance(now))return null;
+        // The recipient's healing penalty changes the HP receipt, not the spell's barrier potency.
+        if (receivedHealingPercent != 100)
+            amount = amount with { TotalHealing = (uint)((ulong)amount.TotalHealing * (uint)receivedHealingPercent / 100) };
         if(remainingDuration is{} duration)
         {
             if(!double.IsFinite(duration)||duration<=0||amount.Barriers.Any(b=>duration>b.Duration+.001))return null;

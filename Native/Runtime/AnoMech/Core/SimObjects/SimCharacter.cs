@@ -641,7 +641,7 @@ public abstract class SimCharacter : ISimObject, IPositioned
             if (!limitBreak)
             {
                 hostile.ObservePartyDamage(context, world.Events.Elapsed, before, remaining);
-                world.SimEvents.Threat.Damage(world, hostile, source, taken);
+                world.SimEvents.Threat.Damage(world, hostile, source, taken, actionId);
             }
             world.SimEvents.Meter.Add((int)partySource.Role, partyProxy.ClassJob, source is SimPlayer,
                 limitBreak,

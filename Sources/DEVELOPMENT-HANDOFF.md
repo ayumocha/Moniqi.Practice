@@ -10,6 +10,247 @@
 
 ## 1. Local CN field review and frozen builds (2026-12-26 JST)
 
+### Isshoni Band Helper 0.2.2.0 (2027-01-01 CST, Umad party support and survival)
+
+#### Current offline candidate
+
+- The four failures of rc3 were reproduced in isolated runs. In the continuous pull D1 took 281,689 from P3 Stray Flames with 226,608 HP and 49,111 shield. Separate P3 lost ST to a follow-up auto at 116.13 s, then MT to Thunder III. Separate P4 lost both healers to Death Bolt after the preceding raidwide. Separate P5 lost MT to Fell Forces after a major cooldown expired.
+- Umad now has independent practice controls for AI damage, AI healing and party damage reduction. Fresh defaults are +50%, +80% and 60%. The older non-default AI values remain the fallback until a duty value is saved. Explicit zero is preserved. The damage and healing bonuses exclude manual actions. The party slider (0–60%) scales ordinary numerical damage and its forecast for both humans and bots. Lower it to practice tighter mitigation checks. Assigned stacks, forced HP loss, vulnerability failures and explicit deaths retain their authored checks.
+- The host chooses the room settings. Changing the room plan invalidates ready votes. The authoritative pull and reconnect snapshot keep the active reduction separate from edits for the next pull. Results include its value. A lethal numerical hit with no more specific explanation reports health, shield absorption when known and applicable mitigation. Legacy results have no invented percentage.
+- AI schedules reserve tank and healer abilities around successive hits, target the P3 Thunder caster for enemy debuffs, and rotate physical ranged defenses, Feint and Addle with party mitigation. Accretion requires staggered recovery. White Hole requires full party recovery, including the final crust carrier. P5 requires further tank healing between consecutive hits. The default AI ST is WAR to make a second immunity available after P3 Thunder, without resetting cooldowns or changing a manual job selection. A different composition can require a different plan.
+- A shield heal on a target with a received-healing penalty previously failed the exact receipt check and stopped the source job. The receipt now matches the adjusted nominal healing while the shield retains its independently calculated strength. The regression covers both SCH and SGE.
+- Broader regression exposed two more faults. The P3 Bird PF seed 304 run put Benediction at 143.25 s between an external full heal and the pending quake. Quakes at 143.32 and 144.99 s overlapped the resistance penalty. The recovery order now blocks the second cleanse throughout the delay even with three critically injured allies. A separate local run could inherit a stale room's zero reduction. The owning world's session mode now selects local versus shared settings, as for the damage and healing bonuses.
+- The LAN practice test changes the room's value to 17%, verifies that ready votes are revoked and checks the peer's local preference. The next plan changes to 33% while both running simulations stay at 17%. No WAN or live-client claim is implied.
+- No change to Bird PF movement, assignment rules, boss HP or phase gates in this iteration. Tuning is for practice, with no claim of a parsed FFLogs clear. Cross-checks included [DRK](https://www.thebalanceffxiv.com/jobs/tanks/dark-knight/fight-tips/dancing-mad-ultimate-drk-guide/) and [RDM](https://www.thebalanceffxiv.com/jobs/casters/red-mage/fight-tips/dancing-mad-ultimate-rdm-guide/) encounter notes.
+
+#### Frozen evidence
+
+The final candidate is in `Builds/Isshoni-022-rc5/`. Only `accept/` results count. Diagnostic builds, alternative slider trials and prechecks are excluded. The six normal-health cases use seed 101, 30 Hz, eight simulated seats and accepted SGE player actions. Protection is off. Neither HP refills nor forced transitions are used. Case 0 starts in P1 and carries resources through the ordinary gates. Cases 1–5 start independently. Each requires completion and zero deaths. This covers the reference party, not every composition or setting. No game, hot reload, deployment, GitHub release or full cross-duty field acceptance was performed.
+
+| Normal HP case | Simulated finish | Deaths |
+| --- | ---: | ---: |
+| Continuous P1–P5 | 1033.40 s | 0 |
+| P1 | 209.38 s | 0 |
+| P2 | 212.28 s | 0 |
+| P3 | 261.69 s | 0 |
+| P4 | 133.60 s | 0 |
+| P5 | 183.31 s | 0 |
+
+The continuous run entered P2, P3, P4 and P5 at 209.38, 421.69, 679.56 and 813.16 s respectively. It submitted 593 player inputs. The last boss reached 0 HP. The separate Bird PF geometry checks and room simulations have different contracts.
+
+| Frozen artifact | SHA-256 |
+| --- | --- |
+| source.sha256 | 57AB3A510FE9BB482B0995FAB675EE3F40DE9F91B9AAF37750A063CF51197CE5 |
+| binaries.sha256 | B1DC6B05C4F977C83483FE2BF5E6AA316E56E55B21AB9C3C02EC5E0D68A426DE |
+| extra.sha256 | 85EF13161F6DDEBA85192D95F1D0A7893ACEE7F05290FBFAA5EF52E3CEB02018 |
+| plugin/IsshoniBandHelper.dll | 34D4EBB2BDF298C53FEEF1F943AC36EC28D84342EEB9F52CAAAD3DA82C758DD4 |
+| final/bin/AnoMech.Tests/release/AnoMech.Tests.dll | 8438F29D594CBDA56E968CACC157AAB558362882B04A8723C8E4B01EBFE16193 |
+| extra/bin/ControlBridgeTests/release/ControlBridgeTests.dll | C224AED6E17C825045275999D998A0A27A1E88B2059AE6687CE194A901C93DA6 |
+| extra/bin/AnoMech.Relay.Tests/release/AnoMech.Relay.Tests.dll | 51A65DC4E961646BFBC6FCC1E131B85167DEFC982F7D15D3E97CC689DACA358F |
+| filters.txt | 5787BEB5EEF65A00F6F7729004600179936BCBF980F35D9ED73E0C901DED203E |
+| cases.txt | 6F200B09E19F6609A195F6C03204BB09EBBEEDC86ED877BD2B9E4D5469727D50 |
+
+#### Exact offline filters
+
+The parallel processes used separate binary and temp directories with NUnitTestAssemblyRunner, full-name regular expressions and zero NUnit workers. The scope, relay and bridge groups used sequential VSTest with NUnit.NumberOfTestWorkers=0.
+
+The 20 groups passed 1740 cases (1740 distinct full names), with zero failures and zero skips. The previous scoped inventory is fully covered.
+
+~~~text
+0 (NUnit, 1 passed, 0 failed, 0 skipped)  UmadEnmityTests.NormalHealthPull[(]0[)]$
+1 (NUnit, 1 passed, 0 failed, 0 skipped)  UmadEnmityTests.NormalHealthPull[(]1[)]$
+2 (NUnit, 1 passed, 0 failed, 0 skipped)  UmadEnmityTests.NormalHealthPull[(]2[)]$
+3 (NUnit, 1 passed, 0 failed, 0 skipped)  UmadEnmityTests.NormalHealthPull[(]3[)]$
+4 (NUnit, 1 passed, 0 failed, 0 skipped)  UmadEnmityTests.NormalHealthPull[(]4[)]$
+5 (NUnit, 1 passed, 0 failed, 0 skipped)  UmadEnmityTests.NormalHealthPull[(]5[)]$
+bird1 (NUnit, 25 passed, 0 failed, 0 skipped)  UmadBirdPfFullTests[.]P1FullBirdPfSurvivesAllMechanics|UmadBirdPfFullTests[.]AllStagesManualWatchGuidesAreZeroCheatAndPullInvariant|UmadBirdPfFullTests[.]UmadPracticeDirectorSmartRotationCoversAllBranches|UmadBirdPfFullTests[.]BirdCycloneHoldsAllEightUntilImpactThenReleasesNumbers|UmadBirdPfFullTests[.]UmadEntranceFloorAndTeachingPauseTimelineWork|UmadBirdPfFullTests[.]BirdForsakenFollowsBaitsAndReplaysWithoutReusingHoles|UmadBirdPfFullTests[.]ForcedFloodRoutesFollowBothDiagonals|UmadBirdPfFullTests[.]BirdTeachingKeepsRelativeSidesAndPerSoakerMarks|UmadBirdPfFullTests[.]BirdForsakenOffRouteBaitsSnapAndConflictingYellowMovesToDiagonal|UmadBirdPfFullTests[.]BirdReviewEmbraceAndLastTowersUseTheirOwnPlans|UmadBirdPfFullTests[.]BirdReviewFieldInvertsBeforeMultiplication|UmadBirdPfFullTests[.]BirdSushiRequiresBothDropsFromAllEightSeats|UmadBirdPfFullTests[.]UmadControlDutyDisplaysBirdPfStrategyName
+bird2 (NUnit, 16 passed, 0 failed, 0 skipped)  UmadBirdPfFullTests[.]P5FullBirdPfSurvivesAllMechanics|UmadBirdPfFullTests[.]P4FullBirdPfSurvivesAllMechanics|UmadBirdPfFullTests[.]P1DrillSliceCompletesCleanlyAndEmits3DVisuals|UmadBirdPfFullTests[.]FirstFirewallEndsAtLargeThunderAndLimitCutFillsEightGaps|UmadBirdPfFullTests[.]BirdCycloneUsesActualSharesTankLbAndChaosDebuffs
+bird3 (NUnit, 15 passed, 0 failed, 0 skipped)  UmadBirdPfFullTests[.]UmadTeachingCoversAllFiveStagesWithModesAndMistakeReview|UmadBirdPfFullTests[.]AllP2ToP5DrillSlicesCompleteCleanly|UmadBirdPfFullTests[.]P1ManualModesEmitZeroLiveDrawingsAndSpoilerFreeWatchCues|UmadBirdPfFullTests[.]ManualAssignmentsStayPrivateAcrossCoachChatAndDesktop
+bird4 (NUnit, 11 passed, 0 failed, 0 skipped)  UmadBirdPfFullTests[.]P2FullBirdPfSurvivesAllMechanics|UmadBirdPfFullTests[.]P1FullBirdPfAiPassesUnderGodModeAcrossConfusedAndSleepSeeds|UmadBirdPfFullTests[.]BirdReviewBothTankSwapsPrecedeDepartureAndAllFourStacksWaitForImpact|UmadBirdPfFullTests[.]BirdSushiOffGridArrowBreaksTransmission
+bird5 (NUnit, 10 passed, 0 failed, 0 skipped)  UmadBirdPfFullTests[.]UmadRaidbossLogEmitsU7bEssentialEventsAcrossAllStages|UmadBirdPfFullTests[.]SmartRetryPreservesEncounterRandomStream|UmadBirdPfFullTests[.]CrowdGazeBadgeAndArrowAgreeWithBothEyeChecks|UmadBirdPfFullTests[.]UmadPracticeDirectorManualOverridesAndLockedSeedWork|UmadBirdPfFullTests[.]UmadGodModeKeepsEssentialKnockbacksAndCarries
+bird6 (NUnit, 9 passed, 0 failed, 0 skipped)  UmadBirdPfFullTests[.]P3FullBirdPfSurvivesAllMechanics|UmadBirdPfFullTests[.]P3BlackHoleDefaultPriorityMatchesBirdHdt|UmadBirdPfFullTests[.]ForcedFloodSurvivesFourWaves|UmadBirdPfFullTests[.]BirdReviewStoppedNpcFailsFakeBomb
+bridge (VSTest, 163 passed, 0 failed, 0 skipped)  (entire assembly)
+defense (NUnit, 81 passed, 0 failed, 0 skipped)  ^[^(]*(CombatEncounterPartyDefenseTests|CombatHealerJobsTests|CombatLayeredBarrierTests|CombatSourcePercentBarrierTests|AnoMech[.]Tests[.]Core[.]UserActions[.]MitigationTests|DragonsongSourcePlannedActionsTests[.]Kerachole)
+input (NUnit, 4 passed, 0 failed, 0 skipped)  UmadEnmityTests[.]ContinuousWithPlayerInput
+lan (NUnit, 27 passed, 0 failed, 0 skipped)  ^[^(]*(LanSceneTests)
+receipts (NUnit, 23 passed, 0 failed, 0 skipped)  ^[^(]*(CombatPlayerPlannedSupportTests)
+recover (NUnit, 211 passed, 0 failed, 0 skipped)  ^[^(]*(Resurrection|AnoMech[.]Tests[.]RoomRecoveryTests[.]|EightSeatRoomSyncTests|CombatManualFollowupTests|PartyEnmityRowsTests|CombatAutoStopTests|CombatIncomingBatchTests|CombatDeathProtectionBridgeTests|CombatHallowedGroundBridgeTests|CombatHolmgangBridgeTests)
+relay (VSTest, 67 passed, 0 failed, 0 skipped)  (entire assembly)
+scope (VSTest, 1072 passed, 0 failed, 0 skipped)  ((FullyQualifiedName~AnoMech.Tests.LanRoomTests.|FullyQualifiedName~AnoMech.Tests.EightSeatRoomRecoveryTests.|FullyQualifiedName~AnoMech.Tests.RoomClockTests.|FullyQualifiedName~AnoMech.Tests.RunReportWireTests.|FullyQualifiedName~AnoMech.Tests.SessionStreamTests.|FullyQualifiedName~AnoMech.Tests.LobbyPrivacyAndReadiness45Tests.|FullyQualifiedName~AnoMech.Tests.LanKeyTests.|FullyQualifiedName~AnoMech.Tests.LanMotionTests.|FullyQualifiedName~AnoMech.Tests.RoomPrivacyTests.|FullyQualifiedName~PeerShieldOwnershipTests.|FullyQualifiedName~AnoMech.Tests.RoomPortMappingTests.|FullyQualifiedName~AnoMech.Tests.RoomIPv6Tests.|FullyQualifiedName~AnoMech.Tests.ProtocolTests.|FullyQualifiedName~RoomPrivacyTests.)&FullyQualifiedName!~Umad|FullyQualifiedName~HostRoomTests|FullyQualifiedName~DesktopRoomTests|FullyQualifiedName~RoomOverlayTests|FullyQualifiedName~RoomLobbyViewTests|FullyQualifiedName~ProjectRoomDutyTests)|(FullyQualifiedName~AnoMech.Tests.MitigationTests.)|((FullyQualifiedName~UmadEnmityTests&FullyQualifiedName!~Continuous&FullyQualifiedName!~NormalHealthPull)|FullyQualifiedName~UmadBirdPfFullTests.P1Trap)|((FullyQualifiedName~Umad|Name~umad.|FullyQualifiedName~P1DrillSliceCompletesCleanlyAndEmits3DVisuals|FullyQualifiedName~AllP2ToP5DrillSlicesCompleteCleanly|FullyQualifiedName~IsshoniTests|FullyQualifiedName~IsshoniActTests|FullyQualifiedName~IsshoniRoundTests|FullyQualifiedName~PracticeGlassTests|FullyQualifiedName~ClientBridgeWindowTests|FullyQualifiedName~RoomLobbyViewTests|FullyQualifiedName~RoomOverlayTests|FullyQualifiedName~LiveSeatAiTests|FullyQualifiedName~PracticeProtectionTests)&FullyQualifiedName!~UmadBirdPfFullTests&FullyQualifiedName!~UmadEnmityTests&FullyQualifiedName!~RoomLobbyViewTests&FullyQualifiedName!~RoomOverlayTests&FullyQualifiedName!~LanSceneTests)|FullyQualifiedName~RoomAiBonusTests|FullyQualifiedName~CombatHealerBarrierTests|FullyQualifiedName~CombatAiBonusTests
+~~~
+
+### [DEPRECATED] Isshoni Band Helper 0.2.2.0 (2027-01-01 CST, assignments and normal-health runs)
+
+#### Changes
+
+- Added a phase-specific selector with random, smart rotation and manual modes. Manual preferences are resolved against role groups, counts and valid combinations at the start of a run. Solo settings follow the local seat. Room settings follow the eight positions and are edited by the host. A change to the room plan invalidates the existing ready check.
+- Persisted separate solo and hosted plans, the last room entry and local retry preference. Local practice restores the selected phase range, same-job seat, speed and protection without opting into bot control. All normal encounter gates and damage profiles remain in force.
+- Umad defaults to +35% AI damage when no duty override exists and the legacy bonus is 15%. Other legacy values are inherited until a duty-specific value is saved. The AI bonus excludes manual player inputs. With the 25% trial, a diagnostic continuous pull reached the P2 enrage without deaths but still had 1,204,355 HP left.
+- Adjusted job cooldown usage and recovery windows, including saving MT Rampart for P2, timing healing around the P3 tank limit break and preparing for consecutive P4 and P5 attacks. Kept the original P2 even-tower coordinates and used precise arrival for those moves after a trial coordinate shift broke two regression seeds. Reserved the second orchestra tank immunity instead of spending it on the first role stack. No changes to the selected Bird strategy, boss HP, vulnerability multipliers or damage checks.
+
+#### Normal-health evidence
+
+The phase0 case starts in P1 and advances only by the ordinary gates. Cases 1 through 5 start separately with fresh checkpoint resources. Each runs the eight-seat offline party at 30 Hz with an automated SGE seat, accepted player action receipts, seed 101, the default duty bonus, normal HP and global protection off. Completion and no deaths are both required. These cases do not certify a live group or every job and seed.
+
+| Group | Result | First failure or completion |
+| --- | --- | --- |
+| phase0 | Failed | P2 at 209.38 s and P3 at 421.69 s with no deaths. MeleeDpsA died to Stray Flames (47859) at 498.30 s. MT and ST died to Thunder III at 538.76 and 541.79 s. The pull ended in P3 at 561.05 s. |
+| phase1 | Passed | 209.38 s, no deaths. |
+| phase2 | Passed | 212.28 s, no deaths. |
+| phase3 | Failed | ST died to an auto-attack (49746) at 116.13 s. MT died to Thunder III at 117.07 s. |
+| phase4 | Failed | H1 and H2 died to Death Bolt (47897) at 100.87 s. |
+| phase5 | Failed | MT died to Fell Forces (50771) at 53.77 s. |
+
+The 86 Bird PF checks passed. Geometry checks that disable numeric HP budgets and restore health cannot establish ordinary survival. The four separate P1 input probes also reached the 15% threshold without deaths. This is a local candidate with open survival failures, not full-duty acceptance. No deployment, game session or publication took place. The previous diagnostic folders contain superseded builds and incomplete reruns. Only the final isolated test groups below count.
+
+#### Frozen offline regression
+
+The scoped run in `Builds/Isshoni-022-rc3/accept/` contains 1683 passed, 4 failed and 0 skipped across 1687 unique test IDs. Each group used its own binaries and temporary directory with `NUnit.NumberOfTestWorkers=0`. The checks used one frozen manifest and one runtime build. The full shared encounter core gate and live client validation are outside this scope.
+
+| Frozen artifact | SHA-256 |
+| --- | --- |
+| source.sha256 | 321CA1446C08735FFA234FEACAC5147EF36FDC7CDA5C55DEF6D4E1D8BA520807 |
+| binaries.sha256 | 140A569B2FB09A63EC680EA88EBE5917B491A6ABCD68465387E9446CDDD9CB1C |
+| plugin/IsshoniBandHelper.dll | 95FA4381C0067F3B06D36D7EC50F5FC6989F7E7AFD0F25AF0113D6A38EB9BCA9 |
+| ../Isshoni-022/act/Isshoni.ACT.dll | 21C856BB04516BF815E78196B00A5111BAC45611B4AF1E37A8DEF9459690D02E |
+| qa/bin/AnoMech.Tests/release/AnoMech.Tests.dll | DAE458622DEB4683E3B5621957562747A0167713EDAC7BC65CA198618B92A1CE |
+| ../Isshoni-022/extra/bin/ControlBridgeTests/release/ControlBridgeTests.dll | 6D1AEF501FE1CD20820E51E03F4DD0687FC2C5B5224265021EAED5DBA64C7A8A |
+| ../Isshoni-022/extra/bin/AnoMech.Relay.Tests/release/AnoMech.Relay.Tests.dll | 8363272AE3823EA4464017028C63C082D956754D696D30A144A19ECD1AD1D632 |
+
+#### Exact VSTest filters and executed counts
+
+~~~text
+bird1 (25 passed, 0 failed, 0 skipped)  FullyQualifiedName~UmadBirdPfFullTests.P1FullBirdPfSurvivesAllMechanics|FullyQualifiedName~UmadBirdPfFullTests.AllStagesManualWatchGuidesAreZeroCheatAndPullInvariant|FullyQualifiedName~UmadBirdPfFullTests.UmadPracticeDirectorSmartRotationCoversAllBranches|FullyQualifiedName~UmadBirdPfFullTests.BirdCycloneHoldsAllEightUntilImpactThenReleasesNumbers|FullyQualifiedName~UmadBirdPfFullTests.UmadEntranceFloorAndTeachingPauseTimelineWork|FullyQualifiedName~UmadBirdPfFullTests.BirdForsakenFollowsBaitsAndReplaysWithoutReusingHoles|FullyQualifiedName~UmadBirdPfFullTests.ForcedFloodRoutesFollowBothDiagonals|FullyQualifiedName~UmadBirdPfFullTests.BirdTeachingKeepsRelativeSidesAndPerSoakerMarks|FullyQualifiedName~UmadBirdPfFullTests.BirdForsakenOffRouteBaitsSnapAndConflictingYellowMovesToDiagonal|FullyQualifiedName~UmadBirdPfFullTests.BirdReviewEmbraceAndLastTowersUseTheirOwnPlans|FullyQualifiedName~UmadBirdPfFullTests.BirdReviewFieldInvertsBeforeMultiplication|FullyQualifiedName~UmadBirdPfFullTests.BirdSushiRequiresBothDropsFromAllEightSeats|FullyQualifiedName~UmadBirdPfFullTests.UmadControlDutyDisplaysBirdPfStrategyName
+bird2 (16 passed, 0 failed, 0 skipped)  FullyQualifiedName~UmadBirdPfFullTests.P5FullBirdPfSurvivesAllMechanics|FullyQualifiedName~UmadBirdPfFullTests.P4FullBirdPfSurvivesAllMechanics|FullyQualifiedName~UmadBirdPfFullTests.P1DrillSliceCompletesCleanlyAndEmits3DVisuals|FullyQualifiedName~UmadBirdPfFullTests.FirstFirewallEndsAtLargeThunderAndLimitCutFillsEightGaps|FullyQualifiedName~UmadBirdPfFullTests.BirdCycloneUsesActualSharesTankLbAndChaosDebuffs
+bird3 (15 passed, 0 failed, 0 skipped)  FullyQualifiedName~UmadBirdPfFullTests.UmadTeachingCoversAllFiveStagesWithModesAndMistakeReview|FullyQualifiedName~UmadBirdPfFullTests.AllP2ToP5DrillSlicesCompleteCleanly|FullyQualifiedName~UmadBirdPfFullTests.P1ManualModesEmitZeroLiveDrawingsAndSpoilerFreeWatchCues|FullyQualifiedName~UmadBirdPfFullTests.ManualAssignmentsStayPrivateAcrossCoachChatAndDesktop
+bird4 (11 passed, 0 failed, 0 skipped)  FullyQualifiedName~UmadBirdPfFullTests.P2FullBirdPfSurvivesAllMechanics|FullyQualifiedName~UmadBirdPfFullTests.P1FullBirdPfAiPassesUnderGodModeAcrossConfusedAndSleepSeeds|FullyQualifiedName~UmadBirdPfFullTests.BirdReviewBothTankSwapsPrecedeDepartureAndAllFourStacksWaitForImpact|FullyQualifiedName~UmadBirdPfFullTests.BirdSushiOffGridArrowBreaksTransmission
+bird5 (10 passed, 0 failed, 0 skipped)  FullyQualifiedName~UmadBirdPfFullTests.UmadRaidbossLogEmitsU7bEssentialEventsAcrossAllStages|FullyQualifiedName~UmadBirdPfFullTests.SmartRetryPreservesEncounterRandomStream|FullyQualifiedName~UmadBirdPfFullTests.CrowdGazeBadgeAndArrowAgreeWithBothEyeChecks|FullyQualifiedName~UmadBirdPfFullTests.UmadPracticeDirectorManualOverridesAndLockedSeedWork|FullyQualifiedName~UmadBirdPfFullTests.UmadGodModeKeepsEssentialKnockbacksAndCarries
+bird6 (9 passed, 0 failed, 0 skipped)  FullyQualifiedName~UmadBirdPfFullTests.P3FullBirdPfSurvivesAllMechanics|FullyQualifiedName~UmadBirdPfFullTests.P3BlackHoleDefaultPriorityMatchesBirdHdt|FullyQualifiedName~UmadBirdPfFullTests.ForcedFloodSurvivesFourWaves|FullyQualifiedName~UmadBirdPfFullTests.BirdReviewStoppedNpcFailsFakeBomb
+bridge (162 passed, 0 failed, 0 skipped)  ControlBridgeTests.dll (unfiltered)
+defense (81 passed, 0 failed, 0 skipped)  FullyQualifiedName~CombatEncounterPartyDefenseTests|FullyQualifiedName~CombatHealerJobsTests|FullyQualifiedName~CombatLayeredBarrierTests|FullyQualifiedName~CombatSourcePercentBarrierTests|FullyQualifiedName~AnoMech.Tests.Core.UserActions.MitigationTests|FullyQualifiedName~DragonsongSourcePlannedActionsTests.Kerachole
+enmity (28 passed, 0 failed, 0 skipped)  (FullyQualifiedName~UmadEnmityTests&FullyQualifiedName!~Continuous&FullyQualifiedName!~NormalHealthPull)|FullyQualifiedName~UmadBirdPfFullTests.P1Trap
+flow (301 passed, 0 failed, 0 skipped)  (FullyQualifiedName~Umad|Name~umad.|FullyQualifiedName~P1DrillSliceCompletesCleanlyAndEmits3DVisuals|FullyQualifiedName~AllP2ToP5DrillSlicesCompleteCleanly|FullyQualifiedName~IsshoniTests|FullyQualifiedName~IsshoniActTests|FullyQualifiedName~IsshoniRoundTests|FullyQualifiedName~PracticeGlassTests|FullyQualifiedName~ClientBridgeWindowTests|FullyQualifiedName~RoomLobbyViewTests|FullyQualifiedName~RoomOverlayTests|FullyQualifiedName~LiveSeatAiTests|FullyQualifiedName~PracticeProtectionTests)&FullyQualifiedName!~UmadBirdPfFullTests&FullyQualifiedName!~UmadEnmityTests&FullyQualifiedName!~RoomLobbyViewTests&FullyQualifiedName!~RoomOverlayTests&FullyQualifiedName!~LanSceneTests
+healthFalse (2 passed, 0 failed, 0 skipped)  FullyQualifiedName~UmadEnmityTests.Continuous&Name~False
+healthTrue (2 passed, 0 failed, 0 skipped)  FullyQualifiedName~UmadEnmityTests.Continuous&Name~True
+lan (27 passed, 0 failed, 0 skipped)  FullyQualifiedName~LanSceneTests
+mitigation (20 passed, 0 failed, 0 skipped)  FullyQualifiedName~AnoMech.Tests.MitigationTests.
+network (671 passed, 0 failed, 0 skipped)  (FullyQualifiedName~AnoMech.Tests.LanRoomTests.|FullyQualifiedName~AnoMech.Tests.EightSeatRoomRecoveryTests.|FullyQualifiedName~AnoMech.Tests.RoomClockTests.|FullyQualifiedName~AnoMech.Tests.RunReportWireTests.|FullyQualifiedName~AnoMech.Tests.SessionStreamTests.|FullyQualifiedName~AnoMech.Tests.LobbyPrivacyAndReadiness45Tests.|FullyQualifiedName~AnoMech.Tests.LanKeyTests.|FullyQualifiedName~AnoMech.Tests.LanMotionTests.|FullyQualifiedName~AnoMech.Tests.RoomPrivacyTests.|FullyQualifiedName~PeerShieldOwnershipTests.|FullyQualifiedName~AnoMech.Tests.RoomPortMappingTests.|FullyQualifiedName~AnoMech.Tests.RoomIPv6Tests.|FullyQualifiedName~AnoMech.Tests.ProtocolTests.|FullyQualifiedName~RoomPrivacyTests.)&FullyQualifiedName!~Umad|FullyQualifiedName~HostRoomTests|FullyQualifiedName~DesktopRoomTests|FullyQualifiedName~RoomOverlayTests|FullyQualifiedName~RoomLobbyViewTests|FullyQualifiedName~ProjectRoomDutyTests
+phase0 (0 passed, 1 failed, 0 skipped)  FullyQualifiedName~UmadEnmityTests.NormalHealthPull&Name~0
+phase1 (1 passed, 0 failed, 0 skipped)  FullyQualifiedName~UmadEnmityTests.NormalHealthPull&Name~1
+phase2 (1 passed, 0 failed, 0 skipped)  FullyQualifiedName~UmadEnmityTests.NormalHealthPull&Name~2
+phase3 (0 passed, 1 failed, 0 skipped)  FullyQualifiedName~UmadEnmityTests.NormalHealthPull&Name~3
+phase4 (0 passed, 1 failed, 0 skipped)  FullyQualifiedName~UmadEnmityTests.NormalHealthPull&Name~4
+phase5 (0 passed, 1 failed, 0 skipped)  FullyQualifiedName~UmadEnmityTests.NormalHealthPull&Name~5
+receipts (23 passed, 0 failed, 0 skipped)  FullyQualifiedName~CombatPlayerPlannedSupportTests
+recover (211 passed, 0 failed, 0 skipped)  FullyQualifiedName~Resurrection|FullyQualifiedName~AnoMech.Tests.RoomRecoveryTests.|FullyQualifiedName~EightSeatRoomSyncTests|FullyQualifiedName~CombatManualFollowupTests|FullyQualifiedName~PartyEnmityRowsTests|FullyQualifiedName~CombatAutoStopTests|FullyQualifiedName~CombatIncomingBatchTests|FullyQualifiedName~CombatDeathProtectionBridgeTests|FullyQualifiedName~CombatHallowedGroundBridgeTests|FullyQualifiedName~CombatHolmgangBridgeTests
+relay (67 passed, 0 failed, 0 skipped)  AnoMech.Relay.Tests.dll (unfiltered)
+~~~
+
+### Isshoni Band Helper 0.2.2.0 (2026-12-31 CST, P1 support follow-up)
+
+#### Scope and normal-health result
+
+- P1 now plans recovery and shielding for the three statues. Reserve a second Reprisal and Feint for Judgment, use separate tower recovery windows and cover tank autos during the split. Drill timing uses the stage reference offset. Peer AI uses the mirrored stage clock. Automated seats request ordinary job actions subject to the existing resource, movement, targeting and cooldown rules. The level 100 Sage can confirm its original party Kerachole grant. P2–P5 retain their existing encounter schedules. No changes to Bird PF assignments, damage values, boss HP, the 15% gate, protection or player-control defaults.
+- The timing reference was the [Sage clear retrospective](https://note.com/ckeine/n/n6e1be0637bfc?hl=en) and the local encounter damage timeline. Individual FFLogs cast events were unavailable. No claim of reproducing a specific clear.
+- Four offline P1 survival probes ran at 30 Hz with the local seat driven by simulated input acceptance and release, default AI settings, numerical damage, eight members, no God Mode and no manual HP refill. All four reached the 198.68 s HP check with zero deaths and both tank transfers. The previous seed 101 failure at 44.27 s did not recur. All four failed the DPS check. No full-duty or live acceptance. No deployment, hot reload or publication.
+
+| Seat job | Seed | Player inputs | Boss HP at check | Result |
+| --- | --- | --- | --- | --- |
+| SGE | 101 | 115 | 9,701,018 / 56,331,827 (17.22%) | Enrage |
+| SGE | 102 | 120 | 9,771,287 / 56,331,827 (17.35%) | Enrage |
+| BLM | 101 | 97 | 10,722,008 / 56,331,827 (19.03%) | Enrage |
+| BLM | 102 | 97 | 10,447,954 / 56,331,827 (18.55%) | Enrage |
+
+#### Verification boundaries
+
+The initial broad support filter included unrelated Dragonsong fixtures and was stopped before completion. Its partial output is excluded. The full CombatPlayerPlannedSupportTests fixture reproduced the same seven cancellation failures on the prior and current plugin (16 passed, 7 failed, 0 skipped each in probe/previous and probe/current, filter FullyQualifiedName~CombatPlayerPlannedSupportTests). The helper required an accepted completion after explicit cancellation despite the source model rejecting a late receipt. The only source delta after the initial freeze was CombatPlayerPlannedSupportTests.cs. The receipts group verifies that correction with its own source and test binary manifests and the original frozen plugin. All other groups used the first frozen test assembly. ControlBridge and relay ran against their unchanged 0.2.2 test binaries. The earlier diagnostic failures below describe the previous build.
+
+#### Frozen offline regression
+
+The scoped run in `Builds/Isshoni-022-healing/accept/` contains 1661 passing results across 1661 unique test IDs, 0 failures and 0 skips in TRX. Each group used its own binaries and temporary directory with `NUnit.NumberOfTestWorkers=0`. Hash checks covered both freezes and the recorded test-only delta. Explicit tests and the full shared encounter core gate are outside this scope.
+
+| Frozen artifact | SHA-256 |
+| --- | --- |
+| source.sha256 | 5ED0F75AD2E9121E17335A0A35EE5E6A89DA43016EC36EC9C8E6AF6A0AAB4F04 |
+| binaries.sha256 | 5912DADFCBD07574273A60DCD79E95873989908990735D76AF04C3F3575A04C6 |
+| plugin/IsshoniBandHelper.dll | DF9D7CF046EB1F7FE49186CCD4AA68E00A3B675231F90FC3E968B6D24284E6F1 |
+| source-receipts.sha256 | F6598BC1BD0BCB4E14FE35B3CED4B4FE43BE923B2F95D8E32E43CF50FCBC2AA6 |
+| binaries-receipts.sha256 | E89D8F21C58303714C29627C6F9BC35B48D9467BBC40D89502699DC679229468 |
+| receipt-checks/AnoMech.Tests.dll | B5B62B5704D25EEEE17B2199350ECAE55B8E053412CE988C07E808E13575585B |
+| ../Isshoni-022/act/Isshoni.ACT.dll | 21C856BB04516BF815E78196B00A5111BAC45611B4AF1E37A8DEF9459690D02E |
+| qa/bin/AnoMech.Tests/release/AnoMech.Tests.dll | B9E242D9F1F61352329B78A2A0A7520517DFE58AFDB03DA99B19CC130A9BEA4F |
+| ../Isshoni-022/extra/bin/ControlBridgeTests/release/ControlBridgeTests.dll | 6D1AEF501FE1CD20820E51E03F4DD0687FC2C5B5224265021EAED5DBA64C7A8A |
+| ../Isshoni-022/extra/bin/AnoMech.Relay.Tests/release/AnoMech.Relay.Tests.dll | 8363272AE3823EA4464017028C63C082D956754D696D30A144A19ECD1AD1D632 |
+
+#### Exact VSTest filters and executed counts
+
+~~~text
+bird1 (25)  FullyQualifiedName~UmadBirdPfFullTests.P1FullBirdPfSurvivesAllMechanics|FullyQualifiedName~UmadBirdPfFullTests.AllStagesManualWatchGuidesAreZeroCheatAndPullInvariant|FullyQualifiedName~UmadBirdPfFullTests.UmadPracticeDirectorSmartRotationCoversAllBranches|FullyQualifiedName~UmadBirdPfFullTests.BirdCycloneHoldsAllEightUntilImpactThenReleasesNumbers|FullyQualifiedName~UmadBirdPfFullTests.UmadEntranceFloorAndTeachingPauseTimelineWork|FullyQualifiedName~UmadBirdPfFullTests.BirdForsakenFollowsBaitsAndReplaysWithoutReusingHoles|FullyQualifiedName~UmadBirdPfFullTests.ForcedFloodRoutesFollowBothDiagonals|FullyQualifiedName~UmadBirdPfFullTests.BirdTeachingKeepsRelativeSidesAndPerSoakerMarks|FullyQualifiedName~UmadBirdPfFullTests.BirdForsakenOffRouteBaitsSnapAndConflictingYellowMovesToDiagonal|FullyQualifiedName~UmadBirdPfFullTests.BirdReviewEmbraceAndLastTowersUseTheirOwnPlans|FullyQualifiedName~UmadBirdPfFullTests.BirdReviewFieldInvertsBeforeMultiplication|FullyQualifiedName~UmadBirdPfFullTests.BirdSushiRequiresBothDropsFromAllEightSeats|FullyQualifiedName~UmadBirdPfFullTests.UmadControlDutyDisplaysBirdPfStrategyName
+bird2 (16)  FullyQualifiedName~UmadBirdPfFullTests.P5FullBirdPfSurvivesAllMechanics|FullyQualifiedName~UmadBirdPfFullTests.P4FullBirdPfSurvivesAllMechanics|FullyQualifiedName~UmadBirdPfFullTests.P1DrillSliceCompletesCleanlyAndEmits3DVisuals|FullyQualifiedName~UmadBirdPfFullTests.FirstFirewallEndsAtLargeThunderAndLimitCutFillsEightGaps|FullyQualifiedName~UmadBirdPfFullTests.BirdCycloneUsesActualSharesTankLbAndChaosDebuffs
+bird3 (15)  FullyQualifiedName~UmadBirdPfFullTests.UmadTeachingCoversAllFiveStagesWithModesAndMistakeReview|FullyQualifiedName~UmadBirdPfFullTests.AllP2ToP5DrillSlicesCompleteCleanly|FullyQualifiedName~UmadBirdPfFullTests.P1ManualModesEmitZeroLiveDrawingsAndSpoilerFreeWatchCues|FullyQualifiedName~UmadBirdPfFullTests.ManualAssignmentsStayPrivateAcrossCoachChatAndDesktop
+bird4 (11)  FullyQualifiedName~UmadBirdPfFullTests.P2FullBirdPfSurvivesAllMechanics|FullyQualifiedName~UmadBirdPfFullTests.P1FullBirdPfAiPassesUnderGodModeAcrossConfusedAndSleepSeeds|FullyQualifiedName~UmadBirdPfFullTests.BirdReviewBothTankSwapsPrecedeDepartureAndAllFourStacksWaitForImpact|FullyQualifiedName~UmadBirdPfFullTests.BirdSushiOffGridArrowBreaksTransmission
+bird5 (10)  FullyQualifiedName~UmadBirdPfFullTests.UmadRaidbossLogEmitsU7bEssentialEventsAcrossAllStages|FullyQualifiedName~UmadBirdPfFullTests.SmartRetryPreservesEncounterRandomStream|FullyQualifiedName~UmadBirdPfFullTests.CrowdGazeBadgeAndArrowAgreeWithBothEyeChecks|FullyQualifiedName~UmadBirdPfFullTests.UmadPracticeDirectorManualOverridesAndLockedSeedWork|FullyQualifiedName~UmadBirdPfFullTests.UmadGodModeKeepsEssentialKnockbacksAndCarries
+bird6 (9)  FullyQualifiedName~UmadBirdPfFullTests.P3FullBirdPfSurvivesAllMechanics|FullyQualifiedName~UmadBirdPfFullTests.P3BlackHoleDefaultPriorityMatchesBirdHdt|FullyQualifiedName~UmadBirdPfFullTests.ForcedFloodSurvivesFourWaves|FullyQualifiedName~UmadBirdPfFullTests.BirdReviewStoppedNpcFailsFakeBomb
+bridge (162)  ControlBridgeTests.dll (unfiltered)
+defense (81)  FullyQualifiedName~CombatEncounterPartyDefenseTests|FullyQualifiedName~CombatHealerJobsTests|FullyQualifiedName~CombatLayeredBarrierTests|FullyQualifiedName~CombatSourcePercentBarrierTests|FullyQualifiedName~AnoMech.Tests.Core.UserActions.MitigationTests|FullyQualifiedName~DragonsongSourcePlannedActionsTests.Kerachole
+enmity (20)  (FullyQualifiedName~UmadEnmityTests&FullyQualifiedName!~Continuous)|FullyQualifiedName~UmadBirdPfFullTests.P1Trap
+flow (289)  (FullyQualifiedName~Umad|Name~umad.|FullyQualifiedName~P1DrillSliceCompletesCleanlyAndEmits3DVisuals|FullyQualifiedName~AllP2ToP5DrillSlicesCompleteCleanly|FullyQualifiedName~IsshoniTests|FullyQualifiedName~IsshoniActTests|FullyQualifiedName~IsshoniRoundTests|FullyQualifiedName~PracticeGlassTests|FullyQualifiedName~ClientBridgeWindowTests|FullyQualifiedName~RoomLobbyViewTests|FullyQualifiedName~RoomOverlayTests|FullyQualifiedName~LiveSeatAiTests|FullyQualifiedName~PracticeProtectionTests)&FullyQualifiedName!~UmadBirdPfFullTests&FullyQualifiedName!~UmadEnmityTests&FullyQualifiedName!~RoomLobbyViewTests&FullyQualifiedName!~RoomOverlayTests&FullyQualifiedName!~LanSceneTests
+healthFalse (2)  FullyQualifiedName~UmadEnmityTests.Continuous&Name~False
+healthTrue (2)  FullyQualifiedName~UmadEnmityTests.Continuous&Name~True
+lan (27)  FullyQualifiedName~LanSceneTests
+mitigation (20)  FullyQualifiedName~AnoMech.Tests.MitigationTests.
+network (671)  (FullyQualifiedName~AnoMech.Tests.LanRoomTests.|FullyQualifiedName~AnoMech.Tests.EightSeatRoomRecoveryTests.|FullyQualifiedName~AnoMech.Tests.RoomClockTests.|FullyQualifiedName~AnoMech.Tests.RunReportWireTests.|FullyQualifiedName~AnoMech.Tests.SessionStreamTests.|FullyQualifiedName~AnoMech.Tests.LobbyPrivacyAndReadiness45Tests.|FullyQualifiedName~AnoMech.Tests.LanKeyTests.|FullyQualifiedName~AnoMech.Tests.LanMotionTests.|FullyQualifiedName~AnoMech.Tests.RoomPrivacyTests.|FullyQualifiedName~PeerShieldOwnershipTests.|FullyQualifiedName~AnoMech.Tests.RoomPortMappingTests.|FullyQualifiedName~AnoMech.Tests.RoomIPv6Tests.|FullyQualifiedName~AnoMech.Tests.ProtocolTests.|FullyQualifiedName~RoomPrivacyTests.)&FullyQualifiedName!~Umad|FullyQualifiedName~HostRoomTests|FullyQualifiedName~DesktopRoomTests|FullyQualifiedName~RoomOverlayTests|FullyQualifiedName~RoomLobbyViewTests|FullyQualifiedName~ProjectRoomDutyTests
+receipts (23)  FullyQualifiedName~CombatPlayerPlannedSupportTests
+recover (211)  FullyQualifiedName~Resurrection|FullyQualifiedName~AnoMech.Tests.RoomRecoveryTests.|FullyQualifiedName~EightSeatRoomSyncTests|FullyQualifiedName~CombatManualFollowupTests|FullyQualifiedName~PartyEnmityRowsTests|FullyQualifiedName~CombatAutoStopTests|FullyQualifiedName~CombatIncomingBatchTests|FullyQualifiedName~CombatDeathProtectionBridgeTests|FullyQualifiedName~CombatHallowedGroundBridgeTests|FullyQualifiedName~CombatHolmgangBridgeTests
+relay (67)  AnoMech.Relay.Tests.dll (unfiltered)
+~~~
+
+### Isshoni Band Helper 0.2.2.0 (2026-12-31 CST, local candidate)
+
+#### Changes and boundaries
+
+- Umad now uses one enmity table per hostile boss, with balances bound to the current seat occupant and life. Dealt damage, stance, ranged pulls, healing, Provoke and Shirk affect ranking. Manual tanks own their inputs. AI tanks use simulated stance control, cooldowns, planned swaps and delayed recovery when a non-tank takes the lead. Mid-phase drills seed finite balances for skipped attacks. Stance multipliers, healing credit and the neutral potency estimate are model parameters.
+- P1 resolves the second Vicious Destruction against the actual second rank. NPC mitigation and recovery cover the paired impacts. P3 tracks both bosses separately. The normal Bird PF movement plans and damage values are unchanged. The existing host announces the order and shares up to 80 review entries. The guest Haima regression now has the host warrior use Provoke and verifies ownership before the first auto.
+- The Umad preparation title has a collapse control on the right beside the handbook and settings. The compact view reports phase, seat and readiness. Its ellipsis restores the preparation panel. Local builds only. No deployment, hot reload, publication, game login or live UI acceptance.
+
+#### Frozen offline regression
+
+The scoped run in `Builds/Isshoni-022/accept/` contains 1531 passing results across 1531 unique test IDs, 0 failures and 0 skips in TRX. Each group used its own binaries and temporary directory with `NUnit.NumberOfTestWorkers=0`. The source and binary lists were checked again after testing. Explicit tests and the full shared encounter core gate are outside this scope.
+
+| Frozen artifact | SHA-256 |
+| --- | --- |
+| source.sha256 | 43040E33D42A292D3FE3B81C7A409FF9E0D4089873F55BB75AD1841BCC7C896E |
+| binaries.sha256 | F17BC8A307FBCF458081F3962771DC02FF6280E69A22941BF7955A20C8E0B4EB |
+| plugin/IsshoniBandHelper.dll | BE5F2C35F7876A59172F75F25D3D8FA7B59C5401EBFAA63BB2D49988854799E7 |
+| act/Isshoni.ACT.dll | 21C856BB04516BF815E78196B00A5111BAC45611B4AF1E37A8DEF9459690D02E |
+| qa/bin/AnoMech.Tests/release/AnoMech.Tests.dll | B5A240D1A3FF74C35C2119D81CDCECDDAF9D5271EE3BF94DF4E91593B690426C |
+| extra/bin/ControlBridgeTests/release/ControlBridgeTests.dll | 6D1AEF501FE1CD20820E51E03F4DD0687FC2C5B5224265021EAED5DBA64C7A8A |
+| extra/bin/AnoMech.Relay.Tests/release/AnoMech.Relay.Tests.dll | 8363272AE3823EA4464017028C63C082D956754D696D30A144A19ECD1AD1D632 |
+
+#### Exact VSTest filters and executed counts
+
+~~~text
+bird1 (25)  FullyQualifiedName~UmadBirdPfFullTests.P1FullBirdPfSurvivesAllMechanics|FullyQualifiedName~UmadBirdPfFullTests.AllStagesManualWatchGuidesAreZeroCheatAndPullInvariant|FullyQualifiedName~UmadBirdPfFullTests.UmadPracticeDirectorSmartRotationCoversAllBranches|FullyQualifiedName~UmadBirdPfFullTests.BirdCycloneHoldsAllEightUntilImpactThenReleasesNumbers|FullyQualifiedName~UmadBirdPfFullTests.UmadEntranceFloorAndTeachingPauseTimelineWork|FullyQualifiedName~UmadBirdPfFullTests.BirdForsakenFollowsBaitsAndReplaysWithoutReusingHoles|FullyQualifiedName~UmadBirdPfFullTests.ForcedFloodRoutesFollowBothDiagonals|FullyQualifiedName~UmadBirdPfFullTests.BirdTeachingKeepsRelativeSidesAndPerSoakerMarks|FullyQualifiedName~UmadBirdPfFullTests.BirdForsakenOffRouteBaitsSnapAndConflictingYellowMovesToDiagonal|FullyQualifiedName~UmadBirdPfFullTests.BirdReviewEmbraceAndLastTowersUseTheirOwnPlans|FullyQualifiedName~UmadBirdPfFullTests.BirdReviewFieldInvertsBeforeMultiplication|FullyQualifiedName~UmadBirdPfFullTests.BirdSushiRequiresBothDropsFromAllEightSeats|FullyQualifiedName~UmadBirdPfFullTests.UmadControlDutyDisplaysBirdPfStrategyName
+bird2 (16)  FullyQualifiedName~UmadBirdPfFullTests.P5FullBirdPfSurvivesAllMechanics|FullyQualifiedName~UmadBirdPfFullTests.P4FullBirdPfSurvivesAllMechanics|FullyQualifiedName~UmadBirdPfFullTests.P1DrillSliceCompletesCleanlyAndEmits3DVisuals|FullyQualifiedName~UmadBirdPfFullTests.FirstFirewallEndsAtLargeThunderAndLimitCutFillsEightGaps|FullyQualifiedName~UmadBirdPfFullTests.BirdCycloneUsesActualSharesTankLbAndChaosDebuffs
+bird3 (15)  FullyQualifiedName~UmadBirdPfFullTests.UmadTeachingCoversAllFiveStagesWithModesAndMistakeReview|FullyQualifiedName~UmadBirdPfFullTests.AllP2ToP5DrillSlicesCompleteCleanly|FullyQualifiedName~UmadBirdPfFullTests.P1ManualModesEmitZeroLiveDrawingsAndSpoilerFreeWatchCues|FullyQualifiedName~UmadBirdPfFullTests.ManualAssignmentsStayPrivateAcrossCoachChatAndDesktop
+bird4 (11)  FullyQualifiedName~UmadBirdPfFullTests.P2FullBirdPfSurvivesAllMechanics|FullyQualifiedName~UmadBirdPfFullTests.P1FullBirdPfAiPassesUnderGodModeAcrossConfusedAndSleepSeeds|FullyQualifiedName~UmadBirdPfFullTests.BirdReviewBothTankSwapsPrecedeDepartureAndAllFourStacksWaitForImpact|FullyQualifiedName~UmadBirdPfFullTests.BirdSushiOffGridArrowBreaksTransmission
+bird5 (10)  FullyQualifiedName~UmadBirdPfFullTests.UmadRaidbossLogEmitsU7bEssentialEventsAcrossAllStages|FullyQualifiedName~UmadBirdPfFullTests.SmartRetryPreservesEncounterRandomStream|FullyQualifiedName~UmadBirdPfFullTests.CrowdGazeBadgeAndArrowAgreeWithBothEyeChecks|FullyQualifiedName~UmadBirdPfFullTests.UmadPracticeDirectorManualOverridesAndLockedSeedWork|FullyQualifiedName~UmadBirdPfFullTests.UmadGodModeKeepsEssentialKnockbacksAndCarries
+bird6 (9)  FullyQualifiedName~UmadBirdPfFullTests.P3FullBirdPfSurvivesAllMechanics|FullyQualifiedName~UmadBirdPfFullTests.P3BlackHoleDefaultPriorityMatchesBirdHdt|FullyQualifiedName~UmadBirdPfFullTests.ForcedFloodSurvivesFourWaves|FullyQualifiedName~UmadBirdPfFullTests.BirdReviewStoppedNpcFailsFakeBomb
+bridge (162)  ControlBridgeTests.dll (unfiltered)
+enmity (18)  FullyQualifiedName~UmadEnmityTests|FullyQualifiedName~UmadBirdPfFullTests.P1Trap
+flow (289)  (FullyQualifiedName~Umad|Name~umad.|FullyQualifiedName~P1DrillSliceCompletesCleanlyAndEmits3DVisuals|FullyQualifiedName~AllP2ToP5DrillSlicesCompleteCleanly|FullyQualifiedName~IsshoniTests|FullyQualifiedName~IsshoniActTests|FullyQualifiedName~IsshoniRoundTests|FullyQualifiedName~PracticeGlassTests|FullyQualifiedName~ClientBridgeWindowTests|FullyQualifiedName~RoomLobbyViewTests|FullyQualifiedName~RoomOverlayTests|FullyQualifiedName~LiveSeatAiTests|FullyQualifiedName~PracticeProtectionTests)&FullyQualifiedName!~UmadBirdPfFullTests&FullyQualifiedName!~UmadEnmityTests&FullyQualifiedName!~RoomLobbyViewTests&FullyQualifiedName!~RoomOverlayTests&FullyQualifiedName!~LanSceneTests
+lan (27)  FullyQualifiedName~LanSceneTests
+network (671)  (FullyQualifiedName~AnoMech.Tests.LanRoomTests.|FullyQualifiedName~AnoMech.Tests.EightSeatRoomRecoveryTests.|FullyQualifiedName~AnoMech.Tests.RoomClockTests.|FullyQualifiedName~AnoMech.Tests.RunReportWireTests.|FullyQualifiedName~AnoMech.Tests.SessionStreamTests.|FullyQualifiedName~AnoMech.Tests.LobbyPrivacyAndReadiness45Tests.|FullyQualifiedName~AnoMech.Tests.LanKeyTests.|FullyQualifiedName~AnoMech.Tests.LanMotionTests.|FullyQualifiedName~AnoMech.Tests.RoomPrivacyTests.|FullyQualifiedName~PeerShieldOwnershipTests.|FullyQualifiedName~AnoMech.Tests.RoomPortMappingTests.|FullyQualifiedName~AnoMech.Tests.RoomIPv6Tests.|FullyQualifiedName~AnoMech.Tests.ProtocolTests.|FullyQualifiedName~RoomPrivacyTests.)&FullyQualifiedName!~Umad|FullyQualifiedName~HostRoomTests|FullyQualifiedName~DesktopRoomTests|FullyQualifiedName~RoomOverlayTests|FullyQualifiedName~RoomLobbyViewTests|FullyQualifiedName~ProjectRoomDutyTests
+recover (211)  FullyQualifiedName~Resurrection|FullyQualifiedName~AnoMech.Tests.RoomRecoveryTests.|FullyQualifiedName~EightSeatRoomSyncTests|FullyQualifiedName~CombatManualFollowupTests|FullyQualifiedName~PartyEnmityRowsTests|FullyQualifiedName~CombatAutoStopTests|FullyQualifiedName~CombatIncomingBatchTests|FullyQualifiedName~CombatDeathProtectionBridgeTests|FullyQualifiedName~CombatHallowedGroundBridgeTests|FullyQualifiedName~CombatHolmgangBridgeTests
+relay (67)  AnoMech.Relay.Tests.dll (unfiltered)
+~~~
+
+#### Separate continuous-pull diagnostics
+
+Two additional simulations against this candidate failed the no-death assertion. The normal-health P1 probe used seed 101, 30 Hz, a 3,200-frame budget, simulated player action acceptance and release, no God Mode and no artificial HP refill. On the SGE path both 0.2.1 and 0.2.2 first lost D4 to Wave Cannon at 44.27 s (207,285). On the BLM path the first death changed from MT at 20.43 s (299,020) to D4 at 44.27 s (186,556). The subsequent stack and raidwide sequence also lost members. The ordinary buster tests exercise the opener and the second-statue drill separately. The Bird PF geometry harness can replenish chip damage and disable numerical tuning. Neither establishes uninterrupted normal-health completion. Investigate the east-end healing and mitigation window before claiming full pull acceptance.
+
+The comparison used `FullyQualifiedName~DiagnosticInput22` in a separate local test harness under `Builds/Isshoni-022/compare/DiagnosticInput.cs` (SHA-256 060001F21EB1BD0911E94B35F7A2BB437B5A16F07A253298C3F786F92A9383F9). The same diagnostic test assembly (5E8AA36E1F96E7A10862E69C39B5E1B6297847B576806397BBFECA6950A8FB74) loaded each plugin in isolation. The 0.2.1 plugin SHA-256 was 3E53D9BE2AF500C13770D277E2848F18BD87DB4BB8655EFAF3D8B80FC6844A0A. The 0.2.2 plugin matched the candidate above. Receipts under `diagnostics/ref021/report.trx` and `diagnostics/ref022/report.trx` each have 2 failed, 0 passed and 0 skipped.
+
 ### Isshoni Band Helper 0.2.1.0 (2026-12-31 CST, isshoni-v0.2.1)
 
 The release includes the direct-room, raise, P1 trap and AI continuity changes detailed in the following candidate section. The ACT receiver version matches the plugin. Its protocol is unchanged.

@@ -373,10 +373,10 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
             {
                 if (!CanSetLocalAiBonuses || game.Zone != null && duties.Find(command.dutyId ?? "")?.OwnsCurrentSession != true)
                     throw new InvalidOperationException("场地状态已变化，请在旅馆或小队副本中调整 AI 设置。");
-                Plugin.Config.SaveAiBonuses(command.aiBonuses);
+                Plugin.Config.SaveAiBonuses(command.aiBonuses, game.Zone == Scenarios.Umad.UmadZone.Instance);
             }
             Revision++;
-            callback(new(true, $"已保存 AI 设置，DPS +{Plugin.Config.AiDamageBonusPercent}%，治疗量 +{Plugin.Config.AiHealingBonusPercent}%，治疗优先级 {Plugin.Config.AiHealingPriority} 档。"));
+            callback(new(true, $"已保存 AI 设置，DPS +{command.aiBonuses.damagePercent}%，治疗量 +{command.aiBonuses.healingPercent}%，治疗优先级 {Plugin.Config.AiHealingPriority} 档。"));
             return;
         }
         if (command.action == "setInvincible" && Plugin.Multiplayer is { InSession: true } protectionRoom)
@@ -634,6 +634,11 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                 break;
             case "setInvincible":
                 game.GodMode = command.enabled;
+                if (game.Mode == SessionMode.Local && game.Zone == Scenarios.Umad.UmadZone.Instance && Plugin.Config.PracticeUi is { } ui)
+                {
+                    ui.LastProtected = game.GodMode;
+                    Plugin.Config.Save();
+                }
                 Revision++;
                 callback(new(game.GodMode == command.enabled, command.enabled ? "无敌练习已开启" : "无敌练习已关闭"));
                 break;
@@ -652,6 +657,11 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
             case "setSpeed":
                 if (!float.IsFinite(command.speed) || command.speed < .1f || command.speed > 3f) throw new ArgumentOutOfRangeException(nameof(command.speed), "Mechanic speed must be between 0.1 and 3.");
                 game.EventTimeScale = command.speed;
+                if (game.Mode == SessionMode.Local && game.Zone == Scenarios.Umad.UmadZone.Instance && Plugin.Config.PracticeUi is { } speedUi)
+                {
+                    speedUi.LastSpeed = command.speed;
+                    Plugin.Config.Save();
+                }
                 callback(new(true, "Mechanic clock speed updated; native animation speed is unchanged."));
                 break;
             case "setPlayerAi":
@@ -1026,7 +1036,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         capabilities.Add(PracticeActPage.Feature);
         var mp = Plugin.Multiplayer;
         var aiBonuses = mp?.InSession == true ? mp.Session.AiBonuses?.Copy()
-            : CanSetLocalAiBonuses ? Plugin.Config.ReadAiBonuses() : null;
+            : CanSetLocalAiBonuses ? Plugin.Config.ReadAiBonuses(game.Zone == Scenarios.Umad.UmadZone.Instance) : null;
         if (aiBonuses != null)
         {
             capabilities.Add(ControlContract.AiBonusesFeature);

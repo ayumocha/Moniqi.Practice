@@ -68,6 +68,10 @@ public class IsshoniRoundTests
         Assert.That((history with { Result = result with { End = RoundEnd.Stopped } }).Clean, Is.False);
         Assert.That((history with { Result = null }).Clean, Is.False);
         Assert.That((result with { Duration = float.NaN }).Valid || (result with { Slice = 99 }).Valid, Is.False);
+        Assert.That(result.PracticeReduction, Is.Null);
+        Assert.That((result with { PracticeReduction = -1 }).Valid, Is.False);
+        Assert.That((result with { PracticeReduction = 61 }).Valid, Is.False);
+        result = result with { PracticeReduction = 17 };
         var json = JsonSerializer.Serialize<MpMessage>(new BandResultMessage(result));
         Assert.That(JsonSerializer.Deserialize<MpMessage>(json), Is.EqualTo(new BandResultMessage(result)));
         var legacy = JsonSerializer.Deserialize<PullReview>("""{"Deaths":[],"Timing":[],"Plan":"old"}""")!;

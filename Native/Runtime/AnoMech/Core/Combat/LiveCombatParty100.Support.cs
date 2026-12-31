@@ -36,8 +36,9 @@ internal sealed partial class LiveCombatParty100
         raidwide = null;
         busters.Clear();
         planned = encounter.DefenseWindow;
+        var source = encounter.GroupSource(planned.GroupAt);
         if (planned.GroupAt > now && planned.GroupAt <= now + 5 &&
-            encounter.DamageTargets.FirstOrDefault(b => b.IsAlive()) is { } owner)
+            encounter.DamageTargets.FirstOrDefault(b => b.IsAlive() && (source == null || b.BNpcBaseId == source)) is { } owner)
             raidwide = new(owner, null, planned.GroupAt, null);
         // Full-HP members are absent from the lethal forecast. Prepare mitigation for an
         // actual cast on the current boss, with the same visibility limit on a room peer.
@@ -95,8 +96,14 @@ internal sealed partial class LiveCombatParty100
         float now, Func<CombatJobModelAction, bool> held, out SimCharacter? recipient)
     {
         recipient = null;
+        var plan = actor is ISimPartyMember slot ? encounter.SupportPlan(now, slot.Role, job.JobId) : default;
         CombatJobModelAction? Ready(uint id, SimCharacter target, float left)
         {
+            if (id is 24296 or 24299 && plan.Reserve > 0 && model.Resource("ADDERSGALL") <= plan.Reserve &&
+                !PartyRecovery.Critical(target)) return null;
+            if (actor is ISimPartyMember member && encounter.SaveSupport(now, member.Role, id)) return null;
+            if (plan.HoldRampart && id == 7531) return null;
+            if (plan.HoldDebuff && id is 7535 or 7549 or 7560 || plan.HoldVeil && id is 3540 or 7388) return null;
             if (left <= 0 || defenses.TryGetValue(SharedCooldown(id), out var claim) && claim.Until > now &&
                 claim.Source.IsAlive() && claim.Life == claim.Source.LifeRevision ||
                 Metadata(actor, id) is not { } row) return null;
@@ -143,7 +150,7 @@ internal sealed partial class LiveCombatParty100
                 else
                 {
                     var heavy = window.Defense != TankDefense.Shared;
-                    if (heavy) personal = Personal(major, majorStatus, 6);
+                    if (heavy && !plan.HoldMajor) personal = Personal(major, majorStatus, 6);
                     personal ??= Personal(7531, 1191, heavy ? 5 : 2.1f);
                     personal ??= job.JobId switch
                     {
@@ -169,6 +176,31 @@ internal sealed partial class LiveCombatParty100
                     recipient = actor;
                     return rampart;
                 }
+
+        if (plan.PrioritizeCleanse && job.JobId == 24 && encounter.RecoveryOrder is var priority &&
+            world.Party.ActiveMembers().FirstOrDefault(m => m.Health > 0 && m.Health < m.MaxHealth &&
+                encounter.ReceivedHealingPercent(m) < 100 && (!priority.Ordered || priority.Target == m)) is { } afflicted &&
+            Ready(140, afflicted, float.PositiveInfinity) is { } cleanse)
+        {
+            recipient = afflicted;
+            return cleanse;
+        }
+
+        // A pending group heal may cover only a fraction of a tank's missing HP.
+        // Prioritize the lowest tank during a forced HP drop or consecutive busters.
+        if (job.Role == "healer" && plan.TankRecovery > 0)
+        {
+            var tank = world.Party.ActiveMembers().Where(m => m is ISimPartyMember seat && seat.Role.IsTank() &&
+                m.IsAlive() && m.Health * 100L < m.MaxHealth * (long)plan.TankRecovery)
+                .OrderBy(m => (double)m.Health / m.MaxHealth).FirstOrDefault();
+            if (tank != null)
+                foreach (var action in PartyRecovery.Direct(job.JobId))
+                    if (Ready(action, tank, float.PositiveInfinity) is { } directHeal)
+                    {
+                        recipient = tank;
+                        return directHeal;
+                    }
+        }
 
         // Single-target assistance uses the assigned tank even while at full HP.
         // Split the two healer seats when both tanks are preparing for the same hit.
@@ -207,6 +239,35 @@ internal sealed partial class LiveCombatParty100
             }
         }
 
+        if (plan.RestoreMana && job.Role == "healer" && model.Resource("MANA") <= 7200 &&
+            Ready(7562, actor, float.PositiveInfinity) is { } lucid)
+        {
+            recipient = actor;
+            return lucid;
+        }
+
+        // Use the ordinary job queue, costs, range, movement and cooldown checks.
+        if (plan.First != 0)
+        {
+            CombatJobModelAction? Self(uint id) => id == 0 || id == 7541 && actor.Health >= actor.MaxHealth
+                ? null : Ready(id, actor, float.PositiveInfinity);
+            if ((Self(plan.First) ?? Self(plan.Second) ?? Self(plan.Third)) is { } scheduled)
+            {
+                recipient = actor;
+                return scheduled;
+            }
+        }
+
+        if (plan.Shield && job.JobId is 28 or 40)
+        {
+            var shieldId = job.JobId == 28 ? 37013u : model.Resource("EUKRASIA") > 0 ? 37034u : 24290u;
+            if (!actor.HasStatus(2609) && !actor.HasStatus(297) && Ready(shieldId, actor, float.PositiveInfinity) is { } prep)
+            {
+                recipient = actor;
+                return prep;
+            }
+        }
+
         if (job.Role == "healer")
         {
             var order = encounter.RecoveryOrder;
@@ -216,10 +277,11 @@ internal sealed partial class LiveCombatParty100
             var forecast = risks.Where(r => r.Target.IsAlive() && r.Target.Health < r.Target.MaxHealth &&
                 (!order.Ordered || order.Target == r.Target || encounter.ReceivedHealingPercent(r.Target) == 100) &&
                 r.In > now - forecastAt && (!Covered(r.Target) || healing[r.Target].Until >= forecastAt + r.In)).ToArray();
-            var full = encounter.NeedsFullHealth;
+            var full = encounter.NeedsFullHealth || plan.Recover;
             var patients = forecast.Length > 0 ? forecast :
-                order is { Ordered: true, Target: { } next } && !Covered(next) ? [new PartyRecovery.Risk(next, float.PositiveInfinity, 0)] :
-                full && !order.Ordered ? world.Party.ActiveMembers().Where(m => m.Health > 0 && m.Health < m.MaxHealth && !Covered(m))
+                order is { Ordered: true, Target: { } next } && (!Covered(next) || plan.PrioritizeCleanse) ? [new PartyRecovery.Risk(next, float.PositiveInfinity, 0)] :
+                full && !order.Ordered ? world.Party.ActiveMembers().Where(m => m.Health > 0 && m.Health < m.MaxHealth && !Covered(m) &&
+                    (encounter.NeedsFullHealth || (m.Health + (long)m.ConfirmedShieldHp) * 100 < m.MaxHealth * 93L))
                     .OrderBy(m => (double)m.Health / m.MaxHealth).Select(m => new PartyRecovery.Risk(m, float.PositiveInfinity, 0)).ToArray() :
                 PartyRecovery.Injuries(world, Math.Max(1, PartyRecovery.Priority),
                     m => Covered(m) || order.Ordered && encounter.ReceivedHealingPercent(m) < 100);

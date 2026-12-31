@@ -69,8 +69,13 @@ internal sealed class PartyThreat
         table.Set(actor, table.Highest + 1);
     }
 
-    internal void Damage(SimWorld world, SimEnemy enemy, SimCharacter actor, uint damage)
+    internal void Damage(SimWorld world, SimEnemy enemy, SimCharacter actor, uint damage, uint action = 0)
     {
+        if (world.SimEvents.Listener is ILiveEnmity live)
+        {
+            live.Damage(enemy, actor, damage, action);
+            return;
+        }
         if (world.SimEvents.Listener is not IPartyEnmityControl encounter || damage == 0 ||
             encounter.EnmityHolder(enemy) is not { } holder) return;
         var table = For(enemy);
@@ -92,10 +97,12 @@ internal sealed class PartyThreat
 
     internal void Shirk(SimWorld world, SimCharacter actor, SimCharacter target, ushort? peerInput = null)
     {
-        if (world.SimEvents.Listener is not IPartyEnmityControl encounter || actor == target ||
+        if (world.SimEvents.Listener is not IPartyEnmitySource source || actor == target ||
             actor.Proxy?.ClassJob is not (19 or 21 or 32 or 37) || !actor.IsAlive() || !target.IsAlive() ||
             !world.Party.AllMembers().Contains(actor) || !world.Party.AllMembers().Contains(target) ||
             peerInput is { } input && (input == 0 || !peerShirks.Add((actor, input)))) return;
+        if (source is ILiveEnmity live) { live.Shirk(actor, target); return; }
+        if (source is not IPartyEnmityControl encounter) return;
         foreach (var (enemy, table) in enemies)
         {
             if (!enemy.IsAlive() || encounter.EnmityHolder(enemy) is not { } holder) continue;
@@ -114,11 +121,13 @@ internal sealed class PartyThreat
 internal static class PartyEnmity
 {
     internal static IEnumerable<(PartyRole role, SimCharacter member)> Ordered(SimWorld world, SimCharacter? holder, SimEnemy? enemy = null) =>
-        world.Party.FilledSlots().Where(slot => slot.member.IsAlive())
+        world.Party.FilledSlots().Where(slot => slot.member.IsAlive() &&
+                (enemy == null || world.SimEvents.Listener is not ILiveEnmity active || active.Amount(enemy, slot.member) > 0))
             .OrderByDescending(slot => ReferenceEquals(slot.member, holder))
-            .ThenByDescending(slot => world.SimEvents.Threat.Amount(enemy, slot.member))
-            .ThenByDescending(slot => slot.role.IsTank())
-            .ThenByDescending(slot => world.SimEvents.Meter.DamageForSeat((int)slot.role))
+            .ThenByDescending(slot => enemy != null && world.SimEvents.Listener is ILiveEnmity live
+                ? live.Amount(enemy, slot.member) : world.SimEvents.Threat.Amount(enemy, slot.member))
+            .ThenByDescending(slot => world.SimEvents.Listener is not ILiveEnmity && slot.role.IsTank())
+            .ThenByDescending(slot => world.SimEvents.Listener is ILiveEnmity ? 0 : world.SimEvents.Meter.DamageForSeat((int)slot.role))
             .ThenBy(slot => slot.role);
 
     internal static byte[] Seats(SimWorld world, SimEnemy enemy)

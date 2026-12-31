@@ -14,7 +14,21 @@ internal sealed class PeerUmadEncounter(SimWorld world, UmadRun run) : ILiveComb
 {
     CombatJobSync ICombatEncounter100.GearContract => UmadRun.Equipment;
     public bool LocalSeatOnly => true;
-    public IDutyNumbers ObservedNumbers { get; } = new UmadNumbers(world);
+    private UmadNumbers? observed;
+    public IDutyNumbers ObservedNumbers
+    {
+        get
+        {
+            // A reconnect can see next round's lobby settings while the current pull is still running.
+            var reduction = run.PracticeReduction ?? UmadNumbers.PracticeReduction(world);
+            if (observed?.Reduction != reduction) observed = new UmadNumbers(world, reduction);
+            return observed;
+        }
+    }
+    public uint? GroupSource(float at) => run.GroupSource(at);
+    public bool SaveSupport(float now, PartyRole role, uint action) => PartyEngaged && run.SaveSupport(now, role, action);
+    public PartySupportPlan SupportPlan(float now, PartyRole role, uint job) =>
+        PartyEngaged ? run.SupportPlan(now, role, job) : default;
     public PartyDefenseWindow DefenseWindow => run.Mirror(world)?.Defense ?? default;
     public (PartyRole Role, float At)? TankLimitBreak => run.Stage == 3 && run.Mirror(world) is { TankAt: > 0 } plan
         ? (plan.TankSeat, plan.TankAt) : null;

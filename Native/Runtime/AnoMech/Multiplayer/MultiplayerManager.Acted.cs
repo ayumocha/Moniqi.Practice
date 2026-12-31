@@ -682,6 +682,8 @@ public sealed partial class MultiplayerManager
                     continue;
                 }
                 if (entry.AppliedDelta > 0) target.ApplyHealing(entry.AppliedDelta);
+                if (Plugin.Game.World.SimEvents.Listener is ILiveEnmity threat && target is ISimPartyMember)
+                    threat.Heal(actor, entry.Amount);
                 // This path applies the peer's result without calling the host's local heal
                 // transport. Count only the shared actor's gain after clamping and deduplication.
                 if (target is ISimPartyMember patient && target.Health > before)

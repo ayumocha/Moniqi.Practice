@@ -67,6 +67,7 @@ public sealed class UmadP3FullStateOverrides
     public int? FireSpot { get; set; }
     public bool? Clockwise { get; set; }
     public int? StartSpot { get; set; }
+    internal UmadAssignments? Assignments { get; set; }
     public int? PlayerNumber { get; set; }
     public P3PlayerElementOverride PlayerElement { get; set; } = P3PlayerElementOverride.Auto;
     public P3PlayerWindOverride PlayerWind { get; set; } = P3PlayerWindOverride.Auto;

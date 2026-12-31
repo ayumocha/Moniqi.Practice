@@ -147,9 +147,21 @@ public class Configuration : IPluginConfiguration
         set => aiHealingBonusPercent = AiBonusSettings.InRange(value) ? value : AiBonusSettings.DefaultHealing;
     }
 
-    internal AiBonusSettings ReadAiBonuses() => new()
+    public int? UmadReductionPercent { get; set; }
+    internal int UmadReduction => UmadReductionPercent is >= 0 and <= AiBonusSettings.MaxUmadReduction
+        ? UmadReductionPercent.Value : AiBonusSettings.DefaultUmadReduction;
+    public int? UmadHealingPercent { get; set; }
+    internal int UmadHealing => UmadHealingPercent is int saved && AiBonusSettings.InRange(saved)
+        ? saved : AiHealingBonusPercent == AiBonusSettings.DefaultHealing ? 80 : AiHealingBonusPercent;
+
+    public int? UmadDamagePercent { get; set; }
+    internal int UmadDamage => UmadDamagePercent is int saved && AiBonusSettings.InRange(saved)
+        ? saved : AiDamageBonusPercent == AiBonusSettings.DefaultDamage ? 50 : AiDamageBonusPercent;
+
+    internal AiBonusSettings ReadAiBonuses(bool umad = false) => new()
     {
-        damagePercent = AiDamageBonusPercent, healingPercent = AiHealingBonusPercent,
+        umadReductionPercent = umad ? UmadReduction : null,
+        damagePercent = umad ? UmadDamage : AiDamageBonusPercent, healingPercent = umad ? UmadHealing : AiHealingBonusPercent,
         healingPriority = AiHealingPriority, autoStop = AiAutoStop, model = AiModel, muteVoices = MuteAiVoices
     };
 
@@ -163,10 +175,10 @@ public class Configuration : IPluginConfiguration
         MuteAiVoices = settings.muteVoices;
     }
 
-    internal void SaveAiBonuses(AiBonusSettings settings)
+    internal void SaveAiBonuses(AiBonusSettings settings, bool umad = false)
     {
         if (settings?.IsValid() != true)
-            throw new InvalidOperationException($"AI 增益范围为 0% 到 {AiBonusSettings.Maximum}%，治疗优先级为 0 至 4 档，请检查模型选项。");
+            throw new InvalidOperationException($"AI 增益范围为 0% 到 {AiBonusSettings.Maximum}%，绝妖星练习减伤为 0% 至 {AiBonusSettings.MaxUmadReduction}%，治疗优先级为 0 至 4 档，请检查模型选项。");
         if (settings.model == AiBonusSettings.NpcLookup || AiBonusSettings.IsNpc(settings.model))
         {
             settings = settings.Copy();
@@ -174,10 +186,24 @@ public class Configuration : IPluginConfiguration
                 settings.model == AiBonusSettings.NpcLookup ? settings.npc : settings.model.ToString());
         }
         var previous = ReadAiBonuses();
+        var previousUmad = UmadDamagePercent;
+        var previousHealing = UmadHealingPercent;
+        var previousReduction = UmadReductionPercent;
         ApplyAiSettings(settings);
+        if (umad)
+        {
+            UmadReductionPercent = settings.umadReductionPercent ?? previousReduction;
+            UmadDamagePercent = settings.damagePercent;
+            UmadHealingPercent = settings.healingPercent;
+            AiHealingBonusPercent = previous.healingPercent;
+            AiDamageBonusPercent = previous.damagePercent;
+        }
         try { Save(); }
         catch
         {
+            UmadReductionPercent = previousReduction;
+            UmadDamagePercent = previousUmad;
+            UmadHealingPercent = previousHealing;
             ApplyAiSettings(previous);
             throw;
         }

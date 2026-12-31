@@ -385,6 +385,7 @@ public sealed partial class ClientBridgeWindow : Window, IDisposable
                     if (target.Id.StartsWith("umad."))
                     {
                         var range = RoomRange(target.Id);
+                        DrawPicks(range.Stage, mp);
                         ImGui.TextDisabled(range.Scope == 2 ? "专项到点后结算" : range.Scope == 1 ? "本阶段完成后结算" : "连续开荒至 P5");
                     }
                 }

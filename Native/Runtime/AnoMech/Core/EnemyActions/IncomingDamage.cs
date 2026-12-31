@@ -9,6 +9,12 @@ using AnoMech.Core.UserActions;
 
 namespace AnoMech.Core.EnemyActions;
 
+internal interface IIncomingHitReview
+{
+    string DescribeHit(uint hp, uint amount, uint? absorbed, DamageKind kind,
+        IReadOnlyList<ushort> buffs, IEnumerable<ushort> debuffs);
+}
+
 // A duty's numbers, set on SimWorld.Numbers for its phase. A hit the table knows takes real HP: its
 // unmitigated amount, varied, through the target's mitigation and shields. A hit it does not know
 // stays a pass/fail check that shows a fixed number. An enemy it knows spawns with its max HP.

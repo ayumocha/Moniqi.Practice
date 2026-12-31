@@ -34,13 +34,10 @@ internal sealed class UmadP2FullScenario(int drillSliceIndex = 0) : IUmadStage, 
 
     private void PlannedLead(PartyRole role)
     {
-        if (role == Lead || kefka == null || party.Get(role) is not { } tank || !tank.IsAlive() || !party.IsBotDriven(tank)) return;
-        world.SimEvents.Threat.Provoke(kefka, tank);
-        SetLead(role);
+        if (kefka != null && world.SimEvents.Listener is UmadRun run) run.PlannedSwap(kefka, role);
     }
-
-    private SimCharacter? Leader() => party.Get(Lead) is { } current && current.IsAlive() ? current :
-        party.Get(Lead == PartyRole.MainTank ? PartyRole.OffTank : PartyRole.MainTank);
+    private SimCharacter? Leader() => kefka != null && world.SimEvents.Listener is UmadRun run
+        ? run.Ranked(kefka) : party.Get(Lead);
 
     public const float ForsakenOffset = 18.0f;
 
@@ -70,8 +67,13 @@ internal sealed class UmadP2FullScenario(int drillSliceIndex = 0) : IUmadStage, 
         }
         Embrace(12.23f, state.FirstUltimateEmbrace);
         PlanGroup(ForsakenOffset + 2.46f + 7f);
+        PlanGroup(62.4f);
+        PlanGroup(73.4f);
+        PlanGroup(93.4f);
+        PlanGroup(104.5f);
         PlanGroup(ForsakenOffset + 110.84f + 5f);
         PlanBoth(162.45f, TankDefense.Heavy);
+        PlanGroup(169.48f);
         Embrace(169.48f, state.SecondUltimateEmbrace);
     }
 
@@ -80,6 +82,7 @@ internal sealed class UmadP2FullScenario(int drillSliceIndex = 0) : IUmadStage, 
     private static readonly (uint State, uint Bitmask) EObjAnimLand = (0x0040, 0x0080);
     private static readonly (uint State, uint Bitmask) EObjAnimExplode = (0x0004, 0x0008);
 
+    internal UmadAssignments? Picks { get; init; }
     private readonly UmadP2FullStateOverrides options = new();
 
     private SimWorld world = null!;
@@ -116,7 +119,10 @@ internal sealed class UmadP2FullScenario(int drillSliceIndex = 0) : IUmadStage, 
 
         world = worldParam;
         party = world.Party;
-        UmadPracticeDirector.Active.ApplyP2(options, world);
+        if (Picks is { Mode: UmadPracticeSelectionMode.Manual })
+            Picks.Apply(options, world.Rng.Fork("umad.p2.picks"));
+        else if (Picks?.Mode != UmadPracticeSelectionMode.Random)
+            UmadPracticeDirector.Active.ApplyP2(options, world);
         state = new UmadP2FullState(world.Rng, party, options);
         UmadPracticeDirector.Active.ObserveP2(state, party.PlayerRole);
         kefkaHuman = null;
@@ -129,7 +135,7 @@ internal sealed class UmadP2FullScenario(int drillSliceIndex = 0) : IUmadStage, 
         UmadTeaching.AttachP2(state, world, DrillShift, DrillEndFightTime);
 
         SpawnActors();
-        if (IsDrillSlice) AtRaw(0.20f, () => SetLead(PartyRole.MainTank));
+        if (IsDrillSlice && DrillShift is >= ForsakenOffset + 0.5f and < 135.8f) Lead = PartyRole.OffTank;
         SchedulePreForsaken();
         ScheduleForsaken();
         ScheduleTrineAndWings();
@@ -179,7 +185,6 @@ internal sealed class UmadP2FullScenario(int drillSliceIndex = 0) : IUmadStage, 
 
     private void SchedulePreForsaken()
     {
-        At(0f, () => SetLead(Lead));
 
         foreach (var at in new[] { 3.50f, 6.50f, 15.00f, 18.00f })
             At(at, () => kefka?.Cast(UmadActions.AutoAttack, Leader()));

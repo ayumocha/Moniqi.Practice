@@ -62,13 +62,32 @@ public sealed partial class MultiplayerManager
                 : "队员连接中断，正在保留站位。重连超时后可在场内重新准备。";
         }
     }
+    internal bool UmadSelected => ProjectRoomDuty.FromWire(Session.ScenarioIndex)?.Id.StartsWith("umad.") == true;
+    internal bool CanEditPicks => IsHost && IsConnected && !IsReconnecting && UmadSelected &&
+        !IsStartCheckPending && Plugin.Game.ActiveScenario == null && Plugin.Game.Opening?.Requested != true &&
+        !Plugin.Game.CountingDown && (!running || PracticeChecks && !hostScenarioStarted);
+    internal bool UpdatePicks(Scenarios.Umad.UmadAssignments plan)
+    {
+        if (!CanEditPicks || plan.Conflict() != null) return false;
+        var data = plan.Encode();
+        if (Session.UmadPicks == data) return true;
+        var ui = Plugin.Config.PracticeUi ??= new();
+        ui.HostPicks = data;
+        Plugin.Config.Save();
+        Session.UmadPicks = data;
+        BroadcastLobbyState();
+        return true;
+    }
+
     internal void EnablePracticeFlow() => PracticeChecks = true;
     private void RefreshCheck()
     {
         if (!IsHost || !PracticeChecks) return;
         var seats = Session.ClaimedBy.OrderBy(s => s.Key).Select(s =>
             $"{s.Key}:{s.Value}:{Session.Jobs.GetValueOrDefault(s.Value)}:{Session.DebugBots.Contains(s.Value)}:{Session.ProtectedPlayers.Contains(s.Value)}");
-        Check.Refresh($"{Session.PullId}/{Session.Invincible}/{Session.AiBonuses}/{string.Join("/", seats)}");
+        var ai = Session.AiBonuses;
+        Check.Refresh($"{Session.PullId}/{Session.Invincible}/{Session.UmadPicks}/" +
+            $"{ai?.damagePercent}/{ai?.healingPercent}/{ai?.healingPriority}/{ai?.umadReductionPercent}/{ai?.autoStop}/{string.Join("/", seats)}");
     }
     private Guid ReadyRevision()
     {

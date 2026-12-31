@@ -16,6 +16,31 @@ public sealed class RoomAiBonusTests
     private static AiBonusSettings Settings(int damage, int healing) =>
         new() { damagePercent = damage, healingPercent = healing };
 
+    [TestCase(0)]
+    [TestCase(50)]
+    [TestCase(60)]
+    public void PracticeReductionRoundTripsAndRejectsOutOfRangeOverrides(int percent)
+    {
+        var ai = Settings(35, 15);
+        ai.umadReductionPercent = percent;
+        var host = new MultiplayerSession { HostId = Guid.NewGuid(), AiBonuses = ai };
+        var wire = JsonSerializer.Serialize<MpMessage>(host.ToMessage());
+        var message = (LobbyStateMessage)JsonSerializer.Deserialize<MpMessage>(wire)!;
+        var guest = new MultiplayerSession();
+        guest.ApplyLobbyState(message);
+        Assert.That(guest.AiBonuses!.umadReductionPercent, Is.EqualTo(percent));
+        guest.ApplyLobbyState(message with { UmadReductionPercent = null });
+        Assert.That(guest.AiBonuses!.umadReductionPercent, Is.Null);
+        foreach (var bad in new[] { -1, 61 })
+        {
+            guest.ApplyLobbyState(message);
+            guest.ApplyLobbyState(message with { UmadReductionPercent = bad });
+            Assert.That(guest.AiBonuses, Is.Null);
+            ai.umadReductionPercent = bad;
+            Assert.That(ai.IsValid(), Is.False);
+        }
+    }
+
     [Test]
     public void LobbyWirePreservesZeroAndDropsIncompleteOrInvalidPairs()
     {

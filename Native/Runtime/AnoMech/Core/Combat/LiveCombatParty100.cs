@@ -24,10 +24,16 @@ public readonly record struct PartyDefenseWindow(TankHitWindow Main, TankHitWind
     internal bool Valid => Main.Valid && Off.Valid && float.IsFinite(GroupAt) && GroupAt >= 0;
 }
 
+internal readonly record struct PartySupportPlan(uint First = 0, uint Second = 0, uint Third = 0,
+    bool HoldDebuff = false, bool HoldVeil = false, bool Recover = false, bool Shield = false, int Reserve = 0, bool HoldRampart = false, bool HoldMajor = false, bool RestoreMana = false, bool PrioritizeCleanse = false, int TankRecovery = 0);
+
 // A live encounter supplies target windows and incoming casts, never a second set of job rules.
 internal interface ILiveCombatEncounter100 : ICombatEncounter100
 {
     PartyDefenseWindow DefenseWindow => default;
+    uint? GroupSource(float at) => null;
+    bool SaveSupport(float now, PartyRole role, uint action) => false;
+    PartySupportPlan SupportPlan(float now, PartyRole role, uint job) => default;
     float? CountdownRemaining => null;
     bool HoldInput(SimCharacter actor) => false;
     (PartyRole Role, float At)? TankLimitBreak => null;

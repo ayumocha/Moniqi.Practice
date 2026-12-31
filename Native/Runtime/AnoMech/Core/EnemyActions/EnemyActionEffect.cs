@@ -199,7 +199,7 @@ internal sealed class DamageEffect(VulnSpec vulns, Severity severity, Distributi
                     (ctx.Numbers?.HpScale(target) ?? 1f) * real.ShareScale(hits.Count), includeShields: !confirmed, numbers: ctx.Numbers, deferHpFloor: ctx.ResolvesProtectionAtImpact);
                 ctx.ShowDamage(target, taken, kind);
                 if (confirmed && !target.PracticeProtected) ctx.TakeConfirmedHealth(ctx.World!, target, taken, kind, beforeDefense,
-                    admitTankProtection: !real.PiercesTankProtection, beforeMitigation: beforeMitigation);
+                    admitTankProtection: !real.PiercesTankProtection, beforeMitigation: beforeMitigation, ownerDebuffs: ownedDebuffs);
                 else ctx.TakeHealth(target, taken, kind);
                 continue;
             }

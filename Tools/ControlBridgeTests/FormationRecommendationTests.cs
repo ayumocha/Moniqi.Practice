@@ -22,6 +22,20 @@ public class FormationRecommendationTests
     ];
 
     [Test]
+    public void UmadReservesTheShorterTankCooldownWithoutChangingPlayerJobs()
+    {
+        var seats = Eden();
+        seats[1] = Seat(19, 19, 21, 32, 37);
+        var recommendation = FormationRecommendation.ForDuty("umad")!;
+        Assert.That(recommendation.TryFill(seats, out var jobs, out _), Is.True);
+        Assert.That(jobs, Is.EqualTo(new[] { 32, 21, 24, 28, 30, 22, 31, 25 }));
+        seats[1] = Player(19);
+        seats[5] = Seat(22);
+        Assert.That(recommendation.TryFill(seats, out jobs, out _), Is.True);
+        Assert.That(jobs[1], Is.EqualTo(19));
+    }
+
+    [Test]
     public void SwitchingDutiesUsesRecordedSeatsWithoutChangingTheSavedParty()
     {
         var seats = Eden();
