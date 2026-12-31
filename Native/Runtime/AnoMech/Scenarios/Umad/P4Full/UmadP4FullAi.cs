@@ -80,9 +80,7 @@ public sealed class UmadP4FullAi : IScenarioAi<UmadP4FullState>
         EventAt(AtKs(79.4f), () => FaceWave1GazeBots(world, ks.Wave1, ks.Mystery[3], ks.Wave1True));
 
         Move(AtKs(81.0f), () => Stack(new Vector2(0f, 0f)), jitter: 0.6f, sprint: true);
-        Move(AtKs(87.6f), () => StrayFlames(ks.InfernoMystery), jitter: 0.5f, sprint: true);
-
-        Move(AtKs(92.5f), () => ResolveElementsUnderBlizzard(ks.ElemRoles[1], ks.ElemTrue[1], ks.Mystery[3]), sprint: true);
+        Move(AtKs(ks.InfernoMystery.SolutionIsChariot ? 87.6f : 92.5f), () => ResolveElementsUnderBlizzard(ks.ElemRoles[1], ks.ElemTrue[1], ks.Mystery[3]), sprint: true);
 
         Move(AtKs(97.5f), () => CnWave2Gaze(world, ks.Wave2, ks.Wave2True), jitter: 0f, sprint: true);
         EventAt(AtKs(103.4f), () => FaceWave2GazeBots(world, ks.Wave2, ks.Wave2True));
@@ -96,32 +94,28 @@ public sealed class UmadP4FullAi : IScenarioAi<UmadP4FullState>
 
     private void ScheduleAccelerationBombDodge(UmadP4KefkaSaysState ks, SimWorld world)
     {
-        var role = world.Party.PlayerRole;
-        var w1 = Array.IndexOf(ks.Wave1.List, role) % 4;
-        var w2 = Array.IndexOf(ks.Wave2.List, role) % 4;
-
-        (float resolveTime, bool real)? bomb =
-            w2 == 0 ? (96.28f, ks.Wave2True) :
-            w2 == 1 ? (71.28f, ks.Wave2True) :
-            w1 == 0 ? (71.36f, ks.Wave1True) :
-            w1 == 1 ? (96.36f, ks.Wave1True) :
-            null;
-
-        if (bomb is not ({ } resolveTime, false)) return;
-        var fightTime = AtKs(resolveTime - 0.6f);
-        if (timeShift > 0f && (fightTime < timeShift || fightTime > endFightTime)) return;
-
-        world.Events.Add(MathF.Max(0.1f, fightTime - timeShift), () =>
+        foreach (var role in Enum.GetValues<PartyRole>())
         {
-            var member = world.Party.Get(role);
-            if (member == null || !member.IsAlive() || !world.Party.IsBotDriven(member)) return;
-            var toDestination = (member.MoveDestination ?? member.Position) - member.Position;
-            var step = toDestination.Length() > 0.05f ? Vector3.Normalize(toDestination) : Vector3.UnitX;
-            member.MoveTo(member.Position + step * 0.3f, speed: 0.4f);
-        });
+            if (ks.BombFor(role) is not { } bomb) continue;
+            var fightTime = AtKs(bomb.ResolveKs - 0.6f);
+            if (timeShift > 0f && (fightTime < timeShift || fightTime > endFightTime)) continue;
+            world.Events.Add(MathF.Max(0.1f, fightTime - timeShift), () =>
+            {
+                var member = world.Party.Get(role);
+                if (member == null || !member.IsAlive() || !world.Party.IsBotDriven(member)) return;
+                if (bomb.IsTrue)
+                {
+                    member.StopMoving();
+                    return;
+                }
+                var radial = new Vector3(member.Position.X, 0f, member.Position.Z);
+                var step = radial.LengthSquared() > 1f ? Vector3.Normalize(radial) : Vector3.UnitX;
+                member.MovePreciselyTo(member.Position + step * 0.6f, speed: 0.65f);
+            });
+        }
     }
 
-    private static (Vector2 Right, Vector2 Down) Wave1GazeBasis(MysteryCast thunder)
+    internal static (Vector2 Right, Vector2 Down) Wave1GazeBasis(MysteryCast thunder)
     {
         var rot = LineBaseRotation * thunder.LightningOrientation;
         var fwd = new Vector2(MathF.Sin(rot), MathF.Cos(rot));
@@ -295,21 +289,6 @@ public sealed class UmadP4FullAi : IScenarioAi<UmadP4FullState>
     }
 
     private static IAiMove Stack(Vector2 spot) => AiMove.All(spot);
-
-    private static IAiMove StrayFlames(ChaosMystery inferno)
-    {
-        if (!inferno.SolutionIsChariot)
-            return AiMove.All(new Vector2(0f, 0f));
-
-        const float radius = 11f;
-        var coords = new Vector2?[8];
-        for (var i = 0; i < 8; i++)
-        {
-            var th = i * MathF.PI / 4f;
-            coords[i] = new Vector2(MathF.Sin(th) * radius, MathF.Cos(th) * radius);
-        }
-        return AiMove.Create(coords).NaturalOrder();
-    }
 
     private static IAiMove StraySprayAndMystery(ChaosMystery water, MysteryCast mystery) =>
         AiMove.All(water.SolutionIsChariot ? FarSafeSpot(mystery) : SafeSpot(mystery));

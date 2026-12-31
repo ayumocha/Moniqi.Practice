@@ -1771,7 +1771,14 @@ public sealed partial class FruPartyCombatTests
     [TestCase(false, false)]
     [TestCase(true, false)]
     [TestCase(true, true)]
-    public void ManualDragoonSurvivesCrystalRays(bool takeFirstStorm, bool changeRayBait)
+    public void ManualDragoonSurvivesCrystalRays(bool takeFirstStorm, bool changeRayBait) =>
+        CheckCrystalRays(takeFirstStorm, changeRayBait, keepLightAlive: true);
+
+    [Test]
+    public void ManualDragoonSurvivesCrystalRaysUntilTheLightDies() =>
+        CheckCrystalRays(false, false, keepLightAlive: false);
+
+    private static void CheckCrystalRays(bool takeFirstStorm, bool changeRayBait, bool keepLightAlive)
     {
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 22;
@@ -1800,11 +1807,21 @@ public sealed partial class FruPartyCombatTests
             }
         };
         var health = new List<string>();
+        SimEnemy? south = null;
         while (game.Events.Elapsed - start < (changeRayBait ? 61.9f : 48f))
         {
             float t = game.Events.Elapsed - start;
             if (t >= 20)
             {
+                // Normal party damage can destroy the south light between shots two and three.
+                // Keep only this source alive for the full-volley survival and transfer checks.
+                if (south == null && t >= 42f)
+                {
+                    south = game.World.Children.OfType<SimEnemy>().Single(e =>
+                        e.BNpcBaseId == (uint)EdenActor.Light && e.Position.Z > 14 && e.IsAlive());
+                    if (keepLightAlive) south.HealthFloor = 1;
+                }
+                if (south != null && t >= FruIceSequence.BaitsEndAt) south.HealthFloor = 0;
                 float leaveFirstBait = takeFirstStorm ? 35.2f : 32.4f;
                 // D2 baits the southern light. Leave each ray pool after it snapshots.
                 float x = t < leaveFirstBait && takeFirstStorm ? -2.1f :
@@ -1822,7 +1839,8 @@ public sealed partial class FruPartyCombatTests
         string evidence = string.Join("\n", heals.Concat(health).Concat(hits.Where(l => l.Contains("Ray") || l.Contains("Storm"))));
         TestContext.Out.WriteLine(evidence);
         Assert.That(hits.Count(line => line.Contains("Hiemal Storm")), Is.EqualTo(takeFirstStorm ? 1 : 0), evidence);
-        Assert.That(hits.Count(line => line.Contains("Hiemal Ray")), Is.EqualTo(changeRayBait ? 0 : 3), evidence);
+        if (!keepLightAlive) Assert.That(south!.Health, Is.Zero, evidence);
+        Assert.That(hits.Count(line => line.Contains("Hiemal Ray")), Is.EqualTo(changeRayBait ? 0 : keepLightAlive ? 3 : 2), evidence);
         if (changeRayBait)
         {
             var receiver = game.World.Party.Get(PartyRole.RegenHealer)!;

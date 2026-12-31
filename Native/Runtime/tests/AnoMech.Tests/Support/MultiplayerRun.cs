@@ -98,8 +98,15 @@ internal sealed class MultiplayerRun
             if (inLobby != null)
             {
                 foreach (var client in run.Peers.Prepend(run.Host)) client.Do(() => inLobby(client));
-                run.RunUntil(() => run.Peers.All(peer => run.Host.Multiplayer.Session.JobOf(peer.PeerId) == peer.Multiplayer.RoomJob &&
-                    peer.Multiplayer.Session.JobOf(peer.PeerId) == peer.Multiplayer.RoomJob), LobbySeconds, "room jobs acknowledged");
+                run.RunUntil(() => run.Peers.All(peer =>
+                {
+                    var job = peer.Multiplayer.RoomJob == 0 ? peer.Fake.BattleCharas.Player.ClassJob : peer.Multiplayer.RoomJob;
+                    var name = peer.Multiplayer.DisplayName;
+                    return run.Host.Multiplayer.Session.JobOf(peer.PeerId) == job &&
+                        peer.Multiplayer.Session.JobOf(peer.PeerId) == job &&
+                        run.Host.Multiplayer.Session.NameOf(peer.PeerId) == name &&
+                        peer.Multiplayer.Session.NameOf(peer.PeerId) == name;
+                }), LobbySeconds, "room jobs and names acknowledged");
             }
             for (var i = 0; i < runs; i++)
             {

@@ -179,7 +179,7 @@ public sealed class UmadP1FullAi : IScenarioAi<UmadP1FullState>
         return AiMove.Create(coords);
     }
 
-    private static Vector2 Gi1Magic1RoleSpot(UmadP1GravenImage1State state, PartyRole role)
+    internal static Vector2 Gi1Magic1RoleSpot(UmadP1GravenImage1State state, PartyRole role)
     {
         var isDps = UmadP1GravenImage1State.IsDps(role);
         if (state.Fire1IsStack)
@@ -281,13 +281,19 @@ public sealed class UmadP1FullAi : IScenarioAi<UmadP1FullState>
         var coords = new Vector2?[8];
         foreach (var role in UmadP1GravenImage1State.AllRoles)
         {
-            var isDps = UmadP1GravenImage1State.IsDps(role);
-            var isHolder = role == (isDps ? state.Trap1Dps : state.Trap1Support);
-            var landsEast = (isDps && isHolder) || (!isDps && !isHolder);
-            coords[(int)role] = landsEast ? eastSpot : westSpot;
+            coords[(int)role] = LandsEast(state, role) ? eastSpot : westSpot;
         }
         return AiMove.Create(coords);
     }
+
+    private static bool LandsEast(UmadP1GravenImage1State state, PartyRole role)
+    {
+        var dps = UmadP1GravenImage1State.IsDps(role);
+        return dps == (role == (dps ? state.Trap1Dps : state.Trap1Support));
+    }
+
+    internal static Vector2 IceThunderSpot(UmadP1GravenImage1State state, PartyRole role)
+        => FindNearestIceThunderSafeSpot(state, new Vector2(LandsEast(state, role) ? 9 : -9, 0));
 
     private static Vector2 FindNearestIceThunderSafeSpot(UmadP1GravenImage1State state, Vector2 anchor)
     {
@@ -378,15 +384,17 @@ public sealed class UmadP1FullAi : IScenarioAi<UmadP1FullState>
         _ => new Vector2(10.5f, 5.5f),
     };
 
+    internal static Vector2 GravitySpot(UmadP1GravenImage2State state, PartyRole role)
+    {
+        var north = new Vector2(state.IceDiagonalB ? 1.2f : -1.2f, -18.8f);
+        return UmadP1GravenImage2State.IsLightParty1(role) ? north : -north;
+    }
+
     private static IAiMove Gi2Round1GravitySpots(UmadP1GravenImage2State state)
     {
-        var northX = state.IceDiagonalB ? 1.2f : -1.2f;
-        var southX = -northX;
         var coords = new Vector2?[8];
         foreach (var role in UmadP1GravenImage2State.AllRoles)
-            coords[(int)role] = UmadP1GravenImage2State.IsLightParty1(role)
-                ? new Vector2(northX, -18.8f)
-                : new Vector2(southX, 18.8f);
+            coords[(int)role] = GravitySpot(state, role);
         return AiMove.Create(coords);
     }
 

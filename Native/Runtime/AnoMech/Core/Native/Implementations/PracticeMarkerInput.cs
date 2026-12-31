@@ -38,9 +38,13 @@ internal sealed unsafe class PracticeMarkerInput : IDisposable
         Install(provider, ref clear, MarkingController.Addresses.ClearFieldMarker.Value, Clear);
         Install(provider, ref clearAll, MarkingController.Addresses.ClearFieldMarkers.Value, ClearAll);
         Install(provider, ref preset, MarkingController.Addresses.PlacePreset.Value, Preset);
-        // Soil 26-12-18-02 resolves ExecuteSlot to the indexed entry too. Its
-        // second argument is a bar ID, so the pointer delegate is unsafe here.
-        Install(provider, ref hotbar, RaptureHotbarModule.Addresses.ExecuteSlotById.Value, ExecuteSlotById);
+        // Some CN SDKs bind two incompatible delegates to one entry. Neither is
+        // safe to install there. Keep the native bar and independent UI listener.
+        var indexed = RaptureHotbarModule.Addresses.ExecuteSlotById.Value;
+        if (CanHookIndexedSlot(indexed, RaptureHotbarModule.Addresses.ExecuteSlot.Value))
+            Install(provider, ref hotbar, indexed, ExecuteSlotById);
+        else
+            DiagnosticLog.Warn("[PracticeMarkers] Indexed hotbar unavailable or ambiguous. Native slots left untouched.");
         try
         {
             Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreReceiveEvent, OnMarkerClick);
@@ -183,6 +187,8 @@ internal sealed unsafe class PracticeMarkerInput : IDisposable
             return false;
         }
     }
+
+    internal static bool CanHookIndexedSlot(nint indexed, nint pointer) => indexed != 0 && indexed != pointer;
 
     internal static Sign? HotbarSign(RaptureHotbarModule* self, uint hotbarId, uint slotId)
     {

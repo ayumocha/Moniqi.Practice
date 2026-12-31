@@ -75,12 +75,17 @@ public sealed class ScenarioSession
         var cleared = world.SimEvents.Meter.Finished || resultReported && !HasFailed;
         var end = wipedAt ?? (resultReported ? completionAt : null) ?? world.Events.Elapsed;
         if (statistics.Finish(cleared, !cleared && (Paused || resultReported && HasFailed), wipedAt.HasValue,
-            exited, HasFailed || lastMistakeElapsed != null, end) is { } snapshot)
+            exited, HasFailed || lastMistakeElapsed != null, end, Scenario.DrillCompleted) is { } snapshot)
             Settled?.Invoke(snapshot);
     }
 
-    internal void RecordDeath(PartyRole role, string cause, bool prevented) =>
+    internal void RecordDeath(PartyRole role, string cause, bool prevented)
+    {
         statistics?.Death((int)role, cause, world.Events.Elapsed, prevented);
+        // A protected hit belongs in the review without a death toast, mark cast or wipe.
+        // Actual deaths are added once by OnDeathReported with the character's display name.
+        if (prevented) issues.Add(new RunIssue(elapsed, $"{role} · 无敌保护 · {cause}"));
+    }
 
     public IScenario Scenario => run.Scenario;
     public SessionMode Mode { get; }
@@ -89,6 +94,8 @@ public sealed class ScenarioSession
     internal Action? AttackPull { get; set; }
     internal int OpeningSeconds { get; set; } = PullCountdown.Seconds;
     internal bool Interactive { get; set; }
+    internal float? WipeTime => wipedAt;
+    internal bool TerminalFailure => forceFreeze;
     internal bool ReturnToOpening => Interactive && Paused && !Ended && (wipedAt.HasValue || forceFreeze);
     public int ActiveSeed { get; private set; }
 
@@ -301,7 +308,7 @@ public sealed class ScenarioSession
     public void OnDeathReported(string message)
     {
         issues.Add(new RunIssue(elapsed, message));
-        if (!firstDeathShown)
+        if (!firstDeathShown && Scenario is not Scenarios.Umad.UmadRun)
         {
             firstDeathShown = true;
             Plugin.ToastGui.ShowError(message);
@@ -315,7 +322,7 @@ public sealed class ScenarioSession
         statistics?.Failed(reason, freeze && !Plugin.Game.GodMode, world.Events.Elapsed);
         issues.Add(new RunIssue(elapsed, reason));
         DiagnosticLog.Warn($"[ScenarioSession] Mechanic failed at t={elapsed:F2}: {reason}");
-        Plugin.ChatGui.Print(new XivChatEntry { Type = XivChatType.SystemMessage, Message = $"[副本练习室] 机制失败：{reason}" });
+        if (Scenario is not Scenarios.Umad.UmadRun) Plugin.ChatGui.Print(new XivChatEntry { Type = XivChatType.SystemMessage, Message = $"[副本练习室] 机制失败：{reason}" });
         MarkMistake();
         MechanicFailed?.Invoke(reason);
         if (freeze) ScheduleFreeze(force: true);

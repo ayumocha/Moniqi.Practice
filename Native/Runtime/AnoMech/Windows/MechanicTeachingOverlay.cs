@@ -11,7 +11,7 @@ using Dalamud.Interface.Utility;
 
 namespace AnoMech.Windows;
 
-internal static class MechanicTeachingOverlay
+internal static partial class MechanicTeachingOverlay
 {
     private const ushort StatusDamageDown = 0xB5F;
     private const ushort StatusPetrification = 610;
@@ -21,24 +21,21 @@ internal static class MechanicTeachingOverlay
     private const double AutoFreezeKeyGuardSeconds = 0.45;
     private static readonly float FacingToleranceCos = MathF.Cos(42f * MathF.PI / 180f);
 
-    private static readonly Vector4 GoldColor = new(1.00f, 0.86f, 0.42f, 1f);
+    private static readonly Vector4 GoldColor = Vector4.One;
     private static readonly Vector4 CyanColor = new(0.46f, 0.88f, 0.96f, 1f);
     private static readonly Vector4 SkyBlueColor = new(0.60f, 0.80f, 1.00f, 1f);
     private static readonly Vector4 GreenColor = new(0.48f, 0.94f, 0.62f, 1f);
     private static readonly Vector4 LavenderColor = new(0.80f, 0.74f, 0.98f, 1f);
     private static readonly Vector4 AmberColor = new(1.00f, 0.76f, 0.36f, 1f);
     private static readonly Vector4 CoralColor = new(1.00f, 0.44f, 0.40f, 1f);
-    private static readonly Vector4 MutedColor = new(0.68f, 0.74f, 0.82f, 1f);
+    private static readonly Vector4 MutedColor = PracticeGlass.Subtle;
     private static readonly Vector4 WhiteColor = new(0.95f, 0.97f, 0.99f, 1f);
 
-    private static readonly Vector4 PanelBg = new(0.07f, 0.09f, 0.12f, 0.94f);
-    private static readonly Vector4 PanelBorder = new(0.26f, 0.38f, 0.52f, 0.72f);
-    private static readonly Vector4 TitleBg = new(0.09f, 0.12f, 0.17f, 0.98f);
-    private static readonly Vector4 TitleBgActive = new(0.11f, 0.16f, 0.23f, 0.99f);
-    private static readonly Vector4 SurfaceBg = new(0.10f, 0.13f, 0.18f, 0.92f);
-    private static readonly Vector4 BtnIdle = new(0.15f, 0.19f, 0.25f, 0.94f);
-    private static readonly Vector4 BtnHover = new(0.20f, 0.25f, 0.33f, 0.98f);
-    private static readonly Vector4 BtnActive = new(0.23f, 0.30f, 0.40f, 1.00f);
+    private static readonly Vector4 PanelBorder = PracticeGlass.Line;
+    private static readonly Vector4 SurfaceBg = PracticeGlass.Surface;
+    private static readonly Vector4 BtnIdle = PracticeGlass.Surface;
+    private static readonly Vector4 BtnHover = PracticeGlass.Hover;
+    private static readonly Vector4 BtnActive = PracticeGlass.Selected;
 
     private static readonly string[] SeatLabels = ["MT", "ST", "H1", "H2", "D1", "D2", "D3", "D4"];
 
@@ -46,16 +43,14 @@ internal static class MechanicTeachingOverlay
     private static bool hadDamageDown;
     private static bool hadPetrification;
     private static bool hadDeepFreeze;
-    private static bool showLiveDetails;
-    private static bool showLiveMistakeList;
+    internal static TeachingOverlaySnapshot? Snapshot { get; private set; }
     private static int activeCoachTab; // 0 = 练习, 1 = 复盘, 2 = 点名·设置
     private static bool showFreezeFullText;
-    private static bool showGuideBook;
-    private static string guideBookPhase = "";
     private static int selectedGuideChapter;
 
     internal static void Draw()
     {
+        Snapshot = null;
         var game = Plugin.Game;
         if (game?.Mode is not (SessionMode.Local or SessionMode.Host) || !game.World.Teaching.Enabled) return;
         if (game.Zone == null && game.ActiveScenario == null && game.Opening == null) return;
@@ -82,7 +77,7 @@ internal static class MechanicTeachingOverlay
             (game.Opening?.Session?.Scenario as ITeachingOverviewProvider)?.TeachingOverview ??
             (game.Opening?.Parameters.Scenario as ITeachingOverviewProvider)?.TeachingOverview;
 
-        var snapshot = teaching.ReadOverlay(inCombat, fallbackOverview);
+        var snapshot = Snapshot = teaching.ReadOverlay(inCombat, fallbackOverview);
         if (snapshot == null) return;
 
         // 3D arena anatomy is ONLY drawn while frozen for post-mortem review or while watching AI Demo replay.
@@ -96,25 +91,13 @@ internal static class MechanicTeachingOverlay
             DrawWorldOverlay(game, player, snapshot);
         }
 
-        if (snapshot.IsTeachingPaused && snapshot.Freeze is { } freeze)
-        {
-            DrawFreezeCard(game, teaching, snapshot, freeze);
-        }
-        else if (inCombat && !snapshot.PrePull)
+        if (inCombat && !snapshot.PrePull && !snapshot.IsTeachingPaused)
         {
             if (isAiDemo && !string.IsNullOrWhiteSpace(snapshot.Headline))
                 DrawCenterBanner(game, snapshot);
             else if (!isAiDemo && snapshot.Mode == TeachingMode.WatchCue && snapshot.WatchGuide is { } watchGuide)
                 DrawWatchGuideOverlay(game, watchGuide);
         }
-
-        if (inCombat && !snapshot.PrePull && !snapshot.IsTeachingPaused && !showLiveDetails && !showLiveMistakeList)
-            DrawCompactLiveToolbar(game, teaching, snapshot);
-        else
-            DrawCoachPanel(game, teaching, snapshot, inCombat);
-
-        if (showGuideBook && snapshot.Overview is { Chapters.Count: > 0 } guideOverview)
-            DrawGuideBookWindow(guideOverview, teaching);
     }
 
     private static void HandleFreezeHotkey(Game game, MechanicTeaching teaching)
@@ -137,12 +120,16 @@ internal static class MechanicTeachingOverlay
         }
     }
 
-    private static int? ResolveUmadStage(Game game)
+    internal static int? ResolveUmadStage(Game game)
     {
         if (game.ActiveScenario is UmadRun active) return active.Stage;
         if (game.Opening?.Session?.Scenario is UmadRun opening) return opening.StartingStage;
         if (game.Opening?.Parameters.Scenario is UmadRun paramRun) return paramRun.StartingStage;
-        if (game.Zone == UmadZone.Instance) return 1;
+        if (game.Zone == UmadZone.Instance)
+        {
+            var id = Plugin.ActiveControls?.EntryPreview("umad");
+            return Math.Max(1, Array.FindIndex(Moniqi.Control.Protocol.PracticeEntry.Umad, e => e.Id == id) + 1);
+        }
         return null;
     }
 
@@ -154,7 +141,6 @@ internal static class MechanicTeachingOverlay
             hadDamageDown = player.HasStatus(StatusDamageDown);
             hadPetrification = player.HasStatus(StatusPetrification);
             hadDeepFreeze = player.HasStatus(StatusDeepFreeze);
-            showLiveMistakeList = false;
             showFreezeFullText = false;
             return;
         }
@@ -242,14 +228,10 @@ internal static class MechanicTeachingOverlay
         director.ClearDrillBanner();
         if (keepSeed)
         {
-            var currentSeed = game.LastRun?.ActiveSeed ?? game.Opening?.Parameters.Seed ?? game.World.Rng.Seed;
+            var currentSeed = game.Opening?.Parameters.Seed ?? game.LastRun?.ActiveSeed ?? game.World.Rng.Seed;
             if (currentSeed <= 0) currentSeed = 1;
             game.SetRetrySeed(currentSeed);
             director.LockedSeed = currentSeed;
-        }
-        else if (director.LockedSeed == null)
-        {
-            game.SetRetrySeed(0);
         }
 
         if (teaching.ActiveFreeze != null)
@@ -273,7 +255,7 @@ internal static class MechanicTeachingOverlay
 
         if (lockSeed)
         {
-            var currentSeed = game.LastRun?.ActiveSeed ?? game.Opening?.Parameters.Seed ?? game.World.Rng.Seed;
+            var currentSeed = game.Opening?.Parameters.Seed ?? game.LastRun?.ActiveSeed ?? game.World.Rng.Seed;
             if (currentSeed <= 0) currentSeed = 1;
             game.SetRetrySeed(currentSeed);
             director.LockedSeed = currentSeed;
@@ -333,7 +315,7 @@ internal static class MechanicTeachingOverlay
         if (freeze.Kind == TeachingFreezeKind.Mistake)
         {
             if (freeze.HasPlayerPos)
-                DrawFloorCircle(draw, game, freeze.PlayerPos, 1.05f, 0xFF4C5BFFu, 0x364C5BFFu, 3.4f, "× 你刚才在这", 0xDC2A1416u);
+                DrawFloorCircle(draw, game, freeze.PlayerPos, 1.05f, 0xFF4C5BFFu, 0x364C5BFFu, 3.4f, "× 你的站位", 0xDC2A1416u);
 
             if (freeze.HasExpectedPos)
             {
@@ -353,12 +335,12 @@ internal static class MechanicTeachingOverlay
                     DrawDashedLine3D(draw, game,
                         new Vector3(freeze.PlayerPos.X, baseY + 0.14f, freeze.PlayerPos.Z),
                         new Vector3(freeze.ExpectedPos.X, baseY + 0.14f, freeze.ExpectedPos.Z),
-                        0xEE55D2FFu, 3.2f, 1.3f);
+                        0xEEFFFFFFu, 2f, 1.3f);
 
                     var midWorld = game.World.Coordinates.ToGlobal(
                         Vector3.Lerp(freeze.PlayerPos, freeze.ExpectedPos, 0.5f) + new Vector3(0f, 0.65f, 0f));
                     if (ProjectSafe(midWorld, out var midScreen))
-                        DrawPill(draw, midScreen, $"偏离 {dist:F1}m", 0xFF55D2FFu, 0xE0161D28u);
+                        DrawPill(draw, midScreen, $"偏离 {dist:F1}m", 0xFFFFFFFFu, 0xB0171717u);
                 }
             }
         }
@@ -528,7 +510,7 @@ internal static class MechanicTeachingOverlay
 
     private static void DrawSandboxCircle(ImDrawListPtr draw, Game game, float baseY, TeachingVisual.Circle circle, float elapsed)
     {
-        var radius = circle.Pulse ? circle.Radius + 0.14f * MathF.Sin(elapsed * 5.2f) : circle.Radius;
+        var radius = circle.Pulse && !PracticeGlass.Options.ReducedMotion ? circle.Radius + 0.14f * MathF.Sin(elapsed * 5.2f) : circle.Radius;
         var localCenter = new Vector3(circle.Center.X, baseY + 0.08f, circle.Center.Z);
         var centerGlobal = game.World.Coordinates.ToGlobal(localCenter);
         var hasCenter = ProjectSafe(centerGlobal, out var centerScreen);
@@ -548,7 +530,7 @@ internal static class MechanicTeachingOverlay
             {
                 if (hasCenter && (circle.FillColor >> 24) > 0)
                     draw.AddTriangleFilled(centerScreen, from, screen, circle.FillColor);
-                draw.AddLine(from, screen, circle.BorderColor, circle.Pulse ? 3.0f : 2.2f);
+                draw.AddLine(from, screen, circle.BorderColor, circle.Pulse && !PracticeGlass.Options.ReducedMotion ? 3.0f : 2.2f);
             }
             prev = screen;
         }
@@ -866,7 +848,7 @@ internal static class MechanicTeachingOverlay
 
     private static void DrawCenterBanner(Game game, TeachingOverlaySnapshot snapshot)
     {
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = PracticeGlass.Scale;
         var viewport = ImGui.GetMainViewport();
 
         var arrived = false;
@@ -921,8 +903,8 @@ internal static class MechanicTeachingOverlay
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 10f * scale);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16f * scale, 8f * scale));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 1.8f * scale);
-        ImGui.PushStyleColor(ImGuiCol.WindowBg, bgColor);
-        ImGui.PushStyleColor(ImGuiCol.Border, accentColor);
+        ImGui.PushStyleColor(ImGuiCol.WindowBg, PracticeGlass.Background);
+        ImGui.PushStyleColor(ImGuiCol.Border, PracticeGlass.Line);
 
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.AlwaysAutoResize |
                     ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoSavedSettings;
@@ -979,7 +961,7 @@ internal static class MechanicTeachingOverlay
 
     private static void DrawNeutralGazePointer(Game game, Vector3 localAnchor, string tag)
     {
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = PracticeGlass.Scale;
         var vp = ImGui.GetMainViewport();
         var draw = ImGui.GetBackgroundDrawList();
         var coords = game.World.Coordinates;
@@ -1087,7 +1069,7 @@ internal static class MechanicTeachingOverlay
 
     private static void DrawWatchGuideCard(TeachingWatchGuide guide)
     {
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = PracticeGlass.Scale;
         var viewport = ImGui.GetMainViewport();
 
         var isSelf = guide.AnchorKind == WatchAnchorKind.SelfStatus;
@@ -1119,8 +1101,8 @@ internal static class MechanicTeachingOverlay
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(15f * scale, 8f * scale));
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(6f * scale, 4f * scale));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 1.2f * scale);
-        ImGui.PushStyleColor(ImGuiCol.WindowBg, new Vector4(0.06f, 0.08f, 0.12f, 0.88f));
-        ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(accentColor.X, accentColor.Y, accentColor.Z, 0.65f));
+        ImGui.PushStyleColor(ImGuiCol.WindowBg, PracticeGlass.Background);
+        ImGui.PushStyleColor(ImGuiCol.Border, PracticeGlass.Line);
 
         var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.AlwaysAutoResize |
                     ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoSavedSettings;
@@ -1165,419 +1147,33 @@ internal static class MechanicTeachingOverlay
 
     // ===================== COMPACT LIVE MINI-TOOLBAR =====================
 
-    private static void DrawCompactLiveToolbar(Game game, MechanicTeaching teaching, TeachingOverlaySnapshot snapshot)
+    internal static void DrawCoachPanel(Game game, MechanicTeaching teaching, TeachingOverlaySnapshot snapshot, bool inCombat)
     {
-        var scale = ImGuiHelpers.GlobalScale;
-        var viewport = ImGui.GetMainViewport();
-        var centerTop = new Vector2(
-            viewport.WorkPos.X + viewport.WorkSize.X * 0.5f,
-            viewport.WorkPos.Y + 12f * scale);
-
-        ImGui.SetNextWindowPos(centerTop, ImGuiCond.FirstUseEver, new Vector2(0.5f, 0f));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 10f * scale);
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 6f * scale);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(10f * scale, 6f * scale));
-        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(5f * scale, 4f * scale));
-        ImGui.PushStyleColor(ImGuiCol.WindowBg, new Vector4(0.06f, 0.08f, 0.12f, 0.88f));
-        ImGui.PushStyleColor(ImGuiCol.Border, PanelBorder);
-        ImGui.PushStyleColor(ImGuiCol.Button, BtnIdle);
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, BtnHover);
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive, BtnActive);
-
-        var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize |
-                    ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNavFocus;
-
-        if (ImGui.Begin("##MoniqiTeachingMiniBar", flags))
-        {
-            var isAi = IsAiDemoActive();
-            var isPure = !isAi && snapshot.Mode == TeachingMode.ReviewOnly;
-            var isCue = !isAi && snapshot.Mode == TeachingMode.WatchCue;
-
-            DrawPillToggle("纯净实战", isPure, new Vector4(0.12f, 0.48f, 0.32f, 0.98f),
-                "手操零绘图、零剧透，与真进野队一致；仅在犯错后自动定格 3D 复盘",
-                () => SetPureManualMode(game, teaching));
-            ImGui.SameLine();
-            DrawPillToggle("看点教学", isCue, new Vector4(0.48f, 0.34f, 0.12f, 0.98f),
-                "手操零绘图、绝不剧透答案；按机制来源引导视线(场外/状态栏/场地/BOSS)并给出通用判法",
-                () => SetWatchCueMode(game, teaching));
-            ImGui.SameLine();
-            DrawPillToggle("AI示范", isAi, new Vector4(0.14f, 0.40f, 0.56f, 0.98f),
-                "AI 托管跑一遍作为 3D 立体攻略录像；切回手操立即清零全部绘图",
-                () => SetAiDemoMode(game, teaching));
-
-            DrawInlineDivider(scale);
-
-            var isSlow = game.EventTimeScale < 0.85f;
-            DrawPillToggle(isSlow ? "0.6x慢" : "1.0x", isSlow, new Vector4(0.46f, 0.30f, 0.12f, 0.98f),
-                "点击切换 1.0x 原速 / 0.6x 慢放",
-                () => game.EventTimeScale = isSlow ? 1.0f : 0.6f);
-
-            if (game.Mode == SessionMode.Local)
-            {
-                ImGui.SameLine();
-                if (ImGui.SmallButton("定格F9##MiniPause"))
-                    teaching.PauseManually(game);
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip("主动暂停定格，转视角查看 3D 阵型与判定解剖 (F9)");
-
-                ImGui.SameLine();
-                ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.32f, 0.23f, 0.13f, 0.96f));
-                ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.42f, 0.30f, 0.16f, 1.00f));
-                if (ImGui.SmallButton("重来##MiniRetry"))
-                    RestartCurrentWave(game, teaching);
-                ImGui.PopStyleColor(2);
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip("立刻重开当前波次/切片");
-            }
-
-            if (snapshot.Mistakes.Count > 0)
-            {
-                DrawInlineDivider(scale);
-                ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.50f, 0.18f, 0.18f, 0.98f));
-                ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.62f, 0.22f, 0.22f, 1.00f));
-                if (ImGui.SmallButton($"失误 {snapshot.Mistakes.Count}##MiniMistakes"))
-                {
-                    showLiveMistakeList = true;
-                    showLiveDetails = true;
-                    activeCoachTab = 1;
-                }
-                ImGui.PopStyleColor(2);
-            }
-
-            DrawInlineDivider(scale);
-            if (ImGui.SmallButton("面板▾##MiniExpand"))
-                showLiveDetails = true;
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("展开副本教练面板");
-        }
-        ImGui.End();
-
-        ImGui.PopStyleColor(5);
-        ImGui.PopStyleVar(4);
-    }
-
-    private static void DrawInlineDivider(float scale)
-    {
-        ImGui.SameLine(0f, 7f * scale);
-        ImGui.TextColored(new Vector4(0.34f, 0.42f, 0.52f, 0.70f), "|");
-        ImGui.SameLine(0f, 7f * scale);
-    }
-
-    // ===================== FREEZE-FRAME REVIEW / STEP-PAUSE CARD (MOVABLE & RESIZABLE) =====================
-
-    private static void DrawFreezeCard(
-        Game game,
-        MechanicTeaching teaching,
-        TeachingOverlaySnapshot snapshot,
-        TeachingFreeze freeze)
-    {
-        var scale = ImGuiHelpers.GlobalScale;
-        var viewport = ImGui.GetMainViewport();
-
-        var defaultW = 540f * scale;
-        var defaultH = 310f * scale;
-        var topCenter = new Vector2(
-            viewport.WorkPos.X + viewport.WorkSize.X * 0.5f,
-            viewport.WorkPos.Y + 28f * scale);
-        ImGui.SetNextWindowPos(topCenter, ImGuiCond.FirstUseEver, new Vector2(0.5f, 0f));
-        ImGui.SetNextWindowSize(new Vector2(defaultW, defaultH), ImGuiCond.FirstUseEver);
-        ImGui.SetNextWindowSizeConstraints(new Vector2(400f * scale, 220f * scale), new Vector2(960f * scale, 780f * scale));
-
-        var borderColor = freeze.Kind switch
-        {
-            TeachingFreezeKind.Mistake => freeze.Mistake?.PreventedByGodMode == true ? AmberColor : CoralColor,
-            TeachingFreezeKind.NewMechanic => CyanColor,
-            _ => GoldColor,
-        };
-
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 10f * scale);
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 6f * scale);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(14f * scale, 10f * scale));
-        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(8f * scale, 7f * scale));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 1.8f * scale);
-        ImGui.PushStyleColor(ImGuiCol.WindowBg, PanelBg);
-        ImGui.PushStyleColor(ImGuiCol.Border, borderColor);
-        ImGui.PushStyleColor(ImGuiCol.TitleBg, TitleBg);
-        ImGui.PushStyleColor(ImGuiCol.TitleBgActive, TitleBgActive);
-        ImGui.PushStyleColor(ImGuiCol.Button, BtnIdle);
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, BtnHover);
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive, BtnActive);
-
-        var title = freeze.Kind switch
-        {
-            TeachingFreezeKind.Mistake when freeze.Mistake is { } m =>
-                $"3D 案发现场定格 · {FormatElapsed(m.ElapsedSeconds)}" + (m.PreventedByGodMode ? "（无敌保命）" : ""),
-            TeachingFreezeKind.NewMechanic => $"新机制 3D 阵型 · {freeze.Title}",
-            _ => $"3D 阵型观察 · {freeze.Title}",
-        };
-
-        var flags = ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNavFocus;
-        if (ImGui.Begin($"{title}###MoniqiTeachingFreezeV2", flags))
-        {
-            ImGui.TextColored(MutedColor, "可自由拖动/缩放本窗 · 右键旋转视角查看 3D 场地红/绿区与 8 人站位");
-
-            var footerH = 66f * scale;
-            var bodyH = MathF.Max(84f * scale, ImGui.GetContentRegionAvail().Y - footerH);
-            if (ImGui.BeginChild("##FreezeBodyScroll", new Vector2(-1f, bodyH), false))
-            {
-                if (freeze.Kind == TeachingFreezeKind.Mistake && freeze.Mistake is { } mistake)
-                {
-                    DrawAccentCard(
-                        new Vector4(0.24f, 0.09f, 0.10f, 0.90f),
-                        mistake.PreventedByGodMode ? AmberColor : CoralColor,
-                        () =>
-                        {
-                            DrawWrappedText(WhiteColor, $"错在哪：{mistake.Cause}");
-                            if (mistake.DistanceError is > 1.5f)
-                                DrawWrappedText(AmberColor, $"偏差：距离正确绿圈 {mistake.DistanceError.Value:F1}m（场地已标红圈 → 绿圈）");
-                        });
-                }
-                else if (!string.IsNullOrWhiteSpace(freeze.Headline))
-                {
-                    DrawAccentCard(
-                        new Vector4(0.08f, 0.18f, 0.24f, 0.90f),
-                        CyanColor,
-                        () =>
-                        {
-                            ImGui.SetWindowFontScale(1.08f);
-                            DrawWrappedText(WhiteColor, freeze.Headline);
-                            ImGui.SetWindowFontScale(1.0f);
-                        });
-                }
-
-                if (!string.IsNullOrWhiteSpace(freeze.Instruction))
-                {
-                    ImGui.Spacing();
-                    DrawAccentCard(
-                        new Vector4(0.07f, 0.17f, 0.12f, 0.88f),
-                        GreenColor,
-                        () =>
-                        {
-                            ImGui.TextColored(GreenColor, freeze.Kind == TeachingFreezeKind.Mistake ? "正解动作" : "当前动作");
-                            DrawWrappedText(new Vector4(0.88f, 0.98f, 0.91f, 1f), freeze.Instruction);
-                        });
-                }
-
-                if (showFreezeFullText)
-                {
-                    if (!string.IsNullOrWhiteSpace(freeze.Principle))
-                    {
-                        ImGui.Spacing();
-                        DrawAccentCard(new Vector4(0.09f, 0.14f, 0.21f, 0.86f), SkyBlueColor, () =>
-                        {
-                            ImGui.TextColored(SkyBlueColor, "机制原理");
-                            DrawWrappedText(WhiteColor, freeze.Principle);
-                        });
-                    }
-                    if (!string.IsNullOrWhiteSpace(freeze.WatchFor))
-                    {
-                        ImGui.Spacing();
-                        DrawAccentCard(new Vector4(0.18f, 0.14f, 0.07f, 0.86f), GoldColor, () =>
-                        {
-                            ImGui.TextColored(GoldColor, "实战看点");
-                            DrawWrappedText(WhiteColor, freeze.WatchFor);
-                        });
-                    }
-                    if (!string.IsNullOrWhiteSpace(freeze.Rule))
-                    {
-                        ImGui.Spacing();
-                        DrawAccentCard(new Vector4(0.08f, 0.16f, 0.19f, 0.86f), CyanColor, () =>
-                        {
-                            ImGui.TextColored(CyanColor, "鸟野口诀");
-                            DrawWrappedText(WhiteColor, freeze.Rule);
-                        });
-                    }
-                    if (!string.IsNullOrWhiteSpace(freeze.AlternateNote))
-                    {
-                        ImGui.Spacing();
-                        DrawAccentCard(new Vector4(0.14f, 0.12f, 0.20f, 0.86f), LavenderColor, () =>
-                        {
-                            ImGui.TextColored(LavenderColor, "换点名对照");
-                            DrawWrappedText(WhiteColor, freeze.AlternateNote);
-                        });
-                    }
-                }
-            }
-            ImGui.EndChild();
-
-            ImGui.Separator();
-
-            // Primary 3-column uniform action buttons
-            var availW = ImGui.GetContentRegionAvail().X;
-            var gap = 7f * scale;
-            var colW = (availW - gap * 2f) / 3f;
-            var btnH = 30f * scale;
-
-            var resumeLabel = freeze.Kind == TeachingFreezeKind.NewMechanic ? "开跑 (F9)" : "继续 (F9)";
-            if (DrawHeroButton(resumeLabel, "ResumeFromFreeze", colW, btnH,
-                    new Vector4(0.12f, 0.50f, 0.32f, 0.98f), new Vector4(0.16f, 0.60f, 0.38f, 1.00f),
-                    "关闭定格并立刻继续战斗 (F9)"))
-                teaching.ResumeFromFreeze(game);
-
-            ImGui.SameLine(0f, gap);
-            if (DrawHeroButton("重来这一波", "RestartFromFreeze", colW, btnH,
-                    new Vector4(0.36f, 0.25f, 0.12f, 0.96f), new Vector4(0.46f, 0.32f, 0.16f, 1.00f),
-                    "立刻重开当前波次/切片"))
-                RestartCurrentWave(game, teaching);
-
-            ImGui.SameLine(0f, gap);
-            if (DrawHeroButton("换AI演这把", "WatchAiSolveSameSeed", colW, btnH,
-                    new Vector4(0.14f, 0.38f, 0.54f, 0.96f), new Vector4(0.18f, 0.48f, 0.66f, 1.00f),
-                    "锁定这把完全相同的点名，切换 0.6x 慢放 + AI 演示一遍给你看"))
-                RestartCurrentWave(game, teaching, lockSeed: true, switchToAiDemo: true);
-
-            // Secondary subtle footer row
-            if (ImGui.SmallButton(showFreezeFullText ? "收起原理详解 ▲##ToggleFreezeText" : "展开原理详解 ▾##ToggleFreezeText"))
-                showFreezeFullText = !showFreezeFullText;
-
-            if (freeze.Kind == TeachingFreezeKind.Mistake)
-            {
-                ImGui.SameLine(0f, 10f * scale);
-                if (ImGui.SmallButton("关闭失误自动定格##DisablePauseOnMistake"))
-                {
-                    teaching.PauseOnMistake = false;
-                    teaching.ResumeFromFreeze(game);
-                }
-            }
-            else if (freeze.Kind == TeachingFreezeKind.NewMechanic)
-            {
-                ImGui.SameLine(0f, 10f * scale);
-                if (ImGui.SmallButton("关闭新机制自动停##DisableStepPause"))
-                {
-                    teaching.StepPause = false;
-                    teaching.ResumeFromFreeze(game);
-                }
-            }
-        }
-        ImGui.End();
-
-        ImGui.PopStyleColor(7);
-        ImGui.PopStyleVar(5);
-    }
-
-    // ===================== MODERN TABBED COACH PANEL (MOVABLE & RESIZABLE) =====================
-
-    private static void DrawCoachPanel(Game game, MechanicTeaching teaching, TeachingOverlaySnapshot snapshot, bool inCombat)
-    {
-        var scale = ImGuiHelpers.GlobalScale;
-        var viewport = ImGui.GetMainViewport();
-
-        // Align flush beneath Tataru Helper panel (Y~316) and stay cleanly above bottom-left chat log.
-        var defaultW = 374f * scale;
-        var defaultH = 398f * scale;
-        ImGui.SetNextWindowPos(
-            viewport.WorkPos + new Vector2(14f * scale, 316f * scale),
-            ImGuiCond.FirstUseEver);
-        ImGui.SetNextWindowSize(new Vector2(defaultW, defaultH), ImGuiCond.FirstUseEver);
-        ImGui.SetNextWindowSizeConstraints(new Vector2(332f * scale, 290f * scale), new Vector2(660f * scale, 840f * scale));
-
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 10f * scale);
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 6f * scale);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12f * scale, 8f * scale));
-        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(6f * scale, 5f * scale));
-        ImGui.PushStyleColor(ImGuiCol.WindowBg, PanelBg);
-        ImGui.PushStyleColor(ImGuiCol.Border, PanelBorder);
-        ImGui.PushStyleColor(ImGuiCol.TitleBg, TitleBg);
-        ImGui.PushStyleColor(ImGuiCol.TitleBgActive, TitleBgActive);
-        ImGui.PushStyleColor(ImGuiCol.Button, BtnIdle);
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, BtnHover);
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive, BtnActive);
-
-        var flags = ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNavFocus;
-        var roleLabel = SeatLabels[(int)(game.Player?.Role ?? game.World.Party.PlayerRole)];
-        if (ImGui.Begin($"副本教练 · {roleLabel}###MoniqiCoachHudV2", flags))
-        {
-            var stage = ResolveUmadStage(game);
-            var reviewSource = snapshot.Mistakes.Count > 0 ? snapshot.Mistakes : snapshot.PreviousRunMistakes;
-
-            DrawCoachTopHeader(game, snapshot, stage, inCombat);
-            DrawCoachTabBar(reviewSource.Count);
-
-            ImGui.Spacing();
-
-            if (ImGui.BeginChild("##CoachTabBody", new Vector2(-1f, -1f), false))
-            {
-                switch (activeCoachTab)
-                {
-                    case 0:
-                        DrawPracticeTab(game, teaching, snapshot, stage, inCombat);
-                        break;
-                    case 1:
-                        DrawReviewTab(teaching, reviewSource, snapshot.Mistakes.Count > 0 ? "本把失误复盘" : "上把失误复盘");
-                        break;
-                    default:
-                        DrawTrainerSettingsTab(game, teaching, stage);
-                        break;
-                }
-            }
-            ImGui.EndChild();
-        }
-        ImGui.End();
-
-        ImGui.PopStyleColor(7);
-        ImGui.PopStyleVar(4);
-    }
-
-    private static void DrawCoachTopHeader(Game game, TeachingOverlaySnapshot snapshot, int? stage, bool inCombat)
-    {
-        var scale = ImGuiHelpers.GlobalScale;
-        var hasGuide = snapshot.Overview?.Chapters is { Count: > 0 };
-        var showMiniBtn = inCombat && !snapshot.PrePull && !snapshot.IsTeachingPaused;
-        var guideBtnW = hasGuide ? 74f * scale : 0f;
-        var miniBtnW = showMiniBtn ? 54f * scale : 0f;
-        var rightW = guideBtnW + miniBtnW + (hasGuide && showMiniBtn ? 5f * scale : 0f);
-        var availW = ImGui.GetContentRegionAvail().X;
-
-        var shortTitle = snapshot.Overview?.PhaseTitle ?? snapshot.Title;
+        var stage = ResolveUmadStage(game);
+        var review = snapshot.Mistakes.Count > 0 ? snapshot.Mistakes : snapshot.PreviousRunMistakes;
+        ImGui.TextWrapped(snapshot.Overview?.PhaseTitle ?? snapshot.Title);
         var director = UmadPracticeDirector.Active;
-
-        var topY = ImGui.GetCursorPosY();
-        ImGui.AlignTextToFramePadding();
-        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + MathF.Max(110f * scale, availW - rightW - 8f * scale));
-        ImGui.TextColored(GoldColor, shortTitle);
-        ImGui.PopTextWrapPos();
-        var afterTitleY = ImGui.GetCursorPosY();
-
-        if (rightW > 0f)
+        if (snapshot.PrePull && PullCountdown.Remaining(game) is > 0f)
+            ImGui.TextColored(AmberColor, $"开战倒计时  {PullCountdown.Remaining(game):F1}s");
+        else if (snapshot.PrePull && director.DrillCleanStreak > 0)
+            ImGui.TextColored(GreenColor, $"连续无失误  {director.DrillCleanStreak} 轮    {director.LastDrillBanner}");
+        DrawCoachTabBar(review.Count);
+        var height = Math.Max(6 * PracticeGlass.Unit, ImGui.GetContentRegionAvail().Y);
+        if (ImGui.BeginChild("##CoachTabBody" + activeCoachTab, new Vector2(-1, height), false))
         {
-            ImGui.SetCursorPos(new Vector2(MathF.Max(ImGui.GetCursorPosX(), ImGui.GetWindowContentRegionMax().X - rightW), topY));
-            if (hasGuide)
+            switch (activeCoachTab)
             {
-                if (DrawGridButton("攻略图鉴", "OpenCodexBtn", new Vector2(guideBtnW, 24f * scale), showGuideBook,
-                        new Vector4(0.14f, 0.42f, 0.58f, 0.98f), CyanColor,
-                        "打开/收起可自由拖动与缩放的攻略细读手账"))
-                    showGuideBook = !showGuideBook;
-            }
-            if (showMiniBtn)
-            {
-                if (hasGuide) ImGui.SameLine(0f, 5f * scale);
-                if (DrawGridButton("收起▲", "CollapseMiniBtn", new Vector2(miniBtnW, 24f * scale), false,
-                        BtnIdle, PanelBorder, "收起为顶部极简快捷条"))
-                {
-                    showLiveDetails = false;
-                    showLiveMistakeList = false;
-                }
-            }
-            ImGui.SetCursorPosY(MathF.Max(afterTitleY, ImGui.GetCursorPosY()));
-        }
-
-        // Subtle live status line (countdown or clean streak) — only rendered when active.
-        var countdown = snapshot.PrePull ? PullCountdown.Remaining(game) : null;
-        if (countdown is > 0f)
-        {
-            ImGui.TextColored(AmberColor, $"开怪倒计时：{countdown.Value:F1}s");
-        }
-        else if (director.DrillCleanStreak > 0 && snapshot.PrePull)
-        {
-            ImGui.TextColored(GreenColor, $"✓ 0失误连胜 {director.DrillCleanStreak} 轮");
-            if (!string.IsNullOrWhiteSpace(director.LastDrillBanner) && director.LastDrillBanner.Contains("自动", StringComparison.Ordinal))
-            {
-                ImGui.SameLine(0f, 8f * scale);
-                ImGui.TextColored(MutedColor, "· 自动循环中");
+                case 0: DrawPracticeTab(game, teaching, snapshot, stage, inCombat); break;
+                case 1: DrawReviewTab(teaching, review, snapshot.Mistakes.Count > 0 ? "本轮失误复盘" : "上轮失误复盘"); break;
+                default: DrawTrainerSettingsTab(game, teaching, stage); break;
             }
         }
+        ImGui.EndChild();
     }
 
     private static void DrawCoachTabBar(int mistakeCount)
     {
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = PracticeGlass.Scale;
         var availW = ImGui.GetContentRegionAvail().X;
         var gap = 4f * scale;
         var tabW = (availW - gap * 2f) / 3f;
@@ -1595,10 +1191,7 @@ internal static class MechanicTeachingOverlay
             if (i > 0) ImGui.SameLine(0f, gap);
             var active = activeCoachTab == i;
             var accent = i == 1 && mistakeCount > 0 ? AmberColor : CyanColor;
-            var bg = active
-                ? new Vector4(0.14f, 0.21f, 0.30f, 0.98f)
-                : new Vector4(0.10f, 0.13f, 0.18f, 0.85f);
-
+            var bg = active ? BtnActive : BtnIdle;
             ImGui.PushStyleColor(ImGuiCol.Button, bg);
             ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.17f, 0.24f, 0.34f, 0.98f));
             ImGui.PushStyleColor(ImGuiCol.Text, active ? WhiteColor : (i == 1 && mistakeCount > 0 ? AmberColor : MutedColor));
@@ -1628,7 +1221,7 @@ internal static class MechanicTeachingOverlay
         int? stage,
         bool inCombat)
     {
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = PracticeGlass.Scale;
         var availW = ImGui.GetContentRegionAvail().X;
         var gap = 6f * scale;
 
@@ -1819,7 +1412,7 @@ internal static class MechanicTeachingOverlay
         IReadOnlyList<TeachingMistake> list,
         string heading)
     {
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = PracticeGlass.Scale;
         var availW = ImGui.GetContentRegionAvail().X;
 
         if (list.Count == 0)
@@ -1868,7 +1461,7 @@ internal static class MechanicTeachingOverlay
 
     private static void DrawTrainerSettingsTab(Game game, MechanicTeaching teaching, int? stage)
     {
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = PracticeGlass.Scale;
         var availW = ImGui.GetContentRegionAvail().X;
         var gap = 6f * scale;
         var director = UmadPracticeDirector.Active;
@@ -1893,7 +1486,7 @@ internal static class MechanicTeachingOverlay
             {
                 if (game.RerollOnRetry)
                 {
-                    var currentSeed = game.LastRun?.ActiveSeed ?? game.Opening?.Parameters.Seed ?? game.World.Rng.Seed;
+                    var currentSeed = game.Opening?.Parameters.Seed ?? game.LastRun?.ActiveSeed ?? game.World.Rng.Seed;
                     if (currentSeed <= 0) currentSeed = 1;
                     game.SetRetrySeed(currentSeed);
                     director.LockedSeed = currentSeed;
@@ -1923,6 +1516,15 @@ internal static class MechanicTeachingOverlay
         if (DrawGridButton("手动指定", "ModeManual", new Vector2(thirdW, btnH), director.Mode == UmadPracticeSelectionMode.Manual,
                 new Vector4(0.14f, 0.42f, 0.48f, 0.98f), CyanColor, "手动锁定特定点名分支专项加练"))
             director.Mode = UmadPracticeSelectionMode.Manual;
+
+        // Coverage is updated when assignments are rolled, so it can reveal the same answers as the summary.
+        if (teaching.HideLiveAssignments)
+        {
+            DrawWrappedText(MutedColor, "本轮点名与分支统计将在练习结束后显示。");
+            if (director.Mode == UmadPracticeSelectionMode.Manual)
+                DrawManualStagePickers(s, director.Manual);
+            return;
+        }
 
         if (!string.IsNullOrWhiteSpace(director.LastPullSummary))
         {
@@ -1983,11 +1585,9 @@ internal static class MechanicTeachingOverlay
         Vector4 activeBorder,
         string? tooltip)
     {
-        ImGui.PushStyleColor(ImGuiCol.Button, active ? activeBg : BtnIdle);
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, active
-            ? new Vector4(MathF.Min(1f, activeBg.X + 0.06f), MathF.Min(1f, activeBg.Y + 0.06f), MathF.Min(1f, activeBg.Z + 0.06f), 1f)
-            : BtnHover);
-        ImGui.PushStyleColor(ImGuiCol.Text, active ? WhiteColor : new Vector4(0.84f, 0.88f, 0.94f, 1f));
+        ImGui.PushStyleColor(ImGuiCol.Button, active ? BtnActive : BtnIdle);
+        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, BtnHover);
+        ImGui.PushStyleColor(ImGuiCol.Text, active ? WhiteColor : PracticeGlass.Subtle);
         var clicked = ImGui.Button($"{label}##{id}", size);
         ImGui.PopStyleColor(3);
 
@@ -1995,7 +1595,8 @@ internal static class MechanicTeachingOverlay
         {
             var rMin = ImGui.GetItemRectMin();
             var rMax = ImGui.GetItemRectMax();
-            ImGui.GetWindowDrawList().AddRect(rMin, rMax, ImGui.ColorConvertFloat4ToU32(activeBorder), 6f * ImGuiHelpers.GlobalScale, ImDrawFlags.None, 1.4f);
+            ImGui.GetWindowDrawList().AddRectFilled(rMin, new Vector2(rMin.X + 2 * PracticeGlass.Scale, rMax.Y),
+                ImGui.GetColorU32(PracticeGlass.Ice));
         }
         if (!string.IsNullOrEmpty(tooltip) && ImGui.IsItemHovered())
             ImGui.SetTooltip(tooltip);
@@ -2011,26 +1612,10 @@ internal static class MechanicTeachingOverlay
         Vector4 hover,
         string? tooltip)
     {
-        ImGui.PushStyleColor(ImGuiCol.Button, bg);
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, hover);
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive, hover);
-        ImGui.PushStyleColor(ImGuiCol.Text, WhiteColor);
-        var clicked = ImGui.Button($"{label}##{id}", new Vector2(width, height));
-        ImGui.PopStyleColor(4);
+        var clicked = PracticeGlass.Action($"{label}##{id}", width, height);
         if (!string.IsNullOrEmpty(tooltip) && ImGui.IsItemHovered())
             ImGui.SetTooltip(tooltip);
         return clicked;
-    }
-
-    private static void DrawPillToggle(string label, bool active, Vector4 activeColor, string tooltip, Action onClick)
-    {
-        ImGui.PushStyleColor(ImGuiCol.Button, active ? activeColor : BtnIdle);
-        ImGui.PushStyleColor(ImGuiCol.Text, active ? WhiteColor : MutedColor);
-        if (ImGui.SmallButton($"{label}##Toggle_{label}"))
-            onClick();
-        ImGui.PopStyleColor(2);
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(tooltip);
     }
 
     private static void DrawManualStagePickers(int stage, UmadManualOverrides m)
@@ -2054,7 +1639,7 @@ internal static class MechanicTeachingOverlay
                 break;
             case 3:
                 m.P3Element = (P3PlayerElementOverride)DrawEnumCombo("一运夜音点名", (int)m.P3Element, ["随机", "[火]火点名(±45°分散)", "[水]水点名(火水晶分摊)", "无水火(火水晶分摊)"]);
-                m.P3Wind = (P3PlayerWindOverride)DrawEnumCombo("真空波顺逆风", (int)m.P3Wind, ["随机", "逆风(背对艾克斯迪斯)", "顺风(面对艾克斯迪斯)"]);
+                m.P3Wind = (P3PlayerWindOverride)DrawEnumCombo("真空波顺逆风", (int)m.P3Wind, ["随机", "混沌之风(背对艾克斯迪斯)", "混沌之逆风(面对艾克斯迪斯)"]);
                 m.P3PlayerNumber = DrawEnumCombo("麻将号(1~8)", m.P3PlayerNumber, ["随机", "1号", "2号", "3号", "4号", "5号", "6号", "7号", "8号"]);
                 m.P3BlackHoleLine = (P3LineChoice)DrawEnumCombo("二运黑洞土号", (int)m.P3BlackHoleLine, ["随机", "1号土(攻击1/2/3)", "2号土(锁链1/2/3)", "3号土(禁止1/2)"]);
                 m.P3FirstSlap = DrawTriCombo("响亮亮耳光1", m.P3FirstSlap, "随机", "8人抱团分摊", "T/H/D三向分散");
@@ -2085,7 +1670,7 @@ internal static class MechanicTeachingOverlay
 
     private static int DrawEnumCombo(string label, int current, string[] options)
     {
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = PracticeGlass.Scale;
         var labelW = 92f * scale;
         var availW = ImGui.GetContentRegionAvail().X;
         ImGui.AlignTextToFramePadding();
@@ -2143,159 +1728,6 @@ internal static class MechanicTeachingOverlay
 
     // ===================== 2-COLUMN STRATEGY CODEX (FREELY MOVABLE & RESIZABLE) =====================
 
-    private static void DrawGuideBookWindow(TeachingOverview overview, MechanicTeaching teaching)
-    {
-        var chapters = overview.Chapters;
-        if (chapters == null || chapters.Count == 0) return;
-
-        if (!string.Equals(guideBookPhase, overview.PhaseTitle, StringComparison.Ordinal))
-        {
-            guideBookPhase = overview.PhaseTitle;
-            selectedGuideChapter = 0;
-        }
-        selectedGuideChapter = Math.Clamp(selectedGuideChapter, 0, chapters.Count - 1);
-
-        var scale = ImGuiHelpers.GlobalScale;
-        var viewport = ImGui.GetMainViewport();
-        var winWidth = 700f * scale;
-        var winHeight = 490f * scale;
-        ImGui.SetNextWindowPos(
-            viewport.WorkPos + new Vector2(MathF.Min(420f * scale, viewport.WorkSize.X * 0.34f), 110f * scale),
-            ImGuiCond.FirstUseEver);
-        ImGui.SetNextWindowSize(new Vector2(winWidth, winHeight), ImGuiCond.FirstUseEver);
-        ImGui.SetNextWindowSizeConstraints(new Vector2(460f * scale, 300f * scale), new Vector2(1360f * scale, 960f * scale));
-
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 10f * scale);
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 6f * scale);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(14f * scale, 11f * scale));
-        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(8f * scale, 6f * scale));
-        ImGui.PushStyleColor(ImGuiCol.WindowBg, new Vector4(0.06f, 0.08f, 0.12f, 0.96f));
-        ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(0.32f, 0.56f, 0.74f, 0.85f));
-        ImGui.PushStyleColor(ImGuiCol.TitleBg, TitleBg);
-        ImGui.PushStyleColor(ImGuiCol.TitleBgActive, TitleBgActive);
-        ImGui.PushStyleColor(ImGuiCol.Button, BtnIdle);
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, BtnHover);
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive, BtnActive);
-
-        var open = true;
-        if (ImGui.Begin($"攻略手账 · {overview.PhaseTitle}###MoniqiStrategyCodexV2", ref open, ImGuiWindowFlags.NoFocusOnAppearing))
-        {
-            ImGui.TextColored(CyanColor, overview.StrategyTag);
-            ImGui.SameLine();
-            var tipText = "可拖动边框自由缩放与移动";
-            var tipW = ImGui.CalcTextSize(tipText).X;
-            var rightX = ImGui.GetWindowContentRegionMax().X - tipW;
-            if (rightX > ImGui.GetCursorPosX() + 12f * scale)
-            {
-                ImGui.SameLine(rightX);
-                ImGui.TextColored(MutedColor, tipText);
-            }
-            ImGui.Separator();
-
-            var totalAvail = ImGui.GetContentRegionAvail();
-            var footerH = 34f * scale;
-            var bodyH = MathF.Max(160f * scale, totalAvail.Y - footerH);
-            var sidebarW = Math.Clamp(totalAvail.X * 0.30f, 155f * scale, 240f * scale);
-
-            // Left column: clean vertical chapter index
-            ImGui.PushStyleColor(ImGuiCol.ChildBg, new Vector4(0.08f, 0.10f, 0.15f, 0.90f));
-            if (ImGui.BeginChild("##CodexSidebar", new Vector2(sidebarW, bodyH), true))
-            {
-                var itemW = ImGui.GetContentRegionAvail().X;
-                for (var i = 0; i < chapters.Count; i++)
-                {
-                    var active = i == selectedGuideChapter;
-                    var itemBg = active
-                        ? new Vector4(0.14f, 0.30f, 0.42f, 0.96f)
-                        : new Vector4(0.11f, 0.14f, 0.20f, 0.55f);
-
-                    ImGui.PushStyleColor(ImGuiCol.Button, itemBg);
-                    ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.16f, 0.26f, 0.36f, 0.92f));
-                    ImGui.PushStyleColor(ImGuiCol.Text, active ? WhiteColor : MutedColor);
-                    ImGui.PushStyleVar(ImGuiStyleVar.ButtonTextAlign, new Vector2(0.04f, 0.5f));
-                    if (ImGui.Button($"{i + 1}. {chapters[i].Title}##CodexChap_{i}", new Vector2(itemW, 30f * scale)))
-                        selectedGuideChapter = i;
-                    if (ImGui.IsItemHovered())
-                        ImGui.SetTooltip($"{i + 1}. {chapters[i].Title}");
-                    ImGui.PopStyleVar();
-                    ImGui.PopStyleColor(3);
-
-                    if (active)
-                    {
-                        var rMin = ImGui.GetItemRectMin();
-                        var rMax = ImGui.GetItemRectMax();
-                        ImGui.GetWindowDrawList().AddRectFilled(
-                            rMin + new Vector2(0f, 3f * scale),
-                            new Vector2(rMin.X + 3.5f * scale, rMax.Y - 3f * scale),
-                            ImGui.ColorConvertFloat4ToU32(CyanColor),
-                            1.5f * scale);
-                    }
-                }
-            }
-            ImGui.EndChild();
-            ImGui.PopStyleColor();
-
-            ImGui.SameLine(0f, 10f * scale);
-
-            // Right column: spacious scrollable reading pane
-            var ch = chapters[selectedGuideChapter];
-            if (ImGui.BeginChild("##CodexReader", new Vector2(-1f, bodyH), false))
-            {
-                ImGui.SetWindowFontScale(1.16f);
-                DrawWrappedText(GoldColor, $"{selectedGuideChapter + 1}. {ch.Title}");
-                ImGui.SetWindowFontScale(1.0f);
-                ImGui.Spacing();
-
-                DrawGuideSection("一、机制原理", SkyBlueColor, new Vector4(0.08f, 0.13f, 0.21f, 0.88f), ch.Principle);
-                ImGui.Spacing();
-                DrawGuideSection("二、实战看点", GoldColor, new Vector4(0.19f, 0.15f, 0.08f, 0.86f), ch.WatchFor);
-                ImGui.Spacing();
-                DrawGuideSection("三、鸟野一套解法", GreenColor, new Vector4(0.07f, 0.17f, 0.12f, 0.86f), ch.BirdPfSolution);
-            }
-            ImGui.EndChild();
-
-            ImGui.Separator();
-
-            // Clean footer navigation
-            var navW = 92f * scale;
-            var navH = 26f * scale;
-            ImGui.BeginDisabled(selectedGuideChapter <= 0);
-            if (ImGui.Button("<< 上一节##CodexPrev", new Vector2(navW, navH)))
-                selectedGuideChapter--;
-            ImGui.EndDisabled();
-
-            var pageLabel = $"第 {selectedGuideChapter + 1} / {chapters.Count} 节";
-            var pageW = ImGui.CalcTextSize(pageLabel).X;
-            ImGui.SameLine(MathF.Max(ImGui.GetCursorPosX() + 10f * scale, (ImGui.GetWindowContentRegionMax().X - pageW) * 0.5f));
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextColored(MutedColor, pageLabel);
-
-            ImGui.SameLine(MathF.Max(ImGui.GetCursorPosX() + 10f * scale, ImGui.GetWindowContentRegionMax().X - navW));
-            ImGui.BeginDisabled(selectedGuideChapter + 1 >= chapters.Count);
-            if (ImGui.Button("下一节 >>##CodexNext", new Vector2(navW, navH)))
-                selectedGuideChapter++;
-            ImGui.EndDisabled();
-        }
-        ImGui.End();
-
-        if (!open) showGuideBook = false;
-
-        ImGui.PopStyleColor(7);
-        ImGui.PopStyleVar(4);
-    }
-
-    private static void DrawGuideSection(string heading, Vector4 headingColor, Vector4 bgColor, string body)
-    {
-        DrawAccentCard(bgColor, headingColor, () =>
-        {
-            ImGui.TextColored(headingColor, heading);
-            ImGui.Spacing();
-            ImGui.PushStyleColor(ImGuiCol.Text, WhiteColor);
-            ImGui.TextUnformatted(body);
-            ImGui.PopStyleColor();
-        });
-    }
-
     private static void DrawWrappedText(Vector4 color, string text)
     {
         ImGui.PushStyleColor(ImGuiCol.Text, color);
@@ -2305,41 +1737,11 @@ internal static class MechanicTeachingOverlay
 
     private static void DrawAccentCard(Vector4 bgColor, Vector4 accentColor, Action drawBody)
     {
-        var scale = ImGuiHelpers.GlobalScale;
-        var padLeft = 14f * scale;
-        var padRight = 10f * scale;
-        var padY = 8f * scale;
-        var draw = ImGui.GetWindowDrawList();
-        var cursorStart = ImGui.GetCursorScreenPos();
-        var cursorLocalX = ImGui.GetCursorPosX();
-        var availW = MathF.Max(120f * scale, ImGui.GetContentRegionAvail().X);
-        var wrapLocalX = MathF.Max(cursorLocalX + padLeft + 40f * scale, cursorLocalX + availW - padRight);
-
-        draw.ChannelsSplit(2);
-        draw.ChannelsSetCurrent(1);
-        ImGui.SetCursorScreenPos(cursorStart + new Vector2(padLeft, padY));
-        ImGui.BeginGroup();
-        ImGui.PushTextWrapPos(wrapLocalX);
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.PushTextWrapPos(0);
         drawBody();
         ImGui.PopTextWrapPos();
-        ImGui.EndGroup();
-        var contentMax = ImGui.GetItemRectMax();
-
-        var boxMin = cursorStart;
-        var boxMax = new Vector2(cursorStart.X + availW, MathF.Max(contentMax.Y + padY, cursorStart.Y + padY * 2f));
-        var borderCol = new Vector4(accentColor.X, accentColor.Y, accentColor.Z, 0.36f);
-        draw.ChannelsSetCurrent(0);
-        draw.AddRectFilled(boxMin, boxMax, ImGui.ColorConvertFloat4ToU32(bgColor), 7f * scale);
-        draw.AddRect(boxMin, boxMax, ImGui.ColorConvertFloat4ToU32(borderCol), 7f * scale, ImDrawFlags.None, 1.0f);
-        draw.AddRectFilled(
-            boxMin + new Vector2(2f * scale, 5f * scale),
-            new Vector2(boxMin.X + 5.5f * scale, boxMax.Y - 5f * scale),
-            ImGui.ColorConvertFloat4ToU32(accentColor),
-            2f * scale);
-        draw.ChannelsMerge();
-
-        ImGui.SetCursorScreenPos(new Vector2(cursorStart.X, boxMax.Y));
-        ImGui.Dummy(new Vector2(availW, 2f * scale));
     }
 
     private static void DrawTaggedRow(string tag, Vector4 tagColor, string text, Vector4 textColor)

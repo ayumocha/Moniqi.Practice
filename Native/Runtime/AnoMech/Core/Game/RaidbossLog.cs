@@ -42,8 +42,14 @@ internal sealed class RaidbossLog(SimWorld world)
         Append(line, serial + 1);
     }
 
+    internal event Action<string>? LineAdded;
+    internal event Action<uint>? Windup;
     private void Append(string line, int number)
     {
+        if (Windup != null && line.StartsWith("20|", StringComparison.Ordinal) &&
+            line.Split('|', 6) is { Length: 6 } fields &&
+            uint.TryParse(fields[4], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var cast)) Windup(cast);
+        LineAdded?.Invoke(line);
         lines.Enqueue(line); chars += line.Length; serial = number;
         while (lines.Count > 192 || chars > 18000) chars -= lines.Dequeue().Length;
     }

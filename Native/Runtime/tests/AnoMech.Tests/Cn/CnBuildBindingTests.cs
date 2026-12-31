@@ -53,6 +53,13 @@ public sealed class CnBuildBindingTests
     public void AcceptsVerifiedSoilPatchesWithoutTrustingTheAssemblyVersionAlone()
     {
         var builds = Build.SoilBuilds.ToArray();
+        var patch = builds.Single(b => b.Release == "26-12-30-02");
+        var previousPatch = builds.Single(b => b.Release == "26-12-30-01");
+        Assert.That(patch.DalamudVersion, Is.EqualTo(previousPatch.DalamudVersion));
+        Assert.That(patch.FfcsSha256, Is.EqualTo(previousPatch.FfcsSha256));
+        Assert.That(patch.DalamudSha256, Is.EqualTo("C898C9DB979DD003E1C0ACD215776399C65064413846274483D82DA741CD2FB6"));
+        Assert.That(patch.HashListSha256, Is.EqualTo("4E3667C16BFAE362E389CB0FC24D2DE6A8373B3BEC083B8EB343B25DFAA6353E"));
+        Assert.That(patch.DalamudSha256, Is.Not.EqualTo(previousPatch.DalamudSha256));
         Assert.That(builds.Select(b => b.Release), Does.Contain("26-12-30-01").And.Contain("26-12-29-01").And.Contain("26-12-23-01"));
         Assert.That(builds.Select(b => b.Release), Does.Contain("26-12-23-02").And.Contain("26-12-24-01"));
         Assert.That(builds.Select(b => b.Release), Does.Contain("26-12-18-02").And.Contain("26-12-21-01"));

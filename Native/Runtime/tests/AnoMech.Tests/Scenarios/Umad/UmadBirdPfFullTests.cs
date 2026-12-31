@@ -1,12 +1,18 @@
 using System.Numerics;
 using System.Text.RegularExpressions;
 using AnoMech.Control;
+using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
 using AnoMech.Scenarios.Umad;
+using AnoMech.Scenarios.Umad.P1Full;
+using AnoMech.Scenarios.Umad.P2Full;
 using AnoMech.Scenarios.Umad.P3Full;
+using AnoMech.Scenarios.Umad.P4Full;
+using AnoMech.Scenarios.Umad.P5Flood;
+using AnoMech.Scenarios.Umad.P5Full;
 using static AnoMech.Core.Game.Party.PartyRole;
 using static AnoMech.Scenarios.Umad.UmadConstants;
 
@@ -28,6 +34,182 @@ public sealed class UmadBirdPfFullTests
         MainTank,
         OffTank,
     ];
+
+    [Test]
+    public void BirdSushiRequiresBothDropsFromAllEightSeats()
+    {
+        Assert.That(UmadP1FullScenario.AllArrowsCleared(16, 16), Is.True);
+        Assert.That(UmadP1FullScenario.AllArrowsCleared(15, 15), Is.False);
+        Assert.That(UmadP1FullScenario.AllArrowsCleared(16, 15), Is.False);
+        Assert.That(UmadP1FullScenario.AllArrowsCleared(0, 0), Is.False);
+        var chapters = UmadTeaching.OverviewForStage(1).Chapters!;
+        Assert.That(chapters.Any(c => c.BirdPfSolution.Contains("断传")), Is.True);
+    }
+
+    [Test]
+    public void BirdSushiOffGridArrowBreaksTransmission()
+    {
+        var director = UmadPracticeDirector.Active;
+        try
+        {
+            director.ResetAll();
+            director.SetSelectedSlice(1, 4);
+            director.AutoLoopDrill = false;
+            var shifted = false;
+            var result = ExecuteUmadStage(1, 174, 39f, (game, elapsed) =>
+            {
+                if (elapsed is < 16.3f or > 16.5f) return;
+                game.World.Party.Get(ShieldHealer)!.SetPosition(Vector3.Zero);
+                shifted = true;
+            }, enableTeaching: true);
+            Assert.That(shifted, Is.True);
+            Assert.That(result.Passed, Is.False, result.Summary);
+            Assert.That(result.Summary, Does.Contain("三神回转寿司失败").And.Contain($"漏踩坐标 ({0f:F1}, {0f:F1})"));
+        }
+        finally { director.ResetAll(); }
+    }
+
+    [Test]
+    public void BirdCycloneHoldsAllEightUntilImpactThenReleasesNumbers()
+    {
+        var director = UmadPracticeDirector.Active;
+        try
+        {
+            director.ResetAll();
+            director.SetSelectedSlice(3, 2);
+            director.AutoLoopDrill = false;
+            var shift = UmadPracticeDirector.GetSliceSpec(3, 2).ShiftSeconds;
+            var stacked = false;
+            var released = false;
+            var result = ExecuteUmadStage(3, 302, 25f, (game, elapsed) =>
+            {
+                var time = elapsed + shift - UmadP3FullScenario.PreTargetableDurationSec - UmadP3FullScenario.LimitCutBaseSec;
+                if (time is < 20.2f or > 21.3f) return;
+                game.World.Teaching.Mode = TeachingMode.FullGuide;
+                var cue = game.World.Teaching.ReadOverlay(inCombat: true);
+                if (time < 20.55f)
+                {
+                    Assert.That(cue?.Title, Does.Contain("八人分摊"));
+                    var positions = game.World.Party.ActiveMembers().Select(m => m.Position).ToArray();
+                    Assert.That(positions, Has.Length.EqualTo(8));
+                    Assert.That(positions.Max(a => positions.Max(b => Vector3.Distance(a, b))), Is.LessThan(6f));
+                    stacked = true;
+                }
+                if (time > 21f)
+                {
+                    Assert.That(cue?.Title, Does.Contain("麻将冲锋"));
+                    released = true;
+                }
+            }, enableTeaching: true);
+            Assert.That(result.Passed, Is.True, result.Summary);
+            Assert.That(stacked && released, Is.True);
+        }
+        finally { director.ResetAll(); }
+    }
+
+    [Test]
+    public void BirdCycloneUsesActualSharesTankLbAndChaosDebuffs()
+    {
+        var sampled = false;
+        var result = ExecuteUmadStage(3, 371, 0.25f, (game, elapsed) =>
+        {
+            if (sampled || elapsed < 0.05f) return;
+            var world = game.World;
+            var chaos = world.SpawnEnemy(new(BNpcBaseId.Chaos, Level: 100))!;
+            var helper = world.SpawnEnemy(new(BNpcBaseId.Chaos, Level: 1))!;
+            var action = UmadActions.FullPartyCyclone.FromDamageOwner(chaos);
+            var party = world.Party.ActiveMembers().OrderByDescending(m => m == world.Party.Get(ShieldHealer)).ToArray();
+            Assert.That(party, Has.Length.EqualTo(8));
+            var healer = party[0];
+            EnemyActionContext Snapshot(int count)
+            {
+                var members = party.Take(count).ToArray();
+                var ctx = new EnemyActionContext(action, helper, healer, helper.Placement(), world.Party,
+                    0, new UmadNumbers(world), new Rng(911), world) { Hits = members };
+                action.Effects[0].Apply(ctx, members);
+                return ctx;
+            }
+            uint Amount(int count) => Snapshot(count).Outcomes.First().Damage!.Value.Amount;
+            var eight = Amount(8);
+            Assert.That(eight, Is.Positive);
+            Assert.That(Amount(2), Is.EqualTo(4d * eight).Within(3));
+            healer.AddStatus(196, 8f);
+            Assert.That(Amount(8), Is.EqualTo(.2 * eight).Within(1));
+            Assert.That(Snapshot(1).IsKilled(healer), Is.True);
+            healer.AddStatus(StatusId.WindResistanceDownII, .96f);
+            Assert.That(Amount(8), Is.EqualTo(eight).Within(1));
+            chaos.AddStatus(1193, 10f);
+            Assert.That(Amount(8), Is.EqualTo(.9 * eight).Within(1));
+            helper.AddStatus(1193, 10f);
+            Assert.That(Amount(8), Is.EqualTo(.9 * eight).Within(1));
+            sampled = true;
+        });
+        Assert.That(result.Passed, Is.True, result.Summary);
+        Assert.That(sampled, Is.True);
+    }
+
+    [Test]
+    public void BirdForsakenFollowsBaitsAndReplaysWithoutReusingHoles()
+    {
+        Vector3[] route = [new(-7, 0, 7), new(-7, 0, -7), new(7, 0, -7), new(7, 0, 7)];
+        var variants = new HashSet<byte>();
+        var cardinals = new HashSet<byte>();
+        for (var seed = 1; seed <= 64; seed++)
+        {
+            var arena = new UmadForsakenState(new Rng(seed));
+            var replay = new UmadForsakenState(new Rng(seed));
+            var indices = new HashSet<byte>();
+            for (var i = 0; i < 4; i++)
+            {
+                var wave = arena.Snapshot(route[i], route[i]);
+                Assert.That(wave, Is.EqualTo(replay.Snapshot(route[i], route[i])));
+                Assert.That(indices.Add(wave.First.Index) && indices.Add(wave.Second.Index), Is.True);
+                Assert.That(Vector3.Distance(wave.Yellow, route[i]), Is.LessThan(.5f));
+                if (i == 0)
+                {
+                    Assert.That(wave.First.Index, Is.EqualTo(0x1C));
+                    Assert.That(wave.Second.Index, Is.EqualTo(0x14));
+                }
+                if (i == 1)
+                {
+                    Assert.That(wave.First.Index, Is.EqualTo(0x1B));
+                    Assert.That(wave.Second.Diagonal, Is.True);
+                    variants.Add(wave.Second.Index);
+                }
+                if (i == 2)
+                {
+                    Assert.That(wave.Second.Diagonal, Is.True);
+                    cardinals.Add(wave.First.Index);
+                }
+                if (i == 3)
+                {
+                    Assert.That(wave.First.Diagonal || wave.Second.Diagonal, Is.False);
+                    Assert.That(Vector3.Distance(wave.First.Ground, route[i]), Is.LessThan(Vector3.Distance(wave.Second.Ground, route[i])));
+                }
+            }
+        }
+        Assert.That(variants, Is.EquivalentTo(new byte[] { 0x19, 0x1A }));
+        Assert.That(cardinals, Is.EquivalentTo(new byte[] { 0x15, 0x16 }));
+    }
+
+    [Test]
+    public void BirdForsakenOffRouteBaitsSnapAndConflictingYellowMovesToDiagonal()
+    {
+        var arena = new UmadForsakenState(new Rng(19));
+        var east = new Vector3(12, 0, 1);
+        var one = arena.Snapshot(new(8, 0, -6), east);
+        Assert.That(one.First.Index, Is.EqualTo(0x1A));
+        Assert.That(one.Yellow.Z, Is.Zero);
+        Assert.That(one.Yellow.X, Is.InRange(9f, 10f));
+        arena.Snapshot(new(-8, 0, -6), east);
+        var three = arena.Snapshot(east, east);
+        Assert.That(three.First.Index, Is.EqualTo(0x15));
+        Assert.That(three.Yellow.X, Is.EqualTo(6.75f).Within(.001f));
+        Assert.That(three.Yellow.Z, Is.EqualTo(6.75f).Within(.001f));
+        var four = arena.Snapshot(new(-12, 0, 0), new(0, 0, -10));
+        Assert.That(four.First.Index, Is.EqualTo(0x17));
+        Assert.That(four.Second.Index, Is.AnyOf((byte)0x16, (byte)0x18));
+    }
 
     [Test]
     public void P3BlackHoleDefaultPriorityMatchesBirdHdt()
@@ -344,7 +526,7 @@ public sealed class UmadBirdPfFullTests
             director.Manual.P3BlackHoleLine = P3LineChoice.Line2;
             director.Manual.P3StompOrder = TriChoice.B;
             Assert.That(ExecuteUmadStage(3, 6301, 0.2f).Passed, Is.True);
-            Assert.That(director.LastPullSummary, Does.Contain("火点名").And.Contain("逆风").And.Contain("5号麻将").And.Contain("黑洞2号土").And.Contain("先塔后分摊"));
+            Assert.That(director.LastPullSummary, Does.Contain("火点名").And.Contain("混沌之风(背对)").And.Contain("5号麻将").And.Contain("黑洞2号土").And.Contain("先塔后分摊"));
 
             // P4 manual override check (AllaganField + Fake flood + Eye + Fake gaze)
             director.Manual.P4FloodDebuff = TriChoice.B;
@@ -376,6 +558,309 @@ public sealed class UmadBirdPfFullTests
             director.ResetAll();
             director.Mode = UmadPracticeSelectionMode.Random;
         }
+    }
+
+    [Test]
+    public void BirdTeachingKeepsRelativeSidesAndPerSoakerMarks()
+    {
+        var spread = UmadTeaching.OverviewForStage(1).Chapters!.Single(c => c.Title.Contains("上火下冰"));
+        Assert.That(spread.BirdPfSolution, Does.Contain("面向BOSS，MT组左、ST组右"));
+        foreach (int round in new[] { 1, 2, 3, 4, 5, 6 })
+        {
+            var rule = UmadTeaching.TowerRefreshRule(round);
+            Assert.That(rule, Does.Contain("闲人保留"));
+            Assert.That(rule, Does.Contain(round % 2 == 0 ? "3扇、3钢、2摊" : "4扇、4钢"));
+        }
+        Assert.That(UmadTeaching.TowerRefreshRule(7), Does.Contain("B组").And.Contain("A组保留"));
+        Assert.That(UmadTeaching.TowerRefreshRule(8), Does.Contain("全队标记清空"));
+    }
+
+    [Test]
+    public void BirdReviewEmbraceAndLastTowersUseTheirOwnPlans()
+    {
+        Assert.That(UmadTeaching.EmbracePlan(UltimateEmbraceMode.DualTankShare), Does.Contain("分摊"));
+        Assert.That(UmadTeaching.EmbracePlan(UltimateEmbraceMode.MtSolo), Does.StartWith("MT").And.Contain("无敌单吃"));
+        Assert.That(UmadTeaching.EmbracePlan(UltimateEmbraceMode.StSolo), Does.StartWith("ST").And.Contain("挑衅"));
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.That(UmadTeaching.EndPlan(i, true), Does.Contain("新塔之间"));
+            Assert.That(UmadTeaching.EndPlan(i, false), Does.Contain("新塔对面"));
+        }
+        Assert.That(UmadTeaching.EndPlan(3, true), Does.Contain("留在A").And.Not.Contain("新塔"));
+        Assert.That(UmadTeaching.EndPlan(3, false), Does.Contain("A点集合引导再穿C").And.Not.Contain("新塔"));
+    }
+
+    [TestCase(0u, 669990u)]
+    [TestCase(65000u, 19990u)]
+    [TestCase(66000u, 9990u)]
+    [TestCase(66999u, 0u)]
+    [TestCase(70000u, 0u)]
+    public void BirdReviewFieldInvertsBeforeMultiplication(uint damage, uint inverted)
+    {
+        Assert.That(UmadP4FullScenario.FieldDamage(false, damage), Is.EqualTo(inverted));
+        Assert.That(UmadP4FullScenario.FieldDamage(true, damage), Is.EqualTo(damage * 10));
+    }
+
+    [Test]
+    public void BirdReviewStoppedNpcFailsFakeBomb()
+    {
+        var director = UmadPracticeDirector.Active;
+        try
+        {
+            director.ResetAll();
+            director.SetSelectedSlice(4, 2);
+            director.AutoLoopDrill = false;
+            director.Mode = UmadPracticeSelectionMode.Manual;
+            director.Manual.P4Gaze1Truth = TriChoice.B;
+            var shift = UmadPracticeDirector.GetSliceSpec(4, 2).ShiftSeconds;
+            var result = ExecuteUmadStage(4, 401, 76f + UmadP4FullScenario.PreKefkaSaysOffsetSec - shift, (game, elapsed) =>
+            {
+                var ks = elapsed + shift - UmadP4FullScenario.PreKefkaSaysOffsetSec;
+                if (ks is < 70.9f or > 71.4f) return;
+                foreach (var npc in game.World.Party.ActiveMembers().OfType<SimNpc>())
+                    npc.StopMoving();
+            }, enableTeaching: true);
+            Assert.That(result.Passed, Is.False);
+            Assert.That(result.Summary, Does.Contain($"action={ActionId.DeathBomb}"));
+        }
+        finally { director.ResetAll(); }
+    }
+
+    [Test]
+    public void BirdReviewBothTankSwapsPrecedeDepartureAndAllFourStacksWaitForImpact()
+    {
+        var swaps = new HashSet<float>();
+        var samples = new HashSet<int>();
+        float[] waves = [159.61f, 167.81f, 175.96f, 184.11f];
+        var result = ExecuteUmadStage(5, 501, 191f, (game, elapsed) =>
+        {
+            foreach (var start in new[] { UmadP5FullScenario.Orchestra1BaseSec, UmadP5FullScenario.Orchestra2BaseSec })
+            {
+                if (elapsed - start is < 9.3f or > 9.49f || !swaps.Add(start)) continue;
+                var run = (UmadRun)game.ActiveScenario!;
+                var holder = ((IPartyEnmitySource)run).EnmityHolder(run.DamageTargets.Single());
+                Assert.That(holder?.HasStatus(StatusId.OrchestraHolyStatus), Is.True);
+            }
+            for (var i = 0; i < waves.Length; i++)
+            {
+                var delta = elapsed - waves[i];
+                if (delta is < 0 or > 6.5f) continue;
+                var sample = delta switch { >= 6.1f => 2, >= 5.3f => 1, >= 1f => 0, _ => -1 };
+                if (sample < 0 || !samples.Add(i * 3 + sample)) continue;
+                game.World.Teaching.Mode = TeachingMode.FullGuide;
+                var instruction = game.World.Teaching.ReadOverlay(inCombat: true)?.Instruction;
+                Assert.That(instruction, Does.Contain(sample < 2 ? $"第{i + 1}轮" : i == 3 ? "全部结束" : $"第{i + 2}轮"));
+            }
+        }, enableTeaching: true);
+        Assert.That(result.Passed, Is.True, result.Summary);
+        Assert.That(swaps, Has.Count.EqualTo(2));
+        Assert.That(samples, Has.Count.EqualTo(12));
+    }
+
+    [Test]
+    public void FirstFirewallEndsAtLargeThunderAndLimitCutFillsEightGaps()
+    {
+        var samples = new List<int>();
+        const float intro = UmadP3FullScenario.PreTargetableDurationSec;
+        var result = ExecuteUmadStage(3, 301, intro + 36f, (game, elapsed) =>
+        {
+            if (samples.Count == 2 || elapsed - intro < (samples.Count == 0 ? 34.5f : 34.8f)) return;
+            samples.Add(game.World.Party.ActiveMembers().Count(m =>
+                m.HasStatus(StatusId.EpicHero) || m.HasStatus(StatusId.FatedHero)));
+            if (samples.Count != 2) return;
+            foreach (var fire in new[] { 1, 3, 5, 7 })
+            {
+                var spread = new UmadP3FullState(game.World, new() { FireSpot = fire });
+                Assert.That(spread.FireSpreadSpot(ShieldHealer), Is.EqualTo((fire + 1) % 8));
+                Assert.That(spread.FireSpreadSpot(CasterDps), Is.EqualTo(fire - 1));
+            }
+            foreach (var cw in new[] { true, false })
+            {
+                var state = new UmadP3FullState(game.World, new() { StartSpot = 4, Clockwise = cw });
+                for (var k = 0; k < 8; k++)
+                {
+                    var angle = (cw ? 1 : -1) * (22.5f + k * 45f) * MathF.PI / 180f;
+                    var expected = new Vector2(MathF.Sin(angle), MathF.Cos(angle));
+                    Assert.That(Vector2.Distance(UmadP3FullState.OnCircle2(state.SafeHeading(k), 1), expected),
+                        Is.LessThan(0.001f), $"cw={cw}, number={k + 1}");
+                }
+            }
+        });
+        Assert.That(result.Passed, Is.True, result.Summary);
+        Assert.That(samples, Is.EqualTo(new[] { 8, 0 }));
+        var chapters = UmadTeaching.OverviewForStage(3).Chapters!;
+        Assert.That(chapters.Any(c => c.WatchFor.Contains("开始读条钢铁【暴雷】时解除")), Is.True);
+        Assert.That(chapters.Any(c => c.BirdPfSolution.Contains("1号偏22.5°，之后每号隔45°")), Is.True);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void CrowdGazeBadgeAndArrowAgreeWithBothEyeChecks(bool real)
+    {
+        var director = UmadPracticeDirector.Active;
+        try
+        {
+            director.ResetAll();
+            director.Mode = UmadPracticeSelectionMode.Manual;
+            director.Manual.P4Gaze1Truth = real ? TriChoice.A : TriChoice.B;
+            director.Manual.P4Gaze1Role = TriChoice.B;
+            var seen = new HashSet<string>();
+            var result = ExecuteUmadStage(4, 401, 124f, (game, _) =>
+            {
+                var teaching = game.World.Teaching;
+                teaching.Mode = TeachingMode.FullGuide;
+                var snap = teaching.ReadOverlay(inCombat: true);
+                if (snap == null || !snap.Title.Contains("轮石化眼") || snap.Facing == null || !seen.Add(snap.Title)) return;
+                var isReal = snap.Title.Contains("真眼");
+                if (snap.Title.Contains("第1轮"))
+                {
+                    Assert.That(isReal, Is.EqualTo(real));
+                    Assert.That(snap.ActionBadge, Does.Contain("人群"));
+                }
+                Assert.That(snap.Facing.Away, Is.EqualTo(isReal));
+                if (snap.ActionBadge?.Contains("人群") != true) return;
+                var direction = isReal ? "背对" : "面向双眼";
+                Assert.That(snap.ActionBadge, Does.Contain(direction));
+                Assert.That(snap.Instruction, Does.Contain(direction));
+                Assert.That(snap.Facing.Label, Does.Contain(direction));
+            }, enableTeaching: true);
+            Assert.That(result.Passed, Is.True, result.Summary);
+            Assert.That(seen, Has.Count.EqualTo(2));
+        }
+        finally
+        {
+            director.ResetAll();
+            director.Mode = UmadPracticeSelectionMode.Random;
+        }
+    }
+
+    [Test]
+    public void ForcedFloodRoutesFollowBothDiagonals()
+    {
+        int[] steps = [0, 1, 2, 2];
+        foreach (var ne in new[] { FloodDirection.Forward, FloodDirection.Reversed })
+        foreach (var nw in new[] { FloodDirection.Forward, FloodDirection.Reversed })
+        foreach (var clockwise in new[] { false, true })
+        {
+            var state = new UmadP5FloodState(new Rng(12), new()
+            {
+                LineNeSw = ne, LineNwSe = nw, RotationClockwise = clockwise,
+            });
+            Assert.That(state.RotationClockwise, Is.EqualTo(clockwise));
+            for (var tick = 0; tick < 4; tick++)
+            {
+                var q = UmadP5FloodAi.QuadrantAt(state, tick);
+                Assert.That(q, Is.EqualTo((state.StartQuadrant + (clockwise ? 1 : -1) * steps[tick] + 4) % 4));
+                var dir = new Vector2(MathF.Sin(q * MathF.PI / 2), -MathF.Cos(q * MathF.PI / 2));
+                var neWave = (tick % 2 == 0) == state.NeSwFirst;
+                var reverse = neWave ? state.NeSwReversed : state.NwSeReversed;
+                var normal = Vector2.Normalize(new Vector2(neWave ? 1 : -1, -1));
+                var near = (reverse != (tick >= 2) ? -5 : 5);
+                var distance = Vector2.Dot(dir * 4, normal);
+                Assert.That(MathF.Min(MathF.Abs(distance - near), MathF.Abs(distance + 3 * near)),
+                    Is.GreaterThan(5 + 1.2f), $"tick={tick}, ne={ne}, nw={nw}, cw={clockwise}");
+            }
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ForcedFloodSurvivesFourWaves(bool clockwise)
+    {
+        var director = UmadPracticeDirector.Active;
+        try
+        {
+            director.ResetAll();
+            director.Mode = UmadPracticeSelectionMode.Manual;
+            director.Manual.P5FloodRotation = clockwise ? TriChoice.A : TriChoice.B;
+            var positions = new List<Vector3>();
+            var result = ExecuteUmadStage(5, 501, 31f, (game, elapsed) =>
+            {
+                var waveTime = UmadP5FullScenario.FloodBaseSec + UmadP5FloodScenario.FirstTelegraphAt
+                    + UmadP5FloodScenario.ResolveDelayAfterTelegraph + positions.Count * UmadP5FloodScenario.TelegraphStagger;
+                if (positions.Count == 4 || elapsed < waveTime - 0.08f) return;
+                var members = game.World.Party.ActiveMembers().ToList();
+                Assert.That(members, Has.Count.EqualTo(8));
+                var center = members.Aggregate(Vector3.Zero, (sum, m) => sum + m.Position) / members.Count;
+                Assert.That(members.Max(m => Vector3.Distance(m.Position, center)), Is.LessThan(1.6f));
+                positions.Add(center);
+            });
+            Assert.That(result.Passed, Is.True, result.Summary);
+            Assert.That(positions, Has.Count.EqualTo(4));
+            var start = positions[0];
+            var next = new Vector3(-start.Z, 0, start.X) * (clockwise ? 1 : -1);
+            Assert.That(start.Length(), Is.EqualTo(4f).Within(0.3f));
+            Assert.That(Vector3.Distance(positions[1], next), Is.LessThan(0.4f));
+            Assert.That(Vector3.Distance(positions[2], -start), Is.LessThan(0.4f));
+            Assert.That(Vector3.Distance(positions[3], -start), Is.LessThan(0.4f));
+        }
+        finally
+        {
+            director.ResetAll();
+            director.Mode = UmadPracticeSelectionMode.Random;
+        }
+    }
+
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(3)]
+    [TestCase(4)]
+    [TestCase(5)]
+    public void SmartRetryPreservesEncounterRandomStream(int stage)
+    {
+        var director = UmadPracticeDirector.Active;
+        try
+        {
+            director.ResetAll();
+            director.Mode = UmadPracticeSelectionMode.SmartRotation;
+            for (int seed = 301; seed <= 303; seed++)
+            {
+                int? next = null;
+                void Sample(Game g, float _) => next ??= g.World.Rng.Next(int.MaxValue);
+                director.LockedSeed = null;
+                Assert.That(ExecuteUmadStage(stage, seed, 0.2f, Sample).Passed, Is.True);
+                var original = (director.LastPullSummary, next);
+                Assert.That(next, Is.Not.Null);
+                director.LockedSeed = seed;
+                next = null;
+                Assert.That(ExecuteUmadStage(stage, seed, 0.2f, Sample).Passed, Is.True);
+                Assert.That((director.LastPullSummary, next), Is.EqualTo(original));
+            }
+        }
+        finally
+        {
+            director.ResetAll();
+            director.Mode = UmadPracticeSelectionMode.Random;
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ManualAssignmentsStayPrivateAcrossCoachChatAndDesktop(bool watch)
+    {
+        var checkedLesson = false;
+        var result = ExecuteUmadStage(1, 801, 2f, (game, _) =>
+        {
+            if (checkedLesson) return;
+            var teaching = game.World.Teaching;
+            DebugBotControl.Enabled = false;
+            teaching.Mode = watch ? TeachingMode.WatchCue : TeachingMode.ReviewOnly;
+            teaching.BriefEnabled = true;
+            teaching.ExplainRich(0, 5, "Hidden title", "Hidden roll", "Hidden rule", _ => "Hidden answer",
+                watchGuide: new TeachingWatchGuide("Look", "Rule"));
+            Assert.That(teaching.HideLiveAssignments, Is.True);
+            Assert.That(teaching.Read(), Is.Null);
+            Assert.That(teaching.ReadCues().items.Any(x => x.title == "Hidden title"), Is.False);
+            var briefs = new List<string>();
+            teaching.DrainBriefings((_, _, title, text) => briefs.Add(title + text(game.World.Party.PlayerRole)));
+            Assert.That(briefs.Any(b => b.Contains("Hidden")), Is.False);
+            Assert.That(briefs.Any(b => b.Contains("Look Rule")), Is.EqualTo(watch));
+            DebugBotControl.Enabled = true;
+            Assert.That(teaching.HideLiveAssignments, Is.False);
+            Assert.That(teaching.ReadCues().items.Any(x => x.title == "Hidden title"), Is.True);
+            checkedLesson = true;
+        }, enableTeaching: true);
+        Assert.That(result.Passed && checkedLesson, Is.True, result.Summary);
     }
 
     [Test]
@@ -749,6 +1234,7 @@ public sealed class UmadBirdPfFullTests
         var spec = UmadPracticeDirector.GetP1SliceSpec(slice);
         var sawTypes = new HashSet<Type>();
         var sawGhosts = false;
+        var drillSettled = false;
 
         try
         {
@@ -772,6 +1258,13 @@ public sealed class UmadBirdPfFullTests
                 enableTeaching: true,
                 probe: (game, _) =>
                 {
+                    if (!drillSettled && game.ActiveScenario is UmadRun { DrillCompleted: true } run)
+                    {
+                        Assert.That(run.Cleared, Is.False);
+                        Assert.That(GameRuntimeControlAdapter.DutyComplete(run, SessionStatus.Succeeded), Is.False);
+                        Assert.That(game.CaptureLastRun()?.outcome, Is.EqualTo("drill"));
+                        drillSettled = true;
+                    }
                     game.World.Teaching.Mode = TeachingMode.FullGuide;
                     var snap = game.World.Teaching.ReadOverlay(inCombat: true);
                     if (snap?.Visuals is { Count: > 0 })
@@ -785,6 +1278,7 @@ public sealed class UmadBirdPfFullTests
                 });
 
             Assert.That(passed, Is.True, $"Slice {slice} failed:\n{summary}");
+            Assert.That(drillSettled, Is.True);
             Assert.That(sawGhosts, Is.True, $"Slice {slice} should emit 8-player PartyGhost visuals");
 
             switch (slice)

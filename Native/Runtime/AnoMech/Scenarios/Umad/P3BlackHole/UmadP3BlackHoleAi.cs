@@ -562,6 +562,8 @@ public sealed class UmadP3BlackHoleAi(UmadP3BlackHoleAi.TetherOrder tetherOrder)
             AnoMech.Core.DiagnosticLog.Info($"[UmadP3BlackHoleAi] GrabTether: the new set showed {waited:F2}s after the grab was due{(shown ? "" : " -- gave up waiting")}.");
         if (GrabTether(tetherIndex, playerIndex)?.A is not { } hole) return;
         setHoles.TryAdd(hole, dueAt);
+        world.Events.Add(0.05f, () => BlackHoleTetherAssist.Check(world, state.ScenarioObjects.Tethers,
+            assignedHole, i => state.Roles.Get(i), TetherSeat(playerIndex)));
         world.Events.Add(TetherRegrabInterval, () => HoldOnTo(hole, playerIndex, dueAt + NewSetMaxWaitSeconds));
     }
 
@@ -572,7 +574,7 @@ public sealed class UmadP3BlackHoleAi(UmadP3BlackHoleAi.TetherOrder tetherOrder)
         var player = state.Roles.Get(TetherSeat(playerIndex));
         var tether = state.ScenarioObjects.Tethers.FirstOrDefault(t => ReferenceEquals(t.A, hole));
         if (player is null || tether is null || ReferenceEquals(tether.B, player) || world.Events.Elapsed >= until) return;
-        if (!player.IsIntercepting) player.Intercept(tether, 3f);
+        if (!player.IsIntercepting && TetherHeldBy(player) == null) player.Intercept(tether, 3f);
         world.Events.Add(TetherRegrabInterval, () => HoldOnTo(hole, playerIndex, until));
     }
 

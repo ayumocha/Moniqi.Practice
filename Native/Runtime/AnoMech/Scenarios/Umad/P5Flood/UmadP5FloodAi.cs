@@ -7,9 +7,6 @@ using AnoMech.Core.SimObjects;
 
 namespace AnoMech.Scenarios.Umad.P5Flood;
 
-// Stacks near the boss in a cardinal quadrant and rotates 90 deg after every tick's resolve, in
-// one direction for the whole sequence. Addresses every slot; MoveTo no-ops for a real human
-// outside debug-bot control.
 public sealed class UmadP5FloodAi : IScenarioAi<UmadP5FloodState>
 {
     public string Name => "Rotate";
@@ -50,11 +47,9 @@ public sealed class UmadP5FloodAi : IScenarioAi<UmadP5FloodState>
         }
     }
 
-    // Ticks 0 and 1 share a quadrant: the tick-1-safe cardinal is always also tick-2-safe (see
-    // UmadP5FloodState); rotation starts from tick 2.
-    private static int QuadrantAt(UmadP5FloodState state, int tick)
+    internal static int QuadrantAt(UmadP5FloodState state, int tick)
     {
-        var rotations = Math.Max(0, tick - 1);
+        var rotations = Math.Min(tick, 2);
         var step = state.RotationClockwise ? rotations : -rotations;
         return ((state.StartQuadrant + step) % 4 + 4) % 4;
     }

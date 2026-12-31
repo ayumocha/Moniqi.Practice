@@ -726,6 +726,8 @@ internal sealed class UmadP3FullBlackHoleAi
             AnoMech.Core.DiagnosticLog.Info($"[UmadP3BlackHoleAi] GrabTether: the new set showed {waited:F2}s after the grab was due{(shown ? "" : " -- gave up waiting")}.");
         if (GrabTether(tetherIndex, playerIndex)?.A is not { } hole) return;
         setHoles.TryAdd(hole, dueAt);
+        world.Events.Add(0.05f, () => BlackHoleTetherAssist.Check(world, SortedTethers(),
+            assignedHole, i => world.Party.Get(priorityRoles[i]), TetherSeat(playerIndex)));
         var until = holdUntil ?? (dueAt + 4.2f);
         world.Events.Add(TetherRegrabInterval, () => HoldOnTo(hole, playerIndex, until, 3f));
     }
@@ -744,7 +746,7 @@ internal sealed class UmadP3FullBlackHoleAi
         var tether = SortedTethers().FirstOrDefault(t => ReferenceEquals(t.A, hole));
         if (player is null || !player.IsAlive() || !world.Party.IsBotDriven(player) || tether is null || (world.Events.Elapsed - phaseStart) >= until) return;
         if (!ReferenceEquals(assignedHole.GetValueOrDefault(seat), hole)) return;
-        if (!ReferenceEquals(tether.B, player) && !player.IsIntercepting)
+        if (!ReferenceEquals(tether.B, player) && !player.IsIntercepting && TetherHeldBy(player) == null)
         {
             var role = (player as ISimPartyMember)?.Role.ToString() ?? $"player#{seat}";
             AnoMech.Core.DiagnosticLog.Warn($"[UmadP3BlackHoleAi] HoldOnTo: {role} lost assigned tether at t={(world.Events.Elapsed - phaseStart):F2}s -- re-intercepting.");
@@ -800,7 +802,10 @@ internal sealed class UmadP3FullBlackHoleAi
             {
                 var melee = sp.Role.IsTank() || sp.Role is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB;
                 var pullSpot = PickSafeTetherPullSpot(holePos, melee);
-                world.Teaching.Point(sp.Role, new Vector3(pullSpot.X, 0f, pullSpot.Y), world.Events.Elapsed + 6.0f, "顺时针67°拉线位");
+                var cross = holePos.X * pullSpot.Y - holePos.Y * pullSpot.X;
+                var angle = MathF.Atan2(cross, Vector2.Dot(holePos, pullSpot)) * 180f / MathF.PI;
+                world.Teaching.Point(sp.Role, new Vector3(pullSpot.X, 0f, pullSpot.Y), world.Events.Elapsed + 6.0f,
+                    $"{(angle < 0f ? "逆" : "顺")}时针{MathF.Abs(angle):F0}°拉线位，避开干扰黑洞");
             }
             return;
         }

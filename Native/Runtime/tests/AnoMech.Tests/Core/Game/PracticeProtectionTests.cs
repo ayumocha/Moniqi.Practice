@@ -37,6 +37,19 @@ public sealed class PracticeProtectionTests
     }
 
     [Test]
+    public void ConfusionOnlyAllowsItsOwnForcedAttack()
+    {
+        Player.AddStatus(CommonActions.ConfusedStatus, 6f);
+        Assert.That(Player.BlocksAction(CommonActions.ConfusedAttack), Is.True);
+        Player.ActorControl.SetConfused(true);
+        Assert.That(Player.ActionsLocked, Is.True);
+        Assert.That(Player.BlocksAction(CommonActions.ConfusedAttack), Is.False);
+        Assert.That(Player.BlocksAction(new EnemyAction(CommonActions.ConfusedAttack.ActionId)), Is.True);
+        Player.AddStatus(2, 3f); // Stun still prevents forced attacks.
+        Assert.That(Player.BlocksAction(CommonActions.ConfusedAttack), Is.True);
+    }
+
+    [Test]
     public void MechanicFailureIsRecordedWithoutFreezingProtectedPractice()
     {
         game.GodMode = true;

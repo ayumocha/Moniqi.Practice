@@ -458,6 +458,8 @@ public sealed partial class MultiplayerManager
                 var wasPersonallyProtected = MySeatProtected;
                 if (!lobby.Started || previousPull != lobby.PullId) ClearResurrectionOffers(endPull: true);
                 Session.ApplyLobbyState(lobby);
+                PracticeChecks = lobby.ReadyRevision != Guid.Empty;
+                Check.Mirror(lobby);
                 if (!wasProtected && Session.Invincible && Plugin.Game.Mode == SessionMode.Peer)
                     Plugin.Game.ApplyPracticeProtection();
                 if (!wasPersonallyProtected && MySeatProtected && Plugin.Game.Mode == SessionMode.Peer)
@@ -524,6 +526,19 @@ public sealed partial class MultiplayerManager
                 break;
             case BriefingMessage brief when !IsHost:
                 ReceiveBriefing(brief);
+                break;
+            case BandPlanMessage offer when !IsHost && isFromHost:
+                if (offer.Plan?.Valid == true && Plugin.BandSession is { } band)
+                    band.Offered = offer.Plan with { Name = "房主分享 · 绝妖星" };
+                break;
+            case PracticeReadyMessage vote when IsHost:
+                ReceiveReady(vote);
+                break;
+            case BandResultMessage { Result: { } result } when !IsHost && isFromHost && MatchesPull(result.Id):
+                Plugin.BandSession?.ReceiveResult(result);
+                break;
+            case BandIncidentMessage error when !IsHost && isFromHost && MatchesPull(error.Pull):
+                Plugin.BandSession?.Receive(error.Item);
                 break;
             case RunReportMessage report when !IsHost:
                 if (peerBriefings.TakeReport(report, MyClaimedRole) is { } snapshot)
@@ -605,12 +620,14 @@ public sealed partial class MultiplayerManager
                 break;
             // Only a seated peer can end the run for everyone.
             case ResetRequestMessage req when IsHost && MatchesPull(req.Pull) && Session.RoleOf(req.PeerId) != null:
+                if (PracticeChecks) { SuggestRestart(req.PeerId); break; }
                 DiagnosticLog.Info($"[Multiplayer] {Session.NameOf(req.PeerId)} requested a reset.");
                 if (Plugin.Game.ManualPulls) ReturnToRoomOpening();
                 else Plugin.Game.Reset();
                 break;
             // IsInInstance, not running: Leave must still work after a Reset.
             case LeaveRequestMessage req when IsHost && Session.RoleOf(req.PeerId) != null:
+                if (PracticeChecks) break;
                 DiagnosticLog.Info($"[Multiplayer] {Session.NameOf(req.PeerId)} requested to leave the instance.");
                 if (Plugin.Game.World.Map.IsInInstance)
                     Plugin.Game.Leave();

@@ -8,17 +8,17 @@ namespace AnoMech.Tests;
 
 // Pinned: NE-SW leads, both lines march Forward, the stack always on RH. Every lane is 40 x 10,
 // running from its wall anchor at +-45 deg; the party clumps at r=4 off a cardinal, MT at the
-// quadrant centre + (0,1.2), and only rotates after tick 1. Each tick's stack picks its targets
+// quadrant centre + (0,1.2), and rotates after ticks 0 and 1. Each tick's stack picks its targets
 // 0.12s before the waves and kills ~0.5s later, the waves 1s later: tests pull the player out of
 // the stack between the two, or the stack kills the rest first.
 //
 //   5.85   Party converges South.
 //   7.03   Tick 0's stack takes its targets; ticks 1-3 at 8.05, 9.07, 10.09.
 //   7.15   Tick 0, NE-SW from (-10.6,-17.7) and (-24.7,-3.5): hits N and E.
+//   7.25   Party rotates counter-clockwise to East.
 //   8.17   Tick 1, NW-SE from (10.6,-17.7) and (24.7,-3.5): hits N and W.
-//   8.27   Party rotates counter-clockwise to East.
+//   8.27   Party rotates to North and holds through the fourth wave.
 //   9.19   Tick 2, NE-SW from (-3.5,-24.7) and (-17.7,-10.6): hits S and W.
-//   9.29   Party rotates to North.
 //  10.21   Tick 3, NW-SE from (3.5,-24.7) and (17.7,-10.6): hits E and S.
 //
 // A run pauses 5s after its first death.
@@ -68,9 +68,9 @@ public class UmadP5FloodScenarioTests
             .TeleportAt(7.10f, to: new(x, z))
             .ShouldKill(ActionId.FloodAOE, MainTank);
 
-    // Back to its South clump spot, after rotating East with the stack.
+    // Returning to the starting spot after the second stack puts the player in the third wave.
     [Test]
-    public void NotRotatingAfterSecondWaveDies()
+    public void ReturningToStartAfterSecondWaveDies()
         => Flood(MainTank)
             .TeleportAt(9.14f, to: new(0f, 5.2f))
             .ShouldKill(ActionId.FloodAOE, MainTank);
@@ -97,9 +97,9 @@ public class UmadP5FloodScenarioTests
             .ShouldKill(ActionId.ChaoticFlood, RegenHealer);
 
     [Test]
-    public void StayingAfterThirdWaveDies()
+    public void StandingEastDuringFourthWaveDies()
         => Flood(MainTank)
-            .FreezeAt(9.25f)
+            .TeleportAt(10.16f, to: new(4f, 1.2f))
             .ShouldKill(ActionId.FloodAOE, MainTank);
 
     [Test]

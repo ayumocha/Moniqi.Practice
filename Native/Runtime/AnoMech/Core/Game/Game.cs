@@ -76,9 +76,11 @@ public sealed partial class Game : IDisposable
     // Temporary native attributes can only be restored once the run's actors
     // and their vital/effect leases have been cleared by ScenarioSession.End.
     internal event Action<ScenarioSession>? RunRetired;
+    internal event Action<PlayerAction>? PracticeResolved;
     public event Action<bool>? RunFinished;
     public event Action<string>? MechanicFailed;
     // statusId names the status that killed, for a death no action dealt (DieOfStatus).
+    internal event Action<PartyRole, string>? PracticeDeathPrevented;
     public event Action<PartyRole, string, uint?, ushort?>? PartyMemberKilled;
     internal event Action? UnplannedPartyDeath;
     // Back in the inn: a Leave, or the native zone going away under the stay.
@@ -151,6 +153,7 @@ public sealed partial class Game : IDisposable
             {
                 next.Run.Scenario.OnPlayerAction(next.Action);
                 World.Numbers?.OnPlayerAction(next.Action, World);
+                if (next.Action.Step == PlayerActionStep.Resolved) PracticeResolved?.Invoke(next.Action);
             }
         }
     }
@@ -285,8 +288,9 @@ public sealed partial class Game : IDisposable
         DiagnosticLog.RotateNow();
         Plugin.Framework.Run(() =>
         {
-            EndRun(exited: true);
-            ExitInstance();
+            try { EndRun(exited: true); }
+            catch (Exception e) { DiagnosticLog.Warn($"[Game] Run cleanup on leave failed: {e}"); }
+            finally { ExitInstance(); }
         });
     }
 
@@ -361,7 +365,8 @@ public sealed partial class Game : IDisposable
         PeerClockDelay = 0;
         if (run is { } ending)
         {
-            ending.Settle(exited);
+            try { ending.Settle(exited); }
+            catch (Exception e) when (exited) { DiagnosticLog.Warn($"[Game] End-of-run reporting failed: {e}"); }
             ending.Settled -= PublishLastRun;
             RetireCombat(ending);
             run = null;
@@ -369,7 +374,8 @@ public sealed partial class Game : IDisposable
             endedRun = ending;
             ending.Finished -= OnRunFinished;
             ending.MechanicFailed -= OnMechanicFailed;
-            ending.End();
+            try { ending.End(); }
+            catch (Exception e) when (exited) { DiagnosticLog.Warn($"[Game] Scenario cleanup failed: {e}"); }
             try { RunRetired?.Invoke(ending); }
             catch (Exception e) { DiagnosticLog.Warn($"[Game] Post-run restoration failed: {e}"); }
         }
@@ -379,8 +385,9 @@ public sealed partial class Game : IDisposable
     // and restores the player's temporary vitals while the instance is valid.
     private void RetireCombat(ScenarioSession? ending)
     {
-        PartyCombat?.Dispose();
-        PartyCombat = null;
+        try { PartyCombat?.Dispose(); }
+        catch (Exception e) { DiagnosticLog.Warn($"[Game] Party cleanup failed: {e}"); }
+        finally { PartyCombat = null; }
         if (ending == null) return;
         try { RunEnding?.Invoke(ending); }
         catch (Exception e) { DiagnosticLog.Warn($"[Game] Combat cleanup failed: {e}"); }
@@ -522,6 +529,7 @@ public sealed partial class Game : IDisposable
             if (!requiredSacrifice)
             {
                 run?.RecordDeath(target.Role, cause, true);
+                PracticeDeathPrevented?.Invoke(target.Role, cause);
                 if (target is SimPlayer) World.Teaching.RecordMistake(target.Role, cause, preventedByGodMode: true);
             }
             DiagnosticLog.Info($"[Game] Practice protection prevented a lethal hit on {target.Role} from {cause}.");
@@ -530,7 +538,7 @@ public sealed partial class Game : IDisposable
         DiagnosticLog.Warn(
             $"[Game] Kill: {target.Role} died at ({(target as IPositioned)?.Position.X:F1},{(target as IPositioned)?.Position.Z:F1}) -- {cause}");
         var deathMessage = $"{DescribeName(target)}因「{cause}」倒下了。";
-        Plugin.ChatGui.Print(new XivChatEntry { Type = XivChatType.SystemMessage, Message = $"[副本练习室] {deathMessage}" });
+        if (ActiveScenario is not Scenarios.Umad.UmadRun) Plugin.ChatGui.Print(new XivChatEntry { Type = XivChatType.SystemMessage, Message = $"[副本练习室] {deathMessage}" });
         if (!requiredSacrifice)
         {
             run?.RecordDeath(target.Role, cause, protectedPractice);

@@ -673,8 +673,15 @@ public sealed partial class MultiplayerManager
             if (entry.Healing)
             {
                 var before = target.Health;
+                if (!hostScenarioStarted)
+                {
+                    // In preparation the peer may see a projected maximum (e.g. 68,315
+                    // instead of 100,000). Clamp the confirmed heal once on the host.
+                    // A delta already capped by the peer leaves a permanent deficit.
+                    target.ApplyHealing(entry.Amount);
+                    continue;
+                }
                 if (entry.AppliedDelta > 0) target.ApplyHealing(entry.AppliedDelta);
-                if (!hostScenarioStarted) continue;
                 // This path applies the peer's result without calling the host's local heal
                 // transport. Count only the shared actor's gain after clamping and deduplication.
                 if (target is ISimPartyMember patient && target.Health > before)

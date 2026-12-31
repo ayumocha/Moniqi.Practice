@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using AnoMech.Control;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
@@ -16,12 +17,26 @@ public sealed partial class ClientBridgeWindow
     private enum LobbyPage { Practice, Hall, Rooms }
     private LobbyPage lobbyPage;
     private string lobbyDutyId = "", roomAlias = "", roomInvite = "", roomAddress = "";
-    private bool aliasLoaded;
+    private bool aliasLoaded, creatingRoom;
+    private string[]? addresses;
+    private static string[] LocalNetworks()
+    {
+        try
+        {
+            return System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up)
+                .SelectMany(n => n.GetIPProperties().UnicastAddresses)
+                .Where(u => u.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                .Select(u => u.Address.ToString()).Distinct().ToArray();
+        }
+        catch (System.Net.NetworkInformation.NetworkInformationException) { return []; }
+    }
     private bool showRoomGuide, validRoomKey;
     private static readonly string[] RoomSeats = ["MT", "ST", "H1", "H2", "D1", "D2", "D3", "D4"];
 
     internal void OpenRooms()
     {
+        page = GlassPage.Home;
         lobbyPage = LobbyPage.Rooms;
         IsOpen = true;
         BringToFront();
@@ -32,6 +47,8 @@ public sealed partial class ClientBridgeWindow
         pending = null;
         notice = confirm = null;
         lobbyDutyId = "";
+        loadedPrefs = false;
+        page = GlassPage.Home;
         ResetLobby();
     }
 
@@ -60,23 +77,12 @@ public sealed partial class ClientBridgeWindow
         }
 
         var atInn = controls.AtPracticeInn;
-        ImGui.AlignTextToFramePadding();
-        if (lobbyPage == LobbyPage.Practice)
-        {
-            ImGui.TextColored(Gold, "选择副本");
-            if (Plugin.ObjectTable.LocalPlayer is { } player)
-            {
-                ImGui.SameLine();
-                ImGui.TextColored(Quiet, $"·  {player.ClassJob.ValueNullable?.Name.ExtractText()}  Lv.{player.Level}");
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip("使用当前职业入场。配装和小队设置可在桌面控制台调整。");
-            }
-        }
-        else
+        if (lobbyPage != LobbyPage.Practice)
         {
             ImGui.TextColored(Gold, lobbyPage == LobbyPage.Hall ? "游戏大厅" : "联机房间");
             if (HeaderButton("返回")) ResetLobby();
+            ImGui.Separator();
         }
-        ImGui.Separator();
         if (!atInn) ImGui.TextDisabled("请进入旅馆房间，等待场地就绪。");
         ImGui.BeginDisabled(busy);
         switch (lobbyPage)
@@ -101,34 +107,6 @@ public sealed partial class ClientBridgeWindow
         ImGui.EndDisabled();
     }
 
-    private void DrawDutyPicker(GameRuntimeControlAdapter controls, bool atInn, bool busy)
-    {
-        var choices = controls.PanelDuties;
-        var index = Math.Max(0, Array.FindIndex(choices, d => d.Id == lobbyDutyId));
-        var empty = choices.Length == 0;
-        ImGui.BeginDisabled(empty);
-        ImGui.SetNextItemWidth(Width);
-        if (ImGui.BeginCombo("##lobby-duty", empty ? "暂无可用副本" : choices[index].Name))
-        {
-            for (var i = 0; i < choices.Length; i++)
-            {
-                if (ImGui.Selectable(choices[i].Name, i == index)) lobbyDutyId = choices[i].Id;
-                if (i == index) ImGui.SetItemDefaultFocus();
-            }
-            ImGui.EndCombo();
-        }
-        ImGui.EndDisabled();
-        if (Button("enter", PracticeIcon.Duty, busy ? "正在处理…" : "进入副本", Width,
-            "入场后选择练习起点或木人配置。", empty || !atInn, Primary))
-            Send("enter", dutyId: choices[index].Id);
-        var half = Half;
-        if (Button("hall", PracticeIcon.Victory, "游戏大厅", half, "查看可用的小游戏。"))
-            lobbyPage = LobbyPage.Hall;
-        ImGui.SameLine();
-        if (Button("rooms", PracticeIcon.Party, "联机房间", half, "通过局域网、UU 云联机或 Radmin 与队友直连。"))
-            lobbyPage = LobbyPage.Rooms;
-    }
-
     private void DrawRoomSetup(GameRuntimeControlAdapter controls, MultiplayerManager mp)
     {
         if (!aliasLoaded)
@@ -144,6 +122,21 @@ public sealed partial class ClientBridgeWindow
         var disabled = !controls.CanManageRooms || !validName;
         var button = Width * .37f;
         var input = Width - button - ImGui.GetStyle().ItemSpacing.X;
+        var side = Half;
+        if (PracticeGlass.Choice("加入朋友", !creatingRoom, side)) creatingRoom = false;
+        ImGui.SameLine();
+        if (PracticeGlass.Choice("我要建房", creatingRoom, Width)) creatingRoom = true;
+        if (creatingRoom)
+        {
+        addresses ??= LocalNetworks();
+        ImGui.SetNextItemWidth(input);
+        if (ImGui.BeginCombo("##net", "选取本机 IPv4"))
+        {
+            foreach (var ip in addresses) if (ImGui.Selectable(ip + (ip == "127.0.0.1" ? "  ·  仅同机" : ""))) roomAddress = ip;
+            ImGui.EndCombo();
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("刷新网络")) addresses = null;
         ImGui.SetNextItemWidth(input);
         ImGui.InputTextWithHint("##room-address", "房主虚拟 IP", ref roomAddress, 64);
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("从 UU 的「复制 IP 地址」或 Radmin 窗口复制。同机双开请填 127.0.0.1。");
@@ -151,6 +144,9 @@ public sealed partial class ClientBridgeWindow
         if (Button("room-create", PracticeIcon.Party, "创建房间", button, "创建后复制小队密钥，私发给队员。", disabled || string.IsNullOrWhiteSpace(roomAddress)))
             Send(new ControlCommand { action = "createRoom", playerAlias = alias,
                 roomOptions = new() { address = RoomOptions.LanPrefix + roomAddress.Trim() } });
+        }
+        else
+        {
         ImGui.SetNextItemWidth(input);
         if (ImGui.InputTextWithHint("##room-invite", "队员粘贴小队密钥", ref roomInvite, 256, ImGuiInputTextFlags.Password))
             validRoomKey = LanInvite.TryParse(roomInvite, out _);
@@ -158,8 +154,9 @@ public sealed partial class ClientBridgeWindow
         if (Button("room-join", PracticeIcon.Ready, "加入房间", button, "粘贴房主发来的小队密钥后加入。",
             disabled || !validRoomKey, Primary))
             Send(new ControlCommand { action = "joinRoom", playerAlias = alias, roomOptions = new() { invite = roomInvite.Trim() } });
+        }
         if (!validName) ImGui.TextWrapped("昵称限 31 个 UTF-8 字节，可用汉字、字母、数字、空格和间隔符。");
-        else if (!validRoomKey && !string.IsNullOrWhiteSpace(roomInvite)) ImGui.TextWrapped(RoomGuide.KeyHint);
+        else if (!creatingRoom && !validRoomKey && !string.IsNullOrWhiteSpace(roomInvite)) ImGui.TextWrapped(RoomGuide.KeyHint);
         else ImGui.TextWrapped("同机双开房主填 127.0.0.1。异地先加入同一 UU 房间或 Radmin 网络。");
         if (GameRuntimeControlAdapter.RoomDetail(mp) is { Length: > 0 } detail) ImGui.TextWrapped(detail);
         DrawRoomGuide(ref showRoomGuide);
@@ -167,7 +164,7 @@ public sealed partial class ClientBridgeWindow
 
     internal static void DrawRoomGuide(ref bool expanded)
     {
-        ImGui.Checkbox("联机教学", ref expanded);
+        ImGui.Checkbox("联机说明", ref expanded);
         if (!expanded) return;
         if (ImGui.BeginChild("##room-guide", new(0, ImGui.GetTextLineHeightWithSpacing() * 10), true))
         {
@@ -221,7 +218,7 @@ public sealed partial class ClientBridgeWindow
                 if (Button("room-copy", PracticeIcon.Party, "复制小队密钥", half, "密钥仅私发给可信队友。"))
                 {
                     ImGui.SetClipboardText(invite);
-                    Notice("小队密钥已复制。");
+                    Notice("已复制小队密钥，请仅私发给队友。");
                 }
                 ImGui.SameLine();
             }
@@ -241,6 +238,49 @@ public sealed partial class ClientBridgeWindow
         // Keep the phase visible in the narrow preview. The tooltip carries the full catalog title.
         var level = duty.Title.IndexOf(" (Lv.", StringComparison.Ordinal);
         return (level < 0 ? duty.Title : duty.Title[..level]).Replace("绝境战", "");
+    }
+
+    internal static string RoomEntry(int stage, int scope, int slice) =>
+        scope == 0 ? stage == 1 ? "umad.full" : $"umad.p{stage}" :
+            $"umad.practice.{stage}.{(scope == 1 ? 0 : slice)}";
+
+    internal static (int Stage, int Scope, int Slice) RoomRange(string entry)
+    {
+        var fields = entry.Split('.');
+        if (fields.Length == 4 && int.TryParse(fields[2], out var p) && int.TryParse(fields[3], out var drill))
+            return (p, drill == 0 ? 1 : 2, drill);
+        return (entry.StartsWith("umad.p") && int.TryParse(entry[6..], out var stage) ? stage : 1, 0, 0);
+    }
+
+    private void DrawRoomDrills(ProjectRoomDuty selected)
+    {
+        var (stage, scope, slice) = RoomRange(selected.Id);
+        var size = (Width - 4 * ImGui.GetStyle().ItemSpacing.X) / 5;
+        for (int i = 1; i <= 5; i++)
+        {
+            if (i > 1) ImGui.SameLine();
+            if (PracticeGlass.Choice($"P{i}", stage == i, size) && stage != i)
+            { stage = i; slice = scope == 2 ? 1 : 0; }
+        }
+        var list = Scenarios.Umad.UmadPracticeDirector.GetSlicesForStage(stage);
+        if (scope == 2 && list.Count <= 1) scope = 1;
+        scope = RangeButtons(scope, list.Count > 1);
+        if (scope == 2)
+        {
+            slice = Math.Clamp(slice, 1, list.Count - 1);
+            ImGui.SetNextItemWidth(Width);
+            if (ImGui.BeginCombo("##roomDrill", list[slice].ShortLabel))
+            {
+                foreach (var spec in list.Skip(1))
+                    if (ImGui.Selectable(spec.ShortLabel, slice == spec.SliceIndex)) slice = spec.SliceIndex;
+                ImGui.EndCombo();
+            }
+            ImGui.TextWrapped(list[slice].Hint + "  本段到点结算。");
+        }
+        else ImGui.TextWrapped(scope == 0 ? $"P{stage} 开场 → P5 结束" : $"P{stage} 开场 → 本阶段结束");
+        var id = RoomEntry(stage, scope, slice);
+        if (id != selected.Id && ProjectRoomDuty.ListedDuties.Any(d => d.Id == id))
+            Send(new ControlCommand { action = "roomSelect", roomOptions = new() { scenario = id } });
     }
 
     private void DrawRoomSelection(MultiplayerManager mp)
@@ -265,23 +305,47 @@ public sealed partial class ClientBridgeWindow
                 }
                 ImGui.EndCombo();
             }
-            ImGui.SetNextItemWidth(Width);
-            if (ImGui.BeginCombo("##room-duty", selected == null ? "选择副本和起点…" : RoomTitle(selected)))
+            if (Plugin.Game.ZoneReady && Plugin.Game.Mode == SessionMode.Host && selected?.Id.StartsWith("umad.") == true)
+                DrawRoomDrills(selected);
+            else if (Plugin.Game.ZoneReady && Plugin.Game.Mode == SessionMode.Host)
             {
-                foreach (var option in ProjectRoomDuty.ListedDuties.Where(d => Group(d) == group))
+                ImGui.SetNextItemWidth(Width);
+                if (ImGui.BeginCombo("##room-duty", selected == null ? "选择副本和起点…" : RoomTitle(selected)))
                 {
-                    if (ImGui.Selectable(RoomTitle(option) + "###" + option.Id, option == selected) && option != selected)
-                        Send(new ControlCommand { action = "roomSelect", roomOptions = new() { scenario = option.Id } });
-                    if (ImGui.IsItemHovered()) ImGui.SetTooltip(option.Title);
-                    if (option == selected) ImGui.SetItemDefaultFocus();
+                    foreach (var option in ProjectRoomDuty.ListedDuties.Where(d => Group(d) == group))
+                    {
+                        if (ImGui.Selectable(RoomTitle(option) + "###" + option.Id, option == selected) && option != selected)
+                            Send(new ControlCommand { action = "roomSelect", roomOptions = new() { scenario = option.Id } });
+                        if (ImGui.IsItemHovered()) ImGui.SetTooltip(option.Title);
+                        if (option == selected) ImGui.SetItemDefaultFocus();
+                    }
+                    ImGui.EndCombo();
                 }
-                ImGui.EndCombo();
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip(selected?.Title ?? "选择后自动同步给全队。");
             }
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip(selected?.Title ?? "选择后自动同步给全队。");
         }
         else ImGui.TextWrapped(selected?.Title ?? "等待房主选择副本。");
-        if (selected?.Id.Split('.')[0] == "umad") DrawUmadCredit();
+        if (selected?.Id.Split('.')[0] == "umad")
+        {
+            DrawUmadCredit();
+            if (!Plugin.Game.ZoneReady) ImGui.TextDisabled("入场后由房主选择阶段与机制，空位由 AI 补齐。");
+        }
 
+        if (mp.MyClaimedRole.HasValue && plugin.Controls is { } controls)
+            DrawPlayerControls(Plugin.Game, controls, false);
+        if (ImGui.CollapsingHeader($"队伍站位 · {mp.Session.ClaimedBy.Count} 人 / {8 - mp.Session.ClaimedBy.Count} AI", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                var claimed = mp.Session.ClaimedBy.TryGetValue((PartyRole)i, out var member);
+                ImGui.TextColored(claimed ? PracticeGlass.Ice : Quiet, RoomSeats[i]);
+                ImGui.SameLine(4 * Em);
+                var job = mp.Session.Jobs.GetValueOrDefault(member);
+                var jobName = job > 0 && job < Band.Plan.Jobs.Length ? Band.Plan.Jobs[job] : "";
+                ImGui.TextWrapped(claimed ? $"{mp.Session.NameOf(member)} {(member == mp.MyPeerId ? "· 我" : member == mp.Session.HostId ? "· 房主" : "")}  {jobName}  " +
+                    (mp.Session.DebugBots.Contains(member) ? "托管" : "手操") + (mp.Session.Protects((PartyRole)i) ? " · 无敌" : "") : "AI 补位");
+            }
+        }
         var seat = mp.MyClaimedRole;
         ImGui.SetNextItemWidth(Width);
         if (ImGui.BeginCombo("##room-seat", seat.HasValue ? "我的站位  ·  " + RoomSeats[(int)seat.Value] : "选择我的站位…"))

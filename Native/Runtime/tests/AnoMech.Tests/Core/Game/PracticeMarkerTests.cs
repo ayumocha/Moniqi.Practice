@@ -250,6 +250,16 @@ public sealed class PracticeMarkerTests
     }
 
     [Test]
+    public void IndexedHotbarRejectsMissingAndAliasedEntries()
+    {
+        Assert.That(PracticeMarkerInput.CanHookIndexedSlot(0, 0), Is.False);
+        Assert.That(PracticeMarkerInput.CanHookIndexedSlot(0, 2), Is.False);
+        Assert.That(PracticeMarkerInput.CanHookIndexedSlot(1, 1), Is.False);
+        Assert.That(PracticeMarkerInput.CanHookIndexedSlot(1, 2), Is.True);
+        Assert.That(PracticeMarkerInput.CanHookIndexedSlot(1, 0), Is.True);
+    }
+
+    [Test]
     public unsafe void RepeatedIndexedHotbarInputForwardsBothIdsAndTheNativeResultExactlyOnce()
     {
         using var p = new Practice();

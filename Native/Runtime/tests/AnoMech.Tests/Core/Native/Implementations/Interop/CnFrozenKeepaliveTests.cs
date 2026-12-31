@@ -28,6 +28,7 @@ public class CnFrozenKeepaliveTests
         {
             GameVersion = "2026.11.25.0000.0000", ExecutableSha256 = packageMatches ? image : new string('2', 64),
             FfcsSha256 = image, FfcsVersion = "1.0", DalamudSha256 = image,
+            DalamudVersion = "15.0.0.0", MinimumDalamudVersion = "15.0.0.0", LuminaVersion = "7.0.0.0",
             KeepaliveReference = new { GameVersion = "2026.11.03.0000.0000", ExecutableSha256 = image, Opcode = opcode, PacketContract = "cn-zoneup-48-v1" },
         });
         using var stream = new System.IO.MemoryStream(json);
@@ -47,6 +48,7 @@ public class CnFrozenKeepaliveTests
         {
             GameVersion = "2026.11.25.0000.0000", ExecutableSha256 = image,
             FfcsSha256 = image, FfcsVersion = "1.0", DalamudSha256 = image,
+            DalamudVersion = "15.0.0.0", MinimumDalamudVersion = "15.0.0.0", LuminaVersion = "7.0.0.0",
             KeepaliveReference = new { GameVersion = "2026.11.25.0000.0000", ExecutableSha256 = image, Opcode = 134, PacketContract = packetContract },
         });
         using var stream = new System.IO.MemoryStream(json);

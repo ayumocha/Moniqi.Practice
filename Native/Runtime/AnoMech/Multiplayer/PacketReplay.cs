@@ -401,7 +401,8 @@ internal sealed partial class PacketReplay(PeerNatives natives, SimWorld world, 
 
     private static uint Scale(uint health, uint hostMax, uint localMax)
     {
-        if (hostMax == 0 || localMax == 0 || hostMax == localMax) return Math.Min(health, NetGuard.MaxHp);
+        if (hostMax != 0 && hostMax == localMax) return Math.Min(health, localMax);
+        if (hostMax == 0 || localMax == 0) return Math.Min(health, NetGuard.MaxHp);
         return (uint)Math.Min(Math.Round((double)Math.Min(health, hostMax) * localMax / hostMax), localMax);
     }
 
@@ -449,7 +450,8 @@ internal sealed partial class PacketReplay(PeerNatives natives, SimWorld world, 
             world.Coordinates.ToLocal(placement), p.ModelCharaId, p.InitialModeAttributeFlags, p.DisplayFlags, p.Engaged, p.LayoutId, p.IsHostile,
             p.Appearance, p.Statuses is { } statuses ? NetGuard.Cap(statuses, SpawnStatuses).ToList() : null, p.ModelState, p.ModelScale,
             MaxHealth: p.MaxHealth, InitialHealth: p.InitialHealth, ProtectWithParty: p.ProtectWithParty, BattalionOverride: p.BattalionOverride);
-        return config.HasValidHealth && !(p.MaxHealth > NetGuard.MaxHp) && p.BattalionOverride is null or 4 &&
+        return config.HasValidHealth && (!(p.MaxHealth > NetGuard.MaxHp) ||
+            p.IsHostile && p.Level == 100 && Scenarios.Umad.UmadRun.MatchesBossHealth(p.BNpcBaseId, p.MaxHealth)) && p.BattalionOverride is null or 4 &&
             (!p.IsHostile || p.BattalionOverride == null && !p.ProtectWithParty);
     }
 

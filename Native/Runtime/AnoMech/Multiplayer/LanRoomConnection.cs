@@ -21,7 +21,7 @@ namespace AnoMech.Multiplayer;
 internal sealed class LanRoomConnection(IPEndPoint endpoint, string credential, LanInvite? ticket = null, long streamEpoch = 0,
     LanApplication? application = null) : IRelayConnection
 {
-    private readonly SslApplicationProtocol protocol = new(application?.Protocol ?? "moniqi-practice/1");
+    private readonly SslApplicationProtocol protocol = new(application?.Protocol ?? "isshoni-practice/1");
     private readonly object gate = new();
     private readonly CancellationTokenSource lifetime = new();
     private readonly SemaphoreSlim handshakes = new(12);

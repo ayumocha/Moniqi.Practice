@@ -178,7 +178,10 @@ public sealed partial class MultiplayerManager
     private void SettleHostBeforeExit()
     {
         if (IsHost && running && hostScenarioStarted && Plugin.Game.Mode == SessionMode.Host && Plugin.Game.ActiveScenario != null)
+        {
+            Plugin.BandSession?.CloseHostPull();
             Plugin.Game.LastRun?.Settle(exited: true);
+        }
     }
 
     private void PublishRunReport(LastRunSnapshot snapshot)

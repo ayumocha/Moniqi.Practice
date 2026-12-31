@@ -252,21 +252,24 @@ public sealed class LanSceneTests
     [TestCase("dragonsong.full")]
     [TestCase("fru.full")]
     [TestCase("fru.p2")]
+    [TestCase("umad.practice.1.1")]
+    [TestCase("umad.p5")]
+    [TestCase("umad.practice.3.3")]
     public void RealLanSeatsCountdownThenReturnWithOneCopyPerBoss(string dutyId)
     {
         using var scope = new TestClient.RoomScope();
         var clock = new TestRelay(633, _ => TestRelay.Perfect);
         var duty = ProjectRoomDuty.All.Single(d => d.Id == dutyId);
         var host = new TestClient("Host", PartyRole.MainTank, 633, clock, true, 0, (0, 0), true, true);
-        var guest = new TestClient("Guest", PartyRole.OffTank, 633, clock, false, 19, (2, 5), true, true);
+        var guest = new TestClient("Guest", dutyId == "umad.practice.3.3" ? PartyRole.ShieldHealer : PartyRole.OffTank, 633, clock, false, 19, (2, 5), true, true);
         var h = host.Multiplayer;
         var p = guest.Multiplayer;
         ClientCombatRuntime? runtime = null;
         foreach (var c in new[] { host, guest })
         {
             c.Game.GodMode = true;
-            c.Fake.BattleCharas.Player.Level = dutyId.StartsWith("fru.") ? (byte)100 : (byte)90;
-            c.Fake.BattleCharas.Player.ClassJob = c == host ? (byte)19 : (byte)21;
+            c.Fake.BattleCharas.Player.Level = (dutyId.StartsWith("fru.") || dutyId.StartsWith("umad.")) ? (byte)100 : (byte)90;
+            c.Fake.BattleCharas.Player.ClassJob = c == host ? (byte)19 : dutyId == "umad.practice.3.3" ? (byte)40 : (byte)21;
             c.Fake.BattleCharas.Look = PartyAppearanceTests.Look(c.Fake.BattleCharas.Player.ClassJob, c == host ? (byte)25 : (byte)72);
             c.Config.AiModel = c == host ? 2 : 1;
             c.Config.MuteAiVoices = c == guest;
@@ -288,7 +291,7 @@ public sealed class LanSceneTests
                 guest.Do(() => runtime!.Tick());
                 Thread.Sleep(2);
             }
-            Assert.Fail($"{stage} {h.StartCheckFailureReason} {h.ConnectionError} {p.ConnectionError} {p.SessionEndReason}\n" +
+            Assert.Fail($"{stage} {h.StartCheckFailureReason} {h.ConnectionError} {p.ConnectionError} {p.SessionEndReason} {p.LanSyncDetail}\n" +
                 string.Join("\n", host.Log.Lines.TakeLast(10).Concat(guest.Log.Lines.TakeLast(10))));
         }
         static SimEnemy[] Targets(TestClient c) => c.Game.World.Children.OfType<SimEnemy>()
@@ -311,6 +314,12 @@ public sealed class LanSceneTests
             }
             var theirs = Targets(guest);
             var ours = Targets(host);
+            if (dutyId == "umad.practice.3.3" && host.Game.Opening != null)
+            {
+                Assert.That(ours, Is.Empty, "P3 has no target before the transition.");
+                Assert.That(theirs, Is.Empty);
+                return;
+            }
             Assert.That(ours, Is.Not.Empty, "The host needs a target at this point.");
             Assert.That(theirs.Select(e => e.BNpcBaseId), Is.EquivalentTo(ours.Select(e => e.BNpcBaseId)));
             Assert.That(theirs.Select(e => guest.NameAt(e.EntityId, clock.Now)),
@@ -335,12 +344,14 @@ public sealed class LanSceneTests
             Until(() => p.MyClaimedRole == guest.Seat, "seat");
             host.Do(() => h.SelectRoomScenario(dutyId));
             Until(() => p.Session.ScenarioIndex == duty.WireId && p.OwnAiConfirmed, "scenario");
-            if (!dutyId.StartsWith("fru."))
+            if (!(dutyId.StartsWith("fru.") || dutyId.StartsWith("umad.")))
             {
                 host.Do(() => h.SelectRoomJob(19));
                 guest.Do(() => p.SelectRoomJob(21));
                 Until(() => h.Session.JobOf(guest.PeerId) == 21, "job");
             }
+            var practiceFlow = dutyId == "umad.practice.1.1";
+            if (practiceFlow) host.Do(h.EnablePracticeFlow);
             host.Do(() => h.StartScenario(new(h.RoomChoice(duty), 0, 0, 633, null)));
             Until(() => host.Game.Opening?.Ready == true && guest.Game.Opening != null, "enter");
             Agree();
@@ -378,9 +389,40 @@ public sealed class LanSceneTests
                     start + Vector3.UnitX * 2.4f) < .02f, "movement during preparation");
                 guest.Config.AiModel = 2;
             }
+            if (practiceFlow)
+            {
+                Until(() => p.PracticeChecks && p.Check.Revision == h.Check.Revision, "received check");
+                host.Do(() =>
+                {
+                    Assert.That(h.BeginCountdown(5), Is.False);
+                    h.ConfirmReady(true);
+                    Assert.That(h.CanBeginCountdown, Is.False);
+                });
+                guest.Do(() => p.ConfirmReady(true));
+                Until(() => h.AllConfirmed && p.AllConfirmed, "confirmed");
+                guest.Do(() => p.ConfirmReady(false, true));
+                Until(() => h.Check.Reviewing.Contains(guest.PeerId) && !h.AllConfirmed, "review");
+                guest.Do(() => p.ConfirmReady(true));
+                Until(() => h.AllConfirmed && p.AllConfirmed, "confirmed again");
+            }
             host.Do(() => Assert.That(h.BeginCountdown(5), Is.True));
             Until(() => guest.Game.ActiveScenario != null && guest.Game.Events.Elapsed >= 8 &&
                 (dutyId == "dragonsong.full" || p.PeerOwnsLocalCombat), "pull", 800);
+            if (dutyId.StartsWith("umad."))
+            {
+                var live = (AnoMech.Scenarios.Umad.UmadRun)host.Game.ActiveScenario!;
+                var peer = (AnoMech.Scenarios.Umad.UmadRun)guest.Game.ActiveScenario!;
+                Until(() => peer.ClockReady, "peer phase clock");
+                Assert.That(peer.StageStart, Is.EqualTo(live.StageStart));
+                Assert.That(peer.PracticeSlice, Is.EqualTo(live.PracticeSlice));
+                Assert.That(peer.ReferenceOffset, Is.EqualTo(live.ReferenceOffset));
+                Assert.That(host.Game.World.Teaching.Enabled, Is.False);
+                var plan = new Band.Plan("private", [new(3,130,3,40,24298)], []);
+                host.Do(() => Assert.That(h.SharePlan(plan), Is.True));
+                Until(() => guest.StreamTaken.Any(t => t.Message is BandPlanMessage { Plan.Name: "绝妖星" }), "host plan");
+                guest.Do(() => Assert.That(p.SharePlan(plan), Is.False));
+                Assert.That(guest.Game.World.Party.PlayerRole, Is.EqualTo(guest.Seat));
+            }
             Agree(1);
             guest.Config.AiModel = 1;
             if (dutyId == "dragonsong.full")
@@ -593,7 +635,20 @@ public sealed class LanSceneTests
             }
             guest.Config.AiModel = 2;
             guest.Config.MuteAiVoices = false;
-            if (dutyId == "dragonsong.p2") guest.Do(() => Assert.That(p.RequestReset(), Is.True));
+            if (practiceFlow)
+            {
+                guest.Do(() => Assert.That(p.RequestReset(), Is.True));
+                Until(() =>
+                {
+                    var received = false;
+                    host.Do(() => received = h.Requester == guest.PeerId);
+                    return received;
+                }, "owner receives restart suggestion");
+                Assert.That(h.Session.PullId, Is.EqualTo(pull));
+                host.Do(() => h.DecideRestart(pull, guest.PeerId, true));
+                Assert.That(h.AllConfirmed, Is.False);
+            }
+            else if (dutyId == "dragonsong.p2") guest.Do(() => Assert.That(p.RequestReset(), Is.True));
             else host.Do(() => Assert.That(h.ReturnToRoomOpening(), Is.True));
             Until(() => h.Session.PullId != pull && h.Session.PullId == p.Session.PullId &&
                 host.Game.Opening?.Ready == true && guest.Game.Opening != null, "return");
@@ -774,7 +829,8 @@ public sealed class LanSceneTests
             var initial = host.Fake.BattleCharas.Player.Health;
             host.Do(() =>
             {
-                host.Fake.BattleCharas.Player.Health -= 1000;
+                // Leave an actual deficit for Physick even after a pre-pull Embrace.
+                host.Fake.BattleCharas.Player.Health -= level == 90 ? 15000u : 20000u;
                 host.Game.Player!.StatusListChanged();
             });
             // SimPlayer.Proxy resolves against whichever test client is active.
@@ -786,7 +842,9 @@ public sealed class LanSceneTests
             WaitSeconds(1.6);
             EndSpell(physick);
             Until(() => viewers.All(c => Shown(c, 190, "ability") == 1), "one confirmed Physick on both viewers");
-            Until(() => host.Fake.BattleCharas.Player.Health > hurt, "confirmed healing reaches the host", 60);
+            Until(() => host.StreamTaken.Any(row => row.Message is PeerCombatResultMessage
+                { ActionId: 190, Input: 47, Results: [{ Healing: true, AppliedDelta: > 0 }] }) &&
+                host.Fake.BattleCharas.Player.Health > hurt, "confirmed Physick reaches the host", 60);
             Assert.That(host.Fake.BattleCharas.Player.Health, Is.LessThanOrEqualTo(initial));
             Until(() => clients.All(c => Vitals(c, host) is var v && v.Hp == v.Max),
                 "the room sees the host recover from the same Physick", 60);
@@ -849,7 +907,13 @@ public sealed class LanSceneTests
                 "rejoin balance for an existing shield");
             var repeated = observer.StreamTaken.Select(row => row.Message).OfType<RoomShieldStateMessage>().Last()
                 .Layers.Single(l => l.Barrier == layer.Barrier && l.Status == 297 && l.Target == host.Seat);
-            Assert.That(repeated.ExpiresAt, Is.LessThan(layer.ExpiresAt - 9), "a rejoin cannot restart a thirty-second timer");
+            host.Do(() =>
+            {
+                var status = host.Game.Player!.FindStatus(297, host.Game.World.Party.Get(guest.Seat)!.GameObjectId);
+                Assert.That(status, Is.Not.Null);
+                Assert.That(repeated.ExpiresAt, Is.LessThan(layer.ExpiresAt - 9),
+                    $"a rejoin cannot restart a thirty-second timer, host remaining={status!.RemainingTime}, clock={host.Game.Events.CombatElapsed}");
+            });
             CheckShield(host, layer);
             WaitSeconds(20.5);
             Until(() => clients.All(c => Adlo(c, host) == null && Adlo(c, guest) == null),

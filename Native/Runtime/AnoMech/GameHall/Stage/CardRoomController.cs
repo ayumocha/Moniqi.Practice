@@ -37,7 +37,7 @@ internal sealed partial class CardRoomController(Host plugin) : IDisposable
     private VisitPhase lastPhase;
     private (int Generation,ulong Selection,int Hover,string Notice,Place Place,Layer Layer,bool Folded) visible;
     private RoomSpec Room => layout.Room;
-    private static void Say(string message) => Host.ChatGui.Print("[塔塔露帮手 · 斗地主] "+message);
+    private static void Say(string message) => Host.ChatGui.Print("[一休尼乐队小帮手 · 斗地主] "+message);
     private static void Trace(string text) => DiagnosticLog.Info("[GameHall] " + text);
     private string EntryProblem()
     {

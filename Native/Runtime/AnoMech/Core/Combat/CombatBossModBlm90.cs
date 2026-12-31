@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Text.Json;
 using AnoMech.Control;
 
@@ -27,17 +26,14 @@ public static class CombatBossModBlm90
         if(profile!=NativeInputProfile90)throw new InvalidOperationException("BLM battle input requires its selected native90 contract.");
         return CombatAutomaticInput.ControlsReady(casting, queued, animationLock, managedCast, areaTargeting);
     }
-    private sealed class Session(double start) : IDisposable
+    internal sealed class Session(double start) : IDisposable
     {
         internal readonly EmbeddedBossModRotation Engine = new();
         internal readonly double Start = start;
         internal JsonElement Last;
         public void Dispose() => Engine.Dispose();
     }
-    private static readonly ConditionalWeakTable<CombatJobModelBridge, Session> sessions = new();
-    public static JsonElement? Snapshot(CombatJobModelBridge model) => sessions.TryGetValue(model, out var session) ? session.Last : null;
-    internal static void Release(CombatJobModelBridge model)
-    { if (sessions.TryGetValue(model, out var session)) { sessions.Remove(model); session.Dispose(); } }
+    public static JsonElement? Snapshot(CombatJobModelBridge model) => model.Blm90Session?.Last;
 
     public static CombatJobModelAction? Select(string profile, CombatJobModelBridge model, CombatActorToken? target,
         Func<uint, CombatJobActionMetadata?> metadata, Func<CombatJobModelAction, bool> admitted,
@@ -76,7 +72,7 @@ public static class CombatBossModBlm90
             // so its forecast reproduces this version's cast, including original rounding.
             return action.Availability.GetProperty("castTime").GetSingle() * 2.5f / nextGcd * (opposite ? 2 : 1);
         }
-        var session = sessions.GetValue(model, _ => new(now + (window?.Countdown ?? 0)));
+        var session = model.Blm90Session ??= new Session(now + (window?.Countdown ?? 0));
         object[] Statuses() => new (uint Id, string Key)[] { (165,"FIRESTARTER"), (3870,"THUNDERHEAD"), (1211,"TRIPLECAST"), (167,"SWIFTCAST"),
                 (737,"LEY_LINES"), (738,"LEY_LINES") }.Where(s => Remaining(s.Key, s.Id != 737) is null or > 0)
             .Select(s => (object)new { s.Id, Source = model.SourceActor.EntityId, Remaining = Remaining(s.Key, s.Id != 737), Stacks = (int)model.Resource(s.Key) }).ToArray();
@@ -121,6 +117,8 @@ public static class CombatBossModBlm90
 
 public sealed partial class CombatJobModelBridge
 {
+    // The adapter is created lazily on the model's own thread and lives for exactly one model.
+    internal CombatBossModBlm90.Session? Blm90Session { get; set; }
     public CombatBossModWindow? BossModWindow { get; set; }
     internal CombatActorState? BossModActor(CombatActorToken actor) => transport.TryRead(actor, out var state, out _) ? state : null;
 }

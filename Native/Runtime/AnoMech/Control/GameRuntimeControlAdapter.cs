@@ -36,9 +36,8 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
     private readonly LocalVictoryReturn victoryReturn = new();
     private Func<bool>? readiness;
     private Action<ControlOutcome>? completed;
-    // The console's player AI is on unless the user turned it off (user, 2026-11-13: the player had no
-    // AI for mechanics or damage, so an HP-gated boss never fell).
-    private bool playerAiRequested = true;
+    // Only an explicit local seat request survives a retry. A new instance always starts manual.
+    internal bool PlayerAiRequested { get; private set; }
     private ControlOutcome? result;
     private PracticeJobPreparationCommand? practiceJobCommand;
     private Action? waitingRoomJob;
@@ -67,6 +66,13 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
             if (!result.Succeeded) Core.DiagnosticLog.Warn($"[Practice] Attack pull refused: {result.Message}");
         });
         practiceJob = new(() => WorldReady() && game.ActiveScenario == null && (game.Mode == SessionMode.Local || PreparingRoomJob()));
+        game.InstanceExited += () =>
+        {
+            PlayerAiRequested = false;
+            Core.SimObjects.DebugBotControl.Enabled = false;
+            game.GodMode = false;
+            game.EventTimeScale = 1f;
+        };
         game.RunRetired += RetireTrainingEquipment;
         game.OpeningPrepared += RememberRetryEquipment;
         if (duties.Find("tea") is Scenarios.Tea.TeaControlDuty)
@@ -515,7 +521,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                     }
                     combat.PrepareDragonsongRun();
                 }
-                if ((requiresPlayerCombat || command.dutyId is "fru" or "umad") && playerAiRequested &&
+                if ((requiresPlayerCombat || command.dutyId is "fru" or "umad") && PlayerAiRequested &&
                     combat is { PlayerAiEnabled: false, CanEnablePlayerAi: true })
                 {
                     combat.ConfigurePlayerAi(true);
@@ -537,7 +543,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                         {
                             void Ready()
                             {
-                                if (playerAiRequested && combat is { PlayerAiEnabled: false, CanEnablePlayerAi: true })
+                                if (PlayerAiRequested && combat is { PlayerAiEnabled: false, CanEnablePlayerAi: true })
                                     combat.ConfigurePlayerAi(true);
                                 callback(outcome);
                             }
@@ -652,7 +658,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                 if (combat == null || command.enabled && (completed != null || !WorldReady()))
                     throw new InvalidOperationException("Wait for the ready local practice arena before enabling player AI.");
                 combat.ConfigurePlayerAi(command.enabled);
-                playerAiRequested = command.enabled;
+                PlayerAiRequested = command.enabled;
                 Revision++;
                 callback(new(true, "Player AI updated for this local practice instance."));
                 break;

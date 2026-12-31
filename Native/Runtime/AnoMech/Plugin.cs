@@ -49,9 +49,8 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static ICondition Condition { get; private set; } = null!;
     [PluginService] internal static IGameConfig GameConfig { get; private set; } = null!;
 
-    private const string CommandName = "/tataruhelper";
-    private const string LegacyCommandName = "/anomech";
-    private const string CommandAlias = "/ano";
+    internal static Band.BandSession? BandSession { get; private set; }
+    private const string CommandName = "/isshoni";
     private readonly System.Collections.Generic.List<string> registeredCommands = new();
     private readonly object lifetime = new();
     private bool disposed;
@@ -78,7 +77,6 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static INamePlateGui NamePlates { get; private set; } = null!;
     internal static PracticePresentation? Presentation { get; private set; }
 
-    private ExternalControl? localControl;
     private ControlRuntime? runtimeControl;
     internal DiagnosticSnapshot? LastFault => runtimeControl?.LastFault;
     internal void ReportFault(PracticeFault fault, Exception? error = null)
@@ -86,14 +84,11 @@ public sealed class Plugin : IDalamudPlugin
         if (runtimeControl?.RecordFault(fault, error) == true)
             DiagnosticLog.Warn(error == null ? fault.Summary : $"{fault.Summary} {error}");
     }
-    private ControlPipeServer? controlPipe;
-    private ControlPipeServer? legacyControlPipe;
     private ClientCombatRuntime? combatRuntime;
     internal GameRuntimeControlAdapter? Controls { get; private set; }
     internal static GameRuntimeControlAdapter? ActiveControls { get; private set; }
     internal Starlit.Stage.CardRoomController? Cards { get; private set; }
     private CombatCalibrationControl? calibrationControl;
-    private DateTimeOffset nextControlPoll;
 
     public Plugin()
     {
@@ -101,18 +96,14 @@ public sealed class Plugin : IDalamudPlugin
         {
             Config = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
             runtimeControl = new ControlRuntime(() => Framework.IsInFrameworkUpdateThread, TimeSpan.FromMilliseconds(100));
-            controlPipe = new ControlPipeServer(runtimeControl, Moniqi.Control.Protocol.ControlContract.ProcessPipe(Environment.ProcessId));
-            legacyControlPipe = new ControlPipeServer(runtimeControl, optionalLegacyEndpoint: true);
+            if (PluginInterface.InstalledPlugins.Any(p => p.IsLoaded && p.InternalName is "tataruhelper" or "AnoMech"))
+                throw new InvalidOperationException("请先停用原版练习插件，避免同时加载两套练习环境。");
             BridgeWindow = new ClientBridgeWindow(() => practiceUnavailable, this);
             windowSystem.AddWindow(BridgeWindow);
             windowSystem.AddWindow(BridgeWindow.CreateAdventureWindow());
-            if (!RegisterCommand(CommandName, "打开塔塔露帮手的练习控制台。"))
-                throw new InvalidOperationException("/tataruhelper 已被占用。");
-            RegisterCommand("/moniqi", "兼容命令，等同于 /tataruhelper。");
-            RegisterCommand(CommandAlias, "兼容命令，等同于 /tataruhelper。");
-            RegisterCommand(LegacyCommandName, "兼容命令，等同于 /tataruhelper。");
-            PluginInterface.UiBuilder.Draw += windowSystem.Draw;
-            PluginInterface.UiBuilder.Draw += MechanicTeachingOverlay.Draw;
+            if (!RegisterCommand(CommandName, "打开一休尼乐队小帮手。"))
+                throw new InvalidOperationException("/isshoni 已被占用。");
+            PluginInterface.UiBuilder.Draw += DrawPracticeUi;
             PluginInterface.UiBuilder.Draw += BridgeWindow.DrawActionLab;
             PluginInterface.UiBuilder.OpenConfigUi += ToggleConfigUi;
             PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
@@ -155,7 +146,7 @@ public sealed class Plugin : IDalamudPlugin
                     {
                         Cards = new(this);
                         if (!RegisterCommand("/ddz", "在旅馆进入斗地主牌室。/ddz help 查看操作，/ddz leave 离场。"))
-                            DiagnosticLog.Warn("[GameHall] /ddz is taken. Use /tataruhelper ddz.");
+                            DiagnosticLog.Warn("[GameHall] /ddz is taken. Use /isshoni ddz.");
                     }
                     catch (Exception error) { Log.Error(error, "Unable to initialize the card room."); }
                 }
@@ -184,7 +175,8 @@ public sealed class Plugin : IDalamudPlugin
     private void StartPracticeRuntime()
     {
         DiagnosticLog.Initialize();
-        AnoMech.Core.SimObjects.DebugBotControl.Enabled = Config.BotControlsPlayer;
+        // Legacy demonstration preferences must never take control of a fresh practice.
+        AnoMech.Core.SimObjects.DebugBotControl.Enabled = false;
         AnoMech.Scenarios.Umad.UmadPracticeDirector.Active.Mode =
             AnoMech.Scenarios.Umad.UmadPracticeSelectionMode.SmartRotation;
 
@@ -197,16 +189,23 @@ public sealed class Plugin : IDalamudPlugin
         Game = new Game { ManualPulls = true, PreparingCombatEngine = () => PracticeEngines?.Preparing == true };
         Game.OpeningPrepared += () => PracticeEngines?.Start();
         Game.OpeningPrepared += ShowPracticeControls;
-        Game.InstanceEntered += (_, _) => ShowPracticeControls();
+        Game.InstanceEntered += (zone, mode) =>
+        {
+            if (zone is Scenarios.Umad.UmadZone || mode != SessionMode.Local)
+            {
+                Game.World.Teaching.Enabled = false;
+                Game.World.Teaching.BriefEnabled = false;
+                Game.World.Teaching.PauseOnMistake = false;
+            }
+            ShowPracticeControls();
+        };
         Game.ResetRequested += Core.Game.PullCountdown.Stop;
         Game.InstanceExited += Core.Game.PullCountdown.Stop;
         Presentation = new PracticePresentation(Game);
         Practice = new PracticeLoop(Game);
         Multiplayer = new MultiplayerManager();
+        BandSession = new(Game, PluginInterface.GetPluginConfigDirectory());
         Runs = new RunController(Game, Multiplayer);
-        using (var process = Process.GetCurrentProcess())
-            localControl = new ExternalControl(PluginInterface.GetPluginConfigDirectory(), process.Id,
-                process.StartTime.ToUniversalTime().Ticks, record => DiagnosticLog.Info(JsonSerializer.Serialize(record)));
         if (Config.EnableUserActions) Natives.UserActions.Enable();
         FailureBanner = new FailureBanner();
         windowSystem.AddWindow(FailureBanner);
@@ -253,9 +252,8 @@ public sealed class Plugin : IDalamudPlugin
             disposed = true;
             Framework.Update -= InitializePractice;
             Core.Game.PullCountdown.Stop();
-            PluginInterface.UiBuilder.Draw -= MechanicTeachingOverlay.Draw;
+            PluginInterface.UiBuilder.Draw -= DrawPracticeUi;
             if (BridgeWindow != null) PluginInterface.UiBuilder.Draw -= BridgeWindow.DrawActionLab;
-            PluginInterface.UiBuilder.Draw -= windowSystem.Draw;
             PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
             PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
             foreach (var command in registeredCommands) CommandManager.RemoveHandler(command);
@@ -264,8 +262,7 @@ public sealed class Plugin : IDalamudPlugin
             {
                 windowSystem.RemoveAllWindows();
                 BridgeWindow?.Dispose();
-                try { try { legacyControlPipe?.Dispose(); } finally { controlPipe?.Dispose(); } }
-                finally { runtimeControl?.Dispose(); }
+                runtimeControl?.Dispose();
             }
         }
     }
@@ -297,6 +294,8 @@ public sealed class Plugin : IDalamudPlugin
             PracticeEngines?.Dispose();
             PracticeEngines = null;
             TimelineDebug.Shutdown();
+            BandSession?.Dispose();
+            BandSession = null;
             Multiplayer?.Dispose();
             Game?.Dispose();
             Natives.Dispose();
@@ -330,7 +329,7 @@ public sealed class Plugin : IDalamudPlugin
             runtimeControl?.ObservationLost(e, PracticeFault.Native);
             return;
         }
-        PollLocalControl();
+
         // Both ticks reach code driven by whatever a relay sent; neither may take the frame
         // pump down.
         try { Runs.Tick(); }
@@ -378,6 +377,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             runtimeControl?.Tick();
             BridgeWindow.Tick();
+            BandSession?.Tick();
             if (runtimeControl != null && runtimeControl.SnapshotsCaptured != observedControlSnapshots)
             {
                 observedControlSnapshots = runtimeControl.SnapshotsCaptured;
@@ -450,161 +450,6 @@ public sealed class Plugin : IDalamudPlugin
     private int timingFrames;
     private double timingSeconds, timingMaxFrame, timingNativeMs, timingGameMs, timingControlMs, timingWorstControlMs;
 
-    private static object CaptureCombatStats()
-    {
-        var reader = new CombatStatsReader();
-        var supported = reader.TryRead(out var stats, out var reason);
-        var equipmentSupported = new CombatEquipmentReader().TryRead(out var equipment, out var equipmentReason);
-        var profileSupported = new CombatProfileReader().TryRead(out var profile, out var profileReason);
-        uint? Global(int index) => reader.TryReadGlobalNumber(index, out var value, out _) ? value : null;
-        return new { Supported = supported, Reason = reason, Snapshot = stats, Gnum68 = Global(68), Gnum72 = Global(72),
-            Equipment = new { Supported = equipmentSupported, Reason = equipmentReason, Snapshot = equipment },
-            NumericProfiles = new { Supported = profileSupported, Reason = profileReason, Snapshot = profile } };
-    }
-
-    private static object CaptureNativeOwnedActors()
-    {
-        var actors=Game.World.Children.OfType<Core.SimObjects.SimCharacter>()
-            .Concat(Game.World.Party.AllMembers()).Where(actor=>actor.IsActive&&actor.Proxy!=null).Distinct().ToArray();
-        return new { Count=actors.Length, Limit=128, Actors=actors.Take(128).Select(actor=>new
-        {
-            actor.EntityId, Kind=actor.GetType().Name, actor.Proxy!.ClassJob,
-            actor.Health,actor.MaxHealth,TargetableStatus=actor.Proxy.TargetableStatus,ModelReady=actor.Proxy.IsModelReady,
-            LocalPosition=new{actor.Position.X,actor.Position.Y,actor.Position.Z},
-            WorldPosition=new{actor.Proxy.Position.X,actor.Proxy.Position.Y,actor.Proxy.Position.Z},
-            NativeDraw=actor.Proxy.DescribeDrawState(),NativeTimeline=actor.Proxy.DescribeActionTimeline(),
-            NativePetIdentity=actor is Core.SimObjects.SimEnemy { SpawnConfig.PetOwnership: not null } && actor.Proxy is Core.Native.Interfaces.ICombatPetReadback pet ? pet.ReadPetIdentity() : null,
-            NativeTetherId=actor.Proxy.Exists?(ushort?)actor.Proxy.GetTetherId(0):null,
-            NativeModelSlots=actor is Core.SimObjects.SimEnemy{BNpcBaseId:0x333D}?actor.Proxy.DescribeModelSlots():null
-        }).ToArray() };
-    }
-
-    private void PollLocalControl()
-    {
-        var now = DateTimeOffset.UtcNow;
-        if (localControl == null || now < nextControlPoll) return;
-        nextControlPoll = now.AddMilliseconds(100);
-        var accepted = localControl.Poll(now, busy: Cards?.Busy == true);
-        if (accepted == null) return;
-        try
-        {
-            localControl.Begin(accepted);
-            var scenario = Game.Catalog.Scenarios.OfType<UcobP5ExaflaresScenario>().Single();
-            switch (accepted.Action)
-            {
-                case PracticeControlAction.Observe:
-                    var localPlayer = ObjectTable.LocalPlayer;
-                    localControl.Complete(accepted, true, JsonSerializer.Serialize(new
-                    {
-                        Build = typeof(Plugin).Assembly.GetName().Version!.ToString(), GameVersion = CnClientRelease.Current.GameVersion,
-                        Status = Game.Zone != null && !Game.ZoneReady ? "Entering" :
-                            Game.Zone == null && !NativePetRetirementState.Capture().Clear ? "Stopping" : Game.Status.ToString(), Zone = Game.Zone?.Name,
-                        Scenario = Game.ActiveScenario?.Name, Game.Paused,
-                        Dsr = Game.ActiveScenario is AnoMech.Scenarios.Dsr.DsrScenario activeDsr ? new
-                        {
-                            activeDsr.CurrentPhaseId, DamageContext = Game.World.DamageContext,
-                            EyeFeedback = activeDsr.EyeFeedback.ToArray(),
-                            EyeScene = activeDsr.EyeSceneSnapshot,
-                            UltimateEndScene = activeDsr.UltimateEndSceneSnapshot,
-                            WardScene = activeDsr.WardSceneSnapshot,
-                            HeavyImpactScene = activeDsr.HeavyImpactSceneSnapshot,
-                            StrengthFinaleScene = activeDsr.StrengthFinaleSceneSnapshot,
-                            SanctityIntroScene = activeDsr.SanctityIntroSceneSnapshot,
-                            SanctityRouteScene = activeDsr.SanctityRouteSceneSnapshot,
-                            SanctityGroundScene = activeDsr.SanctityGroundSceneSnapshot,
-                            SanctityCometScene = activeDsr.SanctityCometSceneSnapshot,
-                            SanctityPuddleScene = activeDsr.SanctityPuddleSceneSnapshot,
-                            P5OpeningScene = activeDsr.P5OpeningSceneSnapshot,
-                            P5WrathScene = activeDsr.P5WrathSceneSnapshot,
-                            P5FirstTrioScene = activeDsr.P5FirstTrioSceneSnapshot,
-                            P5DeathScene = activeDsr.P5DeathSceneSnapshot,
-                            P5FinaleScene = activeDsr.P5FinaleSceneSnapshot,
-                            P5SalvationScene = activeDsr.P5SalvationSceneSnapshot,
-                            P6WrothOrbs = activeDsr.P6WrothOrbsSnapshot,
-                            WrothSourceScene = activeDsr.WrothSourceSceneSnapshot,
-                            PureHeartSpearScene = activeDsr.PureHeartSpearSceneSnapshot,
-                            SkyblindScene = activeDsr.SkyblindSceneSnapshot,
-                            PlanarPrisonScene = activeDsr.PlanarPrisonSceneSnapshot,
-                            P7TransitionScene = activeDsr.P7TransitionSceneSnapshot,
-                            SoulTetherScene = activeDsr.SoulTetherSceneSnapshot,
-                            CounterGeirskogulScene = activeDsr.CounterGeirskogulSceneSnapshot,
-                            AkhMornTowerScene = activeDsr.AkhMornTowerSceneSnapshot,
-                            MornAfahTowerScene = activeDsr.MornAfahTowerSceneSnapshot,
-                            Chains = activeDsr.ChainSnapshot,
-                            RescuePresentation = activeDsr.RescuePresentation
-                        } : null,
-                        WaitingOn = Runs.StartWaitingOn,
-                        ClientTerritory = ClientState.TerritoryType,
-                        NativeTerritory = ZoneControl.Current?.ObservedNativeTerritory,
-                        SceneLoad = SceneLoadObservation.Capture(),
-                        Player = new
-                        {
-                            Natives.BattleCharas.LocalPlayer.EntityId,
-                            X = Natives.BattleCharas.LocalPlayer.Position.X,
-                            Y = Natives.BattleCharas.LocalPlayer.Position.Y,
-                            Z = Natives.BattleCharas.LocalPlayer.Position.Z,
-                            Natives.BattleCharas.LocalPlayer.Rotation,
-                            Natives.BattleCharas.LocalPlayer.Health,
-                            Natives.BattleCharas.LocalPlayer.MaxHealth,
-                            Cast = localPlayer == null ? null : new
-                            {
-                                localPlayer.IsCasting, localPlayer.CastActionId,
-                                localPlayer.CurrentCastTime, localPlayer.TotalCastTime,
-                                Conditions = ZoneControl.ObserveCastConditions(),
-                            },
-                            ShieldPercent = (Natives.BattleCharas.LocalPlayer as ICombatShieldReadback)?.ReadCombatShieldPercent(),
-                        },
-                        CombatStats = CaptureCombatStats(),
-                        LimitBreak = new { SimulatedUnits = Game.World.Party.LimitBreak.CurrentUnits,
-                            NativeClientDisplay = Natives.LimitBreak.Read(), Scope = "Local client gauge display, not a server generation observation." },
-                        CombatSettlement = combatRuntime?.Snapshot,
-                        PracticeJob = PracticeJobOverride.Current?.CaptureSnapshot(),
-                        PetRetirement = NativePetRetirementState.Capture(),
-                        PetCommandContext = (Natives.BattleCharas as Core.Native.Interfaces.ICombatPetCommandContext)?.ReadPetCommandContext(Natives.BattleCharas.LocalPlayer.EntityId),
-                        BgmPlayback = (Natives.Bgm as Bgm)?.CapturePlaybackState(),
-                        OwnedActors = CaptureNativeOwnedActors(),
-                        OwnedEventObjects = Core.Native.Implementations.Interop.EventObjectReadback.Capture(
-                            Game.World.Children.OfType<Core.SimObjects.SimEventObject>()
-                                .Where(actor => actor.IsActive && actor.EntityId != 0)
-                                .ToDictionary(actor => actor.EntityId, actor => actor.EObjRowId)),
-                        NativeCamera = NativeCameraReadback.Capture(),
-                        PracticeCamera = ZoneControl.Current?.CameraSnapshot,
-                        IntendedUse = DataManager.GetExcelSheet<TerritoryType>().GetRowOrDefault(ClientState.TerritoryType)?.TerritoryIntendedUse.RowId,
-                        IsContained = ZoneControl.Current?.IsContained ?? false,
-                        KeepaliveReady = ZoneControl.Current?.KeepaliveReady ?? false,
-                        KeepaliveRevoked = ZoneControl.Current?.KeepaliveRevoked ?? false,
-                        StartBlockedReason = Natives.Zone.StartBlockedReason(out _),
-                    }));
-                    break;
-                case PracticeControlAction.Enter:
-                    if (Multiplayer.IsConnected) throw new InvalidOperationException("Local control cannot enter while multiplayer is connected.");
-                    Game.ZoneIn(scenario.Phase.Zone, SessionMode.Local,
-                        refusal => localControl.Complete(accepted, refusal == null, refusal ?? "Entered the Exaflares zone; scenario has not started."));
-                    break;
-                case PracticeControlAction.Run:
-                    if (Game.Zone != scenario.Phase.Zone || Game.Mode != SessionMode.Local)
-                        throw new InvalidOperationException("Enter the Exaflares zone first; run does not enter automatically.");
-                    var selection = new ScenarioSelection(scenario, 0, 0, 1, null);
-                    if (Runs.StartRefusal(selection, solo: false) is { } refusal)
-                        throw new InvalidOperationException(refusal);
-                    Runs.Start(selection, solo: false);
-                    localControl.Complete(accepted, true, "Run request submitted to RunController. Observe to confirm current state.");
-                    break;
-                case PracticeControlAction.Reset:
-                    Runs.Reset();
-                    localControl.Complete(accepted, true, "Reset request submitted to RunController. Observe to confirm current state.");
-                    break;
-                case PracticeControlAction.Leave:
-                    Runs.Leave();
-                    localControl.Complete(accepted, true, "Leave request submitted to RunController. Observe to confirm current state.");
-                    break;
-                default:
-                    throw new InvalidOperationException("Unsupported local command.");
-            }
-        }
-        catch (Exception e) { localControl.Complete(accepted, false, e.Message); }
-    }
-
     private void OnTerritoryChanged(uint territory)
     {
         ZoneControl.NoteTerritoryChanged(territory);
@@ -650,7 +495,7 @@ public sealed class Plugin : IDalamudPlugin
         args = args.Trim();
         if (command == "/ddz" || args == "ddz" || args.StartsWith("ddz ", StringComparison.Ordinal))
         {
-            if (Cards == null) ChatGui.Print("[塔塔露帮手] 请使用带有游戏大厅的橙月版本。");
+            if (Cards == null) ChatGui.Print("[一休尼乐队小帮手] 请使用带有游戏大厅的橙月版本。");
             else Cards.Enqueue(command == "/ddz" ? args : args[3..]);
             return;
         }
@@ -661,12 +506,13 @@ public sealed class Plugin : IDalamudPlugin
                 break;
             case "rooms":
                 if (Game?.Zone != null || Cards?.Busy == true)
-                    ChatGui.Print("[塔塔露帮手] 请先返回旅馆，再打开联机房间。");
+                    ChatGui.Print("[一休尼乐队小帮手] 请先返回旅馆，再打开联机房间。");
                 else BridgeWindow.OpenRooms();
                 break;
             case "leave":
-                if (practiceUnavailable is { } reason) ChatGui.Print($"[塔塔露帮手] {reason}");
+                if (practiceUnavailable is { } reason) ChatGui.Print($"[一休尼乐队小帮手] {reason}");
                 else if (Cards?.Busy == true) Cards.Enqueue("leave");
+                else if (Game?.Zone != null || Multiplayer.InSession) BridgeWindow.ConfirmLeave();
                 else Runs.Leave();
                 break;
             // Dragonsong's FFLogs numbers and the bots' fight (Sources/DSR-SIM-PLAN.md); read at the
@@ -684,7 +530,17 @@ public sealed class Plugin : IDalamudPlugin
 
     private void ShowPracticeControls() => BridgeWindow.IsOpen = Cards?.Busy != true;
 
-    public void ToggleConfigUi() => BridgeWindow?.Toggle();
+    private void DrawPracticeUi()
+    {
+        try { MechanicTeachingOverlay.Draw(); }
+        catch (Exception error) { DiagnosticLog.Warn($"[PracticeUI] Teaching draw failed: {error.Message}"); }
+        if (Game?.TeachingPaused == true && !BridgeWindow.IsOpen) BridgeWindow.IsOpen = true;
+        windowSystem.Draw();
+        if (BandSession != null) BridgeWindow.DrawOutcome(BandSession);
+        if (BandSession is { Live: true } session) BridgeWindow.DrawBandHint(session);
+    }
+
+    public void ToggleConfigUi() => BridgeWindow?.OpenSettings();
     public void ToggleMainUi() => BridgeWindow?.Toggle();
 
     internal bool TryUseQuickMedicine(out string reason)

@@ -8,7 +8,7 @@ namespace AnoMech.Multiplayer;
 public sealed partial class MultiplayerManager
 {
     internal int WaitingForEntry => pendingEntered?.Count ?? 0;
-    internal bool CanBeginCountdown => IsHost && IsConnected && running && !hostScenarioStarted &&
+    internal bool CanBeginCountdown => AllConfirmed && IsHost && IsConnected && running && !hostScenarioStarted &&
         pendingEntered == null && hostRunParams != null && Plugin.Game.CanPull &&
         (!IsLan || Plugin.Game.World.Party.RoomSeatsPresent) &&
         ReferenceEquals(hostRunParams, Plugin.Game.Opening?.Parameters) &&

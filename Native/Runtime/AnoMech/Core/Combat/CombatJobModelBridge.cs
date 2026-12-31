@@ -2457,8 +2457,13 @@ public sealed partial class CombatJobModelBridge : IDisposable
             }
             return;
         }
-        CombatBossModBlm90.Release(this);
         disposed = true;
+        if (Blm90Session is { } session)
+        {
+            Blm90Session = null;
+            try { session.Dispose(); }
+            catch (Exception error) { DiagnosticLog.Warn($"[Combat] BLM90 adapter cleanup failed: {error}"); }
+        }
         pendingManual.Clear();
         releasedManualWindows.Clear();
         if (transport is ICombatResurrectionTransport resurrection) resurrection.ResurrectionConfirmed -= ObserveSubmittedResurrection;

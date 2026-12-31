@@ -6,8 +6,10 @@ using FFXIVClientStructs.FFXIV.Client.Game;
 namespace AnoMech.Tests;
 
 // Nobody at the keyboard, unless a test holds a movement key.
-internal sealed class FakeLocalPlayerInput : ILocalPlayerInput, IPlayerGroundActionReadback
+internal sealed class FakeLocalPlayerInput : ILocalPlayerInput, IPlayerGroundActionReadback, IPracticeHotbar
 {
+    public bool Available { get; set; } = true;
+    public void Release(ILocalActionSet run) { }
     public event Action<ActionType, uint, ulong>? ActionExecuted { add { } remove { } }
 
     internal (ushort Sequence, uint Action, System.Numerics.Vector3 Point)? AcceptedGroundAction { get; set; }

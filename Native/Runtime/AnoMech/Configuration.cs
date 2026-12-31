@@ -9,6 +9,17 @@ namespace AnoMech;
 [Serializable]
 public class Configuration : IPluginConfiguration
 {
+    public Windows.PracticeAppearance? PracticeUi { get; set; } = new();
+    public bool MitigationHints { get; set; }
+    public bool HealingHints { get; set; }
+    public bool VoiceHints { get; set; }
+    public bool VoiceCasts { get; set; }
+    public bool HideBandHints { get; set; }
+    public int HintSeconds { get; set; } = 3;
+    public bool ActBridge { get; set; }
+    public bool ActStatistics { get; set; }
+    public int ActLogGroups { get; set; } = 15;
+    public int ActPort { get; set; } = 10501;
     public int Version { get; set; } = 0;
     public bool EnableEdenDevelopmentPractice { get; set; }
     public string EdenPracticeCheckpoint { get; set; } = "";

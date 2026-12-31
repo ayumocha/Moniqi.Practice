@@ -74,6 +74,8 @@ public sealed class UmadP3FullState
     public PartyRole LongSupport => FireFirst ? WaterSupport : FireSupport;
     public PartyRole LongDps => FireFirst ? WaterDps : FireDps;
 
+    public int FireSpreadSpot(PartyRole role) => Mod8(FireSpot + (role.IsDps() ? -1 : 1));
+
     public static float SpotHeading(int spot) => Mod8(spot) * (MathF.PI / 4f);
     public static Vector3 SpotPosition(int spot) => OnCircle3(SpotHeading(spot), 20f);
     public static Vector3 OnCircle3(float heading, float radius) => new(MathF.Sin(heading) * radius, 0f, MathF.Cos(heading) * radius);

@@ -26,6 +26,10 @@ public sealed class UmadP5FullState
 
     public IReadOnlyList<PartyRole> Orchestra2Wave1Holy { get; }
 
+    internal UmadForsakenState Forsaken { get; }
+    internal int ForsakenBaits { get; set; }
+    internal int ForsakenStacksResolved { get; set; }
+
     public IReadOnlyList<PartyRole> ForsakenStackTargets { get; }
 
     public UmadP5FullState(SimWorld world, UmadP5FullStateOverrides overrides, float preTargetableSec)
@@ -51,6 +55,7 @@ public sealed class UmadP5FullState
 
         Orchestra2Wave1Holy = world.Rng.Shuffle(NonTankRoles).Take(3).ToArray();
 
+        Forsaken = new(world.Rng.Fork("Umad.P5.Forsaken"));
         ForsakenStackTargets =
         [
             world.Rng.NextRole(),

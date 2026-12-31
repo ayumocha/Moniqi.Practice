@@ -253,6 +253,7 @@ public sealed partial class MultiplayerManager
             && NowMs - since > PeerStaleTimeoutMs)
         {
             DiagnosticLog.Warn($"[Multiplayer] Disconnected from the relay for over {PeerStaleTimeoutMs / 1000}s while running -- leaving the zone myself (every peer has likely already given up waiting and left on their own).");
+            Plugin.BandSession?.MarkDisconnected();
             Plugin.Game.Leave();
             SettleHostBeforeExit();
             EndHostRunLocally();

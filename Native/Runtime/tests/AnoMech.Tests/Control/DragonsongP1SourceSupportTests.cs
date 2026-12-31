@@ -23,7 +23,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Models().Remove(source); bridge.Dispose();
         typeof(ClientCombatRuntime).GetField("directHitsEnabled", Private)!.SetValue(runtime, true);
         NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset])!;
+        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset, false])!;
     }
 
     [TestCase(true)] [TestCase(false)]

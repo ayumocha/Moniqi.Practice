@@ -73,6 +73,7 @@ internal sealed record ProjectRoomDuty(int WireId, string Id, string Title, Func
         new(0x10033, "umad.p3", "绝妖星乱舞 · P3 双神起 (Lv.100)", () => new Scenarios.Umad.UmadRun(3)),
         new(0x10034, "umad.p4", "绝妖星乱舞 · P4 凯夫卡的恶作剧起 (Lv.100)", () => new Scenarios.Umad.UmadRun(4)),
         new(0x10035, "umad.p5", "绝妖星乱舞 · P5 最终决战起 (Lv.100)", () => new Scenarios.Umad.UmadRun(5)),
+        .. DancingMadPractice(),
         new(0x10012, "dragonsong.p2",  "龙诗绝境战 · P2 骑神托尔丹起 (Lv.90)", () => RoomDragonsongCombatRun.FromPhase(DragonsongZone.Thordan, fullThordanOpening: true)),
         new(0x10013, "dragonsong.p3",  "龙诗绝境战 · P3 尼德霍格起 (Lv.90)", () => RoomDragonsongCombatRun.FromPhase(DragonsongZone.Nidhogg)),
         new(0x10014, "dragonsong.p4",  "龙诗绝境战 · P4 双龙眼起 (Lv.90)", () => RoomDragonsongCombatRun.FromPhase(DragonsongZone.Eyes)),
@@ -97,6 +98,18 @@ internal sealed record ProjectRoomDuty(int WireId, string Id, string Title, Func
     ];
     internal static readonly IReadOnlyList<ProjectRoomDuty> ListedDuties = All.Where(duty => duty.Listed).ToArray();
     internal static ProjectRoomDuty? FromWire(int value) => All.FirstOrDefault(duty => duty.WireId == value);
+
+    private static IEnumerable<ProjectRoomDuty> DancingMadPractice()
+    {
+        foreach (var stage in Enumerable.Range(1, 5))
+        foreach (var slice in Scenarios.Umad.UmadPracticeDirector.GetSlicesForStage(stage))
+        {
+            var label = slice.IsFull ? "只练本阶段" : slice.FullTitle;
+            yield return new(0x10800 + stage * 16 + slice.SliceIndex,
+                $"umad.practice.{stage}.{slice.SliceIndex}", $"P{stage} · {label}",
+                () => new Scenarios.Umad.UmadRun(stage, slice.SliceIndex, true));
+        }
+    }
 
     private static IEnumerable<ProjectRoomDuty> SharedOpenings()
     {

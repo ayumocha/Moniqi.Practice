@@ -167,11 +167,13 @@ internal sealed class PullStatistics(string runId, string duty, string phase)
 
     private static bool IsEnrage(string text) => text.Contains("狂暴") || text.Contains("enrage", StringComparison.OrdinalIgnoreCase);
 
-    internal LastRunSnapshot? Finish(bool cleared, bool failed, bool wiped, bool exited, bool mistakes, float endTime)
+    internal LastRunSnapshot? Finish(bool cleared, bool failed, bool wiped, bool exited, bool mistakes, float endTime, bool drillCompleted = false)
     {
         if (published) return null;
         published = true;
-        var (outcome, summary) = Result(cleared, failed, wiped, exited, mistakes, endTime);
+        var (outcome, summary) = drillCompleted
+            ? ("drill", mistakes ? "切片完成，有失误记录" : "切片完成")
+            : Result(cleared, failed, wiped, exited, mistakes, endTime);
         var end = terminalAt ?? endTime;
         var seconds = firstHit.HasValue ? Math.Max(0, end - firstHit.Value) : 0;
         if (!ambiguous && responsible is int seat && failure == Describe(EmptyTower)) rows[seat].advice = "按顺序进塔";

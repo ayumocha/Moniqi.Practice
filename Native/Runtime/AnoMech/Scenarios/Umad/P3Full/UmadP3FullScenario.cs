@@ -53,6 +53,7 @@ internal sealed class UmadP3FullScenario(int drillSliceIndex = 0) : IUmadStage
         const float hole = intro + BlackHoleBaseSec;
         PlanGroup(intro + 41.62f);
         PlanGroup(intro + 68.66f);
+        PlanGroup(cut + 19.98f);
         PlanTank(intro + 50.92f, state.Thunder1SoloTank, TankDefense.Invulnerability);
         PlanTank(cut + 38.57f, state.Thunder2FirstTank, TankDefense.Shared);
         PlanTank(cut + 41.60f, state.Thunder2SecondTank, TankDefense.Shared);
@@ -1179,9 +1180,11 @@ internal sealed class UmadP3FullScenario(int drillSliceIndex = 0) : IUmadStage
     {
         windCrystal?.FadeOut();
         windCrystal = null;
-        var targets = party.Find.ClosestN(WindCrystalPos, count);
-        for (var i = 0; i < targets.Count; i++)
-            cycloneHelpers[i % cycloneHelpers.Length]?.Cast(UmadActions.Cyclone, targets[i]);
+        var targets = party.ActiveMembers().OrderBy(m => Vector3.DistanceSquared(m.Position, WindCrystalPos))
+            .Take(count).ToArray();
+        var cyclone = UmadActions.FullPartyCyclone.FromDamageOwner(chaos);
+        for (var i = 0; i < targets.Length; i++)
+            cycloneHelpers[i]?.Cast(cyclone, targets[i]);
     }
 
     private SimCharacter? ChargeTarget(int k)

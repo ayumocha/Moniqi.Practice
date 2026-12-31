@@ -48,7 +48,7 @@ internal sealed class UmadControlDuty(Game game) : IControlDuty
             completed(new(false, "请先进入绝妖星乱舞并选择有效阶段。"));
             return;
         }
-        game.SelectPractice(() => new(new UmadRun(stage), NpcControlService.For(game).CreateEncounterParty(), 0, Waymark, seed), error =>
+        game.SelectPractice(() => new(new UmadRun(stage) { SingleStage = UmadPracticeDirector.Active.OnlyStage }, NpcControlService.For(game).CreateEncounterParty(), 0, Waymark, seed), error =>
         {
             if (error == null) last = id;
             completed(new(error == null, error ?? game.OpeningNotice));

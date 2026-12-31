@@ -104,7 +104,7 @@ public sealed class UmadP4KefkaSaysAi(UmadP4KefkaSaysAi.GazeLayout gazeLayout) :
         world.Events.Add(resolveTime - 0.6f, () =>
         {
             var member = world.Party.Get(role);
-            if (member == null || !member.IsAlive())
+            if (member == null || !member.IsAlive() || !world.Party.IsBotDriven(member))
             {
                 DiagnosticLog.Info($"[AccelerationBombDodge] wiggle skipped (member null or dead) at scheduled t={resolveTime - 0.6f:F2}.");
                 return;
@@ -112,7 +112,9 @@ public sealed class UmadP4KefkaSaysAi(UmadP4KefkaSaysAi.GazeLayout gazeLayout) :
             DiagnosticLog.Info($"[AccelerationBombDodge] wiggle firing at t={resolveTime - 0.6f:F2} (resolve at {resolveTime:F2}) from ({member.Position.X:F1},{member.Position.Z:F1}).");
             var toDestination = (member.MoveDestination ?? member.Position) - member.Position;
             var step = toDestination.Length() > 0.05f ? Vector3.Normalize(toDestination) : Vector3.UnitX;
-            member.MoveTo(member.Position + step * 0.3f, speed: 0.4f);
+            // The default 0.4y arrival tolerance swallows a 0.3y move. Keep the
+            // bot moving across the check, as in the full-stage bomb handling.
+            member.MovePreciselyTo(member.Position + step * 0.6f, speed: 0.65f);
         });
     }
 

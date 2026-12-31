@@ -172,8 +172,9 @@ public sealed partial class ClientBridgeWindow
             ImGui.PushStyleColor(ImGuiCol.Button, color);
             ImGui.PushStyleColor(ImGuiCol.ButtonHovered, Vector4.Lerp(color, Vector4.One, .12f));
             ImGui.PushStyleColor(ImGuiCol.ButtonActive, Vector4.Lerp(color, Vector4.UnitW, .2f));
+            ImGui.PushStyleColor(ImGuiCol.Text, color == Primary ? PracticeGlass.Ink : Vector4.One);
             var pressed = ImGui.Button($"{label}###adventure-{id}", new(width, Em * 2.12f));
-            ImGui.PopStyleColor(3);
+            ImGui.PopStyleColor(4);
             ImGui.EndDisabled();
             return pressed;
         }

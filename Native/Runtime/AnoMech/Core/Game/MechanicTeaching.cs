@@ -289,12 +289,23 @@ internal sealed class MechanicTeaching(SimWorld world)
         game.LastRun is { Paused: false, Ended: false } && !game.World.SimEvents.Meter.Finished &&
         game.Status is SessionStatus.Running or SessionStatus.RunningWithMistake or SessionStatus.Failed;
 
+    // The coach, legacy desktop and chat all consume the same pre-rolled lessons.
+    internal bool HideLiveAssignments => world.SimEvents.Listener is Scenarios.Umad.UmadRun { CanComplete: false } &&
+        !DebugBotControl.Enabled;
+
     internal void DrainBriefings(Action<int, float, string, Func<PartyRole, string>> emit)
     {
         var now = world.Events.Elapsed;
         foreach (var lesson in lessons)
         {
             if (now < lesson.From || now >= lesson.Until || lesson.Scope?.IsCancelled == true || !announced.Add(lesson.Id)) continue;
+            // The host's AI switch cannot opt manual guests into answer-bearing briefings.
+            if (HideLiveAssignments || world.SimEvents.Listener is Scenarios.Umad.UmadRun && world.Raidboss.RoomMode == SessionMode.Host)
+            {
+                if (Mode == TeachingMode.WatchCue && lesson.WatchGuide is { } guide)
+                    emit(lesson.Id, lesson.Until, "看点教学", _ => $"{guide.LookAt} {guide.HowToSolve}");
+                continue;
+            }
             emit(lesson.Id, lesson.Until, lesson.Title, lesson.Instruction);
         }
     }
@@ -889,7 +900,7 @@ internal sealed class MechanicTeaching(SimWorld world)
 
     internal TeachingFrame? Read()
     {
-        if (!Enabled || world.Party.Player is not { } player || !player.IsAlive()) return null;
+        if (!Enabled || HideLiveAssignments || world.Party.Player is not { } player || !player.IsAlive()) return null;
         var now = world.Events.Elapsed;
         var role = player.Role;
         var lesson = FindCurrentLesson(now);
@@ -947,7 +958,8 @@ internal sealed class MechanicTeaching(SimWorld world)
     {
         var now = world.Events.Elapsed;
         var player = world.Party.Player;
-        var items = lessons.Where(l => l.Scope?.IsCancelled != true && l.Until + 2 >= now && l.From <= now + 45)
+        var visibleLessons = HideLiveAssignments ? Enumerable.Empty<Lesson>() : lessons;
+        var items = visibleLessons.Where(l => l.Scope?.IsCancelled != true && l.Until + 2 >= now && l.From <= now + 45)
             .Select(l =>
             {
                 string? speech = null;

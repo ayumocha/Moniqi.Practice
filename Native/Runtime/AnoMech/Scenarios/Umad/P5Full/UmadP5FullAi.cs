@@ -102,11 +102,11 @@ public sealed class UmadP5FullAi : IScenarioAi<UmadP5FullState>
 
     private static readonly Vector2[] ForsakenSafeSpots =
     [
-        new(-7.0f, 7.0f),
-        new(-7.0f, -7.0f),
-        new(7.0f, -7.2f),
-        new(7.0f, 7.0f),
-        new(-7.0f, 7.0f),
+        new(-6.75f, 6.75f),
+        new(-6.75f, -6.75f),
+        new(6.75f, -6.75f),
+        new(6.75f, 6.75f),
+        new(-6.75f, 6.75f),
     ];
 
     private UmadP5ExaflaresState exaState = null!;
@@ -148,7 +148,7 @@ public sealed class UmadP5FullAi : IScenarioAi<UmadP5FullState>
         if (timeShift > 0f)
         {
             if (timeShift >= t0 + 145f)
-                ai.Move(0.15f, () => AiMove.All(ForsakenSafeSpots[0]), jitter: 0.40f);
+                ai.Move(0.15f, () => AiMove.All(ForsakenSafeSpots[0]), jitter: 0f);
             else
                 ai.Move(0.15f, () => AiMove.Create(RoleStackSpots).NaturalOrder(), jitter: 0.45f);
         }
@@ -156,12 +156,12 @@ public sealed class UmadP5FullAi : IScenarioAi<UmadP5FullState>
         Move(0.1f, () => AiMove.All(new Vector2(0f, 4.5f)), jitter: 0.6f);
         Move(t0 + 0.5f, () => AiMove.Create(RoleStackSpots).NaturalOrder(), jitter: 0.45f, sprint: true);
 
-        Move(tFlood + UmadP5FloodScenario.FirstTelegraphAt, () => ClumpAt(QuadrantAt(state.Flood, 0)), jitter: 0f, sprint: true);
+        Move(tFlood + UmadP5FloodScenario.FirstTelegraphAt, () => ClumpAt(UmadP5FloodAi.QuadrantAt(state.Flood, 0)), jitter: 0f, sprint: true);
 
         for (var tick = 1; tick < UmadP5FloodScenario.TickCount; tick++)
         {
-            var quadrant = QuadrantAt(state.Flood, tick);
-            if (quadrant == QuadrantAt(state.Flood, tick - 1)) continue;
+            var quadrant = UmadP5FloodAi.QuadrantAt(state.Flood, tick);
+            if (quadrant == UmadP5FloodAi.QuadrantAt(state.Flood, tick - 1)) continue;
 
             var previousResolve = tFlood
                 + UmadP5FloodScenario.FirstTelegraphAt
@@ -203,11 +203,11 @@ public sealed class UmadP5FullAi : IScenarioAi<UmadP5FullState>
             state.Orchestra2Wave1Holy,
             preMoveAt: tExa + 25.60f);
 
-        Move(t0 + 150.0f, () => AiMove.All(ForsakenSafeSpots[0]), jitter: 0.40f, sprint: true);
-        Move(t0 + 160.15f, () => AiMove.All(ForsakenSafeSpots[1]), jitter: 0.40f, sprint: true);
-        Move(t0 + 168.35f, () => AiMove.All(ForsakenSafeSpots[2]), jitter: 0.40f, sprint: true);
-        Move(t0 + 176.50f, () => AiMove.All(ForsakenSafeSpots[3]), jitter: 0.40f, sprint: true);
-        Move(t0 + 184.65f, () => AiMove.All(ForsakenSafeSpots[4]), jitter: 0.40f, sprint: true);
+        Move(t0 + 150.0f, () => AiMove.All(ForsakenSafeSpots[0]), jitter: 0f, sprint: true);
+        Move(t0 + 160.15f, () => AiMove.All(ForsakenSafeSpots[1]), jitter: 0f, sprint: true);
+        Move(t0 + 168.35f, () => AiMove.All(ForsakenSafeSpots[2]), jitter: 0f, sprint: true);
+        Move(t0 + 176.50f, () => AiMove.All(ForsakenSafeSpots[3]), jitter: 0f, sprint: true);
+        Move(t0 + 184.65f, () => AiMove.All(ForsakenSafeSpots[4]), jitter: 0f, sprint: true);
     }
 
     private static void ScheduleOrchestraAi(
@@ -477,13 +477,6 @@ public sealed class UmadP5FullAi : IScenarioAi<UmadP5FullState>
         public float Crit = crit;
         public readonly float Perp = perp;
         public readonly bool Inner = inner;
-    }
-
-    private static int QuadrantAt(UmadP5FloodState flood, int tick)
-    {
-        var rotations = Math.Max(0, tick - 1);
-        var step = flood.RotationClockwise ? rotations : -rotations;
-        return ((flood.StartQuadrant + step) % 4 + 4) % 4;
     }
 
     private static void MoveToQuadrant(SimWorld world, int quadrant)

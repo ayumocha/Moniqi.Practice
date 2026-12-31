@@ -20,13 +20,30 @@ public sealed partial class OwnedWorldCombatTransport
     internal bool RoomShieldStatus(ushort id) => id != 0 && IsShieldStatus(id);
     internal bool HasRoomShields => shieldOwners.Count != 0;
 
+    // Consumption happens at the snapshot, but the enemy hit is confirmed at damage
+    // delivery. The caster needs its original grant until it receives that receipt.
+    internal bool AwaitingRoomBreak(RoomShieldLayer layer)
+    {
+        if (pendingShieldBreaks.Count == 0 || layer.ExpiresAt <= world.Events.Elapsed ||
+            !RoomShieldActors(layer.Source, layer.Target, layer.SourceLife, layer.TargetLife, out var from, out var to))
+            return false;
+        foreach (var pending in pendingShieldBreaks.Values)
+        foreach (var receipt in pending.Receipts)
+            if (receipt.OriginalBarrierExecution == layer.Barrier && receipt.StatusId == layer.Status &&
+                receipt.Source == from && receipt.Target == to)
+                return true;
+        return false;
+    }
+
     // The encounter clock starts at zero, while preparation status timers
     // already run. Sample remaining time only when sending a grant or resync,
     // so ticking a timer cannot trigger a new balance every frame.
     internal RoomShieldLayer RoomGrantForWire(RoomShieldLayer layer)
     {
         var now = world.Events.Elapsed;
-        if (layer.RemainingHp == 0 || world.Events.CombatElapsed <= now ||
+        // A seated host can relay shields without a prepared local job model.
+        // Its encounter and model clocks may both be zero while statuses tick.
+        if (layer.RemainingHp == 0 || (now > 0 && world.Events.CombatElapsed <= now) ||
             world.Party.Get(layer.Source) is not { } source ||
             world.Party.Get(layer.Target)?.FindStatus(layer.Status, source.GameObjectId) is not { IsActive: true } status)
             return layer;

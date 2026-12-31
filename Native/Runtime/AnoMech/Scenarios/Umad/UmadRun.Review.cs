@@ -1,0 +1,70 @@
+using System;
+using System.Numerics;
+using AnoMech.Core.Game;
+using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios.Umad.P1Full;
+using static AnoMech.Scenarios.Umad.UmadConstants;
+
+namespace AnoMech.Scenarios.Umad;
+
+internal sealed partial class UmadRun
+{
+    internal event Action<PartyRole, Vector3, string, Vector2?>? Penalty;
+
+    public void OnStatusAdded(StatusAdded added)
+    {
+        if (added.Holder is not ISimPartyMember member ||
+            added.StatusId is not (StatusId.DamageDown or StatusId.Petrification or StatusId.DeepFreeze)) return;
+        // The P3 movement check applies both effects for the same mistake.
+        if (added.StatusId == StatusId.DamageDown && added.Action == null &&
+            Stage == 3 && added.Holder.HasStatus(StatusId.DeepFreeze)) return;
+        var id = added.Action?.ActionId ?? 0;
+        var role = member.Role;
+        var (mechanic, reference) = phase is UmadP1FullScenario first && IsElement(id)
+            ? first.IceReview(role) : ("", (Vector2?)null);
+        var reason = ExplainPenalty(added.StatusId, id);
+        if (mechanic.Length != 0) reason = mechanic + " · " + reason;
+        if (id == ActionId.TowerBigBang)
+        {
+            // An empty tower hits everyone. Do not assign the miss to each victim.
+            if (role != world.Party.PlayerRole) return;
+            world.Teaching.RecordMistake(role, reason);
+            Penalty?.Invoke((PartyRole)(-1), default, reason, null);
+            return;
+        }
+        world.Teaching.RecordMistake(role, reason);
+        Penalty?.Invoke(role, added.PositionAtGain, reason, reference);
+    }
+
+    private static bool IsElement(uint id) => id is ActionId.BlizzardIIIBlowout_Real or
+        ActionId.BlizzardIIIBlowout_FakeAnim or ActionId.ThrummingThunderIII_Real or ActionId.ThrummingThunderIII_FakeAnim;
+
+    internal static string ExplainPenalty(ushort status, uint id)
+    {
+        if (status == StatusId.DeepFreeze) return "冰封检测期间位移不足，遭到冻结并获得伤害降低。判定时保持移动。";
+        if (status == StatusId.Petrification) return id == ActionId.WhiteHole
+            ? "白洞结算时体力未满，遭到石化。结算前需回满体力。" : "遭到石化";
+        var cause = id switch
+        {
+            ActionId.BlizzardIIIBlowout_FakeAnim => "扩大大冰封（假冰）命中。留在了提示外，应站进假扇形",
+            ActionId.BlizzardIIIBlowout_Real => "扩大大冰封（真冰）命中。应离开扇形范围",
+            ActionId.ThrummingThunderIII_FakeAnim => "假雷命中。应进入假雷提示范围，同时避开真实伤害区",
+            ActionId.ThrummingThunderIII_Real => "真雷命中。应离开雷电直线范围",
+            ActionId.IndolentWill => "视线判定时面向神像，应背对",
+            ActionId.AveMaria => "反向视线判定时未面向神像，应面向神像",
+            ActionId.BlackSpark => "碰到黑洞，需避开其移动路径",
+            ActionId.Shockwave => "被冲击波命中，检查本次旋转后的安全区",
+            ActionId.TowerBigBang => "爆炸塔无人踩，导致全队受罚",
+            _ => id == 0 ? "未记录到来源" : "被「" + ActionLabel(id) + "」命中"
+        };
+        return cause + " · 伤害降低";
+    }
+
+    private static string ActionLabel(uint id)
+    {
+        try { return Natives.Data.ActionName(id); }
+        catch { return $"技能 {id:X}"; }
+    }
+}

@@ -57,6 +57,25 @@ public sealed class ActionLabPvpTests
     }
 
     [Test]
+    public void UnavailableIndexedInputKeepsNativeSlotsAndAcceptsOnePanelAction()
+    {
+        using var a = new Arena();
+        a.Fake.PlayerInput.Available = false;
+        a.Begin();
+        var run = a.Run;
+        Assert.That(run.UseFallbackBar, Is.True);
+        Assert.That(run.ProjectHotbar, Is.False);
+        Assert.That(run.Slot(0), Is.EqualTo(default(LocalActionSlot)));
+        var button = run.Kit.Slot(0, run.Now);
+        Assert.That(button.Action, Is.EqualTo(29486));
+        Assert.That(run.OfferAction(button.Action), Is.True);
+        Assert.That(run.OfferAction(button.Action), Is.False);
+        a.Until(() => run.Landed > 0);
+        Assert.That(run.Attacks, Is.EqualTo(1));
+        Assert.That(run.Kit.Slot(0, run.Now).Action, Is.EqualTo(29487));
+    }
+
+    [Test]
     public void DragoonSlotsReplaceInPlaceAndConfirmOneNativeEffectForEachTarget()
     {
         using var a = new Arena();

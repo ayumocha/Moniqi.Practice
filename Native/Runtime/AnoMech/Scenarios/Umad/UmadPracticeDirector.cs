@@ -183,7 +183,7 @@ internal sealed class UmadPracticeDirector
         ],
         [
             ("p3.elem.fire", "夜音火点名"), ("p3.elem.stack", "夜音人群"),
-            ("p3.wind.head", "逆风背对"), ("p3.wind.tail", "顺风面对"),
+            ("p3.wind.head", "混沌之风背对"), ("p3.wind.tail", "混沌之逆风面对"),
             ("p3.bh.line1", "黑洞1号(攻)"), ("p3.bh.line2", "黑洞2号(锁)"), ("p3.bh.line3", "黑洞3号(禁)"),
             ("p3.stomp.stack", "先分摊后塔"), ("p3.stomp.tower", "先塔后分摊"),
         ],
@@ -213,6 +213,7 @@ internal sealed class UmadPracticeDirector
     internal int? LockedSeed { get; set; }
     internal string LastPullSummary { get; private set; } = "";
 
+    internal bool OnlyStage { get; set; }
     private readonly int[] selectedSlices = new int[5];
 
     internal UmadP1DrillSlice P1DrillSlice
@@ -261,7 +262,7 @@ internal sealed class UmadPracticeDirector
             new(3, 1, "①一运夜音", "P3 一运 · 决战防火墙 + 夜音火水晶 + 暴雷 + 聚爆", 5.0f, 78.0f,
                 "跳过开场击倒动画，3秒直入决战防火墙、夜音火水晶分摊分散与经纬聚爆。"),
             new(3, 2, "②真空波麻将", "P3 一运 · 本影爆碎 + 顺逆风真空波 + 1~8号麻将", 77.2f, 113.0f,
-                "自动挂好顺/逆风并就绪 T LB3，3秒直入真空波朝向与麻将贴边冲锋（约 36 秒/轮）。"),
+                "按顺逆风调整面向，坦克LB3覆盖龙卷风。击退后八人抱团吃风，再按麻将号贴边（约 36 秒/轮）。"),
             new(3, 3, "③二运黑洞踩塔", "P3 二运 · 地震1血 + HDT 4波黑洞 + NoCCHH踩塔冰封", 127.5f, 296.5f,
                 "跳过一运，直入收尾暴雷→地震1血、HDT拉线4波黑洞、耳光白洞与NoCCHH踩塔冰封。"),
         ],
@@ -364,6 +365,7 @@ internal sealed class UmadPracticeDirector
         lockedChoices.Clear();
         LockedSeed = null;
         LastPullSummary = "";
+        OnlyStage = false;
         Array.Clear(selectedSlices);
         SkipCountdownOnce = false;
         LastDrillBanner = "";
@@ -402,7 +404,8 @@ internal sealed class UmadPracticeDirector
             return pinned == 0;
         var a = counts.GetValueOrDefault(keyA);
         var b = counts.GetValueOrDefault(keyB);
-        var pickA = a != b ? a < b : rng.NextBool();
+        // A cached decision must leave the encounter RNG at exactly the same position.
+        var pickA = a != b ? a < b : rng.Fork(keyA).NextBool();
         lockedChoices[cacheKey] = pickA ? 0 : 1;
         return pickA;
     }
@@ -416,7 +419,7 @@ internal sealed class UmadPracticeDirector
         var tied = new List<int>(keys.Length);
         for (var i = 0; i < keys.Length; i++)
             if (counts.GetValueOrDefault(keys[i]) == min) tied.Add(i);
-        var pick = tied[rng.NextInt(tied.Count)];
+        var pick = tied[rng.Fork(keys[0]).NextInt(tied.Count)];
         lockedChoices[cacheKey] = pick;
         return pick;
     }
@@ -640,7 +643,7 @@ internal sealed class UmadPracticeDirector
             if (state.Numbers[i] == role) { num = i + 1; break; }
 
         LastPullSummary =
-            $"P3本把：{(hasFire ? "火点名" : state.HasWater(role) ? "水点名" : "无水火")} / {(headwind ? "逆风" : "顺风")} / " +
+            $"P3本把：{(hasFire ? "火点名" : state.HasWater(role) ? "水点名" : "无水火")} / {(headwind ? "混沌之风(背对)" : "混沌之逆风(面对)")} / " +
             $"{num}号麻将 / 黑洞{line}号土 / {(youStackFirst ? "先分摊后塔" : "先塔后分摊")}";
     }
 
@@ -709,9 +712,7 @@ internal sealed class UmadPracticeDirector
         else if (isEye2) Hit(ks.Wave2True ? "p4.gaze.true" : "p4.gaze.fake");
         else Hit(ks.Wave1True ? "p4.gaze.true" : "p4.gaze.fake");
 
-        var w1Mod = Array.IndexOf(ks.Wave1.List, role) % 4;
-        var w2Mod = Array.IndexOf(ks.Wave2.List, role) % 4;
-        bool? bombReal = w2Mod is 0 or 1 ? ks.Wave2True : w1Mod is 0 or 1 ? ks.Wave1True : null;
+        var bombReal = ks.BombFor(role)?.IsTrue;
         if (bombReal is { } br) Hit(br ? "p4.bomb.true" : "p4.bomb.fake");
 
         LastPullSummary =

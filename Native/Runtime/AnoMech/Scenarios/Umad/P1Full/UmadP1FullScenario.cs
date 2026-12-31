@@ -98,6 +98,7 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
     private readonly Dictionary<SimEventObject, float> arrowGrace = [];
     private readonly Dictionary<SimEventObject, float> arrowLifespan = [];
     private readonly Dictionary<PartyRole, float> arrowPushLock = [];
+    private const int RequiredArrows = 16;
     private int arrowsPlaced;
     private int arrowsSoakedByConfused;
     private readonly List<string> arrowSoakFailures = [];
@@ -143,7 +144,7 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
     private const float PuddleClearRadius = 3.2f;
     private const float PuddleClearFuse = 1.25f;
     private const float RockBulletRadius = 6.0f;
-    private const float ArrowTriggerRadius = 2.0f;
+    internal const float ArrowTriggerRadius = 2.0f;
     private const float ArrowCollideDistance = 4.0f;
     private const float ArrowPushDistance = 6.0f;
     private const float ArrowBindDuration = 1.000f;
@@ -202,7 +203,7 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
         ScheduleGravenImage3();
 
         new UmadP1FullAi().Run(state, world, DrillShift, DrillEndFightTime);
-        UmadTeaching.AttachP1(state, world, DrillShift, DrillEndFightTime);
+        UmadTeaching.AttachP1(state, world, activeArrows, DrillShift, DrillEndFightTime);
     }
 
     private void PrepareDrillSliceState()
@@ -510,7 +511,7 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
         At(33.57f, () =>
         {
             kefka?.Cast(Constants.ActionId.MysteryMagic, animationLock: 3.1f);
-            SpawnIceCones(s.Ice1DiagonalB, s.Ice1IsLie);
+            SpawnIceCones(s.Ice1DiagonalB, s.Ice1IsLie, 1);
         });
         At(36.25f, Gi1ResolveWaveBulletKnockback);
         At(39.37f, Gi1ResolveFire1);
@@ -537,7 +538,7 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
         At(49.83f, () =>
         {
             kefka?.Cast(Constants.ActionId.MysteryMagic, animationLock: 3.1f);
-            SpawnIceCones(s.Ice2DiagonalB, s.Ice2IsLie);
+            SpawnIceCones(s.Ice2DiagonalB, s.Ice2IsLie, 2);
             SpawnThunderLines(s.ThunderRealOffset, s.ThunderOrientation, s.ThunderIsLie);
         });
         At(50.85f, () =>
@@ -677,7 +678,7 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
         AtGi2(5.57f, () =>
         {
             kefka?.Cast(Constants.ActionId.BlizzardIIIBlowoutCast, animationLock: 3.1f);
-            SpawnIceCones(s.IceDiagonalB, s.IceIsLie);
+            SpawnIceCones(s.IceDiagonalB, s.IceIsLie, 3);
         });
         AtGi2(10.69f, () => Gi2ResolveGravityBullets(1, s.R1DpsGetsGravity));
         AtGi2(11.29f, () => Gi2SpawnPuddles(1, s.R1GravityDrops, ShiftedTime(Gi2Offset + 11.29f)));
@@ -1011,7 +1012,10 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
         if (hit.ActionId == Constants.ActionId.DoubleTroubleTrapStack && hit.HealthAfter == 0)
             trapFailed = true;
     }
-    private bool ArrowSoakFailed => arrowSoakFailures.Count > 0 || arrowsSoakedByConfused < arrowsPlaced;
+    private bool ArrowSoakFailed => arrowSoakFailures.Count > 0 || !AllArrowsCleared(arrowsPlaced, arrowsSoakedByConfused);
+
+    internal static bool AllArrowsCleared(int placed, int soaked)
+        => placed == RequiredArrows && soaked == RequiredArrows;
 
     private void Gi3ApplyArrowDebuffs()
     {
@@ -1128,8 +1132,8 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
                 if (!activeArrows.Contains(b)) continue;
                 var adx = a.Position.X - b.Position.X;
                 var adz = a.Position.Z - b.Position.Z;
-                if (adx * adx + adz * adz > ArrowCollideDistance * ArrowCollideDistance) continue;
-                NoteArrowSoakFailure($"two arrows collided at t={elapsed:F2}s");
+                if (adx * adx + adz * adz >= ArrowCollideDistance * ArrowCollideDistance) continue;
+                NoteArrowSoakFailure($"三神箭头相距不足4m，放置冲突 ({a.Position.X:F1}, {a.Position.Z:F1}) / ({b.Position.X:F1}, {b.Position.Z:F1})，t={elapsed:F2}s");
                 RemoveArrow(a);
                 RemoveArrow(b);
                 break;
@@ -1142,7 +1146,7 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
             var lifespan = arrowLifespan.GetValueOrDefault(arrow) - delta;
             if (lifespan <= 0f)
             {
-                NoteArrowSoakFailure($"arrow expired unused at t={elapsed:F2}s");
+                NoteArrowSoakFailure($"箭头超时未踩，漏踩坐标 ({arrow.Position.X:F1}, {arrow.Position.Z:F1})，t={elapsed:F2}s。检查正点夹线和相邻箭头的 6m 落点。");
                 RetireArrow(arrow);
                 continue;
             }
@@ -1154,7 +1158,11 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
 
             foreach (var role in state.Gi3.Debuffs.Keys)
             {
-                if (party.Get(role) is not { } member) continue;
+                if (party.Get(role) is not { } member || !member.IsAlive())
+                {
+                    arrowDwell.Remove((arrow, role));
+                    continue;
+                }
                 var dx = member.Position.X - arrow.Position.X;
                 var dz = member.Position.Z - arrow.Position.Z;
                 if (dx * dx + dz * dz > ArrowTriggerRadius * ArrowTriggerRadius)
@@ -1166,8 +1174,8 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
                 arrowDwell[(arrow, role)] = dwell;
                 if (dwell < ArrowTriggerDwell || arrowPushLock.GetValueOrDefault(role) > 0f) continue;
 
-                if (member.ActorControl.Confused) arrowsSoakedByConfused++;
-                else NoteArrowSoakFailure($"{role} triggered an arrow while not Confused at t={elapsed:F2}s");
+                if (member.ActorControl.Confused && !member.HasStatus(Constants.StatusId.Sleep)) arrowsSoakedByConfused++;
+                else NoteArrowSoakFailure($"{role} 在非混乱状态误踩箭头 ({arrow.Position.X:F1}, {arrow.Position.Z:F1})，t={elapsed:F2}s");
                 UseArrow(role, member, arrow);
                 RetireArrow(arrow);
                 break;
@@ -1210,14 +1218,15 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
     {
         arrowSoakFailures.Add(what);
         DiagnosticLog.Warn($"[UmadP1Full] Arrow soak failure: {what}");
-        world.Fail($"Arrow soak failed: {what}");
+        world.Fail($"三神回转寿司失败：{what}");
     }
 
     private void Gi3JudgeArrowSoaks()
     {
-        if (!ArrowSoakFailed) return;
-        if (arrowSoakFailures.Count == 0)
-            world.Fail($"Arrow soak failed: only {arrowsSoakedByConfused}/{arrowsPlaced} soaked");
+        if (!ArrowSoakFailed || arrowSoakFailures.Count != 0) return;
+        var missed = string.Join("、", activeArrows.Select(a => $"({a.Position.X:F1}, {a.Position.Z:F1})"));
+        NoteArrowSoakFailure($"三神传送阵放置 {arrowsPlaced}/{RequiredArrows}，混乱踩中 {arrowsSoakedByConfused}/{RequiredArrows}。" +
+            (missed.Length == 0 ? "检查两轮放置人数。" : $"漏踩坐标 {missed}。检查正点夹线和相邻箭头的 6m 落点。"));
     }
 
     private void Gi3AttachFireMarkers()
@@ -1264,8 +1273,19 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
 
     // ===================== SHARED HELPERS =====================
 
-    private void SpawnIceCones(bool diagonalB, bool isLie)
+    private int iceWave;
+    internal (string Mechanic, Vector2? Reference) IceReview(PartyRole role) => iceWave switch
     {
+        1 => (state.Gi1.Fire1IsStack ? "一神像 · 冰火分摊" : "一神像 · 冰火分散",
+            UmadP1FullAi.Gi1Magic1RoleSpot(state.Gi1, role)),
+        2 => ("一神像 · 冰雷", UmadP1FullAi.IceThunderSpot(state.Gi1, role)),
+        3 => ("二神像 · 冰与重力弹", UmadP1FullAi.GravitySpot(state.Gi2, role)),
+        _ => ("", null)
+    };
+
+    private void SpawnIceCones(bool diagonalB, bool isLie, int wave)
+    {
+        iceWave = wave;
         var realHeadings = diagonalB ? IcePairB : IcePairA;
         var fakeHeadings = diagonalB ? IcePairA : IcePairB;
         var realAction = UmadActions.WithDamageDown(isLie ? UmadActions.BlizzardBlowoutRealLie : UmadActions.BlizzardBlowoutRealTruth);

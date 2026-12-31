@@ -472,7 +472,7 @@ public sealed class PeerLocalAiTests
         {
             peerAi = runtime!.PlayerAiEnabled;
             Assert.That(Current(), Is.SameAs(model));
-            Assert.That(model!.BonusForInput(null), Is.EqualTo(new CombatAiBonus(2, 15)));
+            Assert.That(model!.BonusForInput(null), Is.EqualTo(new CombatAiBonus(15, 15)));
             Assert.That(c.Multiplayer.SetDebugBotControlled(false), Is.True);
         }));
         inputs.Add((27.9, 1, c =>

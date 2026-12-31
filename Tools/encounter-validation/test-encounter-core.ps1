@@ -6,8 +6,9 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../Use-ProjectCache.ps1')
 $assembly = Get-Item -LiteralPath $TestAssembly
-$plugin = Get-Item -LiteralPath (Join-Path $assembly.DirectoryName 'tataruhelper.dll')
-if ([Reflection.AssemblyName]::GetAssemblyName($plugin.FullName).Name -cne 'tataruhelper') { throw 'Unexpected assembly identity.' }
+$identity = if (Test-Path -LiteralPath (Join-Path $assembly.DirectoryName 'IsshoniBandHelper.dll')) { 'IsshoniBandHelper' } else { 'tataruhelper' }
+$plugin = Get-Item -LiteralPath (Join-Path $assembly.DirectoryName ($identity + '.dll'))
+if ([Reflection.AssemblyName]::GetAssemblyName($plugin.FullName).Name -cne $identity) { throw 'Unexpected assembly identity.' }
 $out = (New-Item -ItemType Directory -Path $ResultsDirectory -Force).FullName
 $trx = Join-Path $out 'encounter-core.trx'
 if (Test-Path -LiteralPath $trx) { throw "A result already exists in $out. Choose a fresh results directory." }

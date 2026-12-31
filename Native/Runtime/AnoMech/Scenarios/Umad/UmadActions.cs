@@ -513,12 +513,15 @@ public static class UmadActions
         Timing = new() { DamageDelay = 0.36f },
     };
 
-    public static readonly EnemyAction Cyclone = new(UmadConstants.ActionId.Cyclone)
+    public static readonly EnemyAction Cyclone = WindStack(Stack(2, understacked: TankBuster.MinMit(0.80f)));
+    internal static readonly EnemyAction FullPartyCyclone = WindStack(Stack(2));
+
+    private static EnemyAction WindStack(Distribution shares) => new(UmadConstants.ActionId.Cyclone)
     {
         Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
         Effects =
         [
-            Damage(VulnerableTo(UmadConstants.StatusId.WindResistanceDownII, 0.80f), split: Stack(2, understacked: TankBuster.MinMit(0.80f))),
+            Damage(VulnerableTo(UmadConstants.StatusId.WindResistanceDownII, 0.80f), split: shares),
             ApplyStatus(UmadConstants.StatusId.WindResistanceDownII, 0.96f),
         ],
         Timing = new() { DamageDelay = 0.63f },

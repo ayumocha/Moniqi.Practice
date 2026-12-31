@@ -43,7 +43,11 @@ public sealed record ActionReleased(EnemyAction Action, SimCharacter Caster, Gui
 
 // A status gained, stacked or refreshed. PreviousStacks is 0 for a new status and equals Stacks for
 // a refresh at its cap. Action and Caster are set when an action's effect applied it.
-public sealed record StatusAdded(SimCharacter Holder, ushort StatusId, ushort Stacks, ushort PreviousStacks, EnemyAction? Action, SimCharacter? Caster);
+public sealed record StatusAdded(SimCharacter Holder, ushort StatusId, ushort Stacks, ushort PreviousStacks, EnemyAction? Action, SimCharacter? Caster)
+{
+    // A knockback can move the holder before end-of-frame dispatch.
+    internal System.Numerics.Vector3 PositionAtGain { get; } = Holder.Position;
+}
 
 public sealed record DamageEventContext(Guid RunEpoch, long Generation, string Phase);
 public sealed record DamageActorIdentity(SimCharacter Actor, uint EntityId, ulong GameObjectId);

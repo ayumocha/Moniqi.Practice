@@ -17,6 +17,7 @@ using AnoMech.Scenarios.Umad.P3LimitCut;
 using AnoMech.Scenarios.Umad.P4Full;
 using AnoMech.Scenarios.Umad.P4KefkaSays;
 using AnoMech.Scenarios.Umad.P5Celestriad;
+using AnoMech.Scenarios.Umad.P5Flood;
 using AnoMech.Scenarios.Umad.P5Full;
 using static AnoMech.Scenarios.Umad.UmadConstants;
 
@@ -67,9 +68,9 @@ internal static class UmadTeaching
             "国服野队 · 鸟野一套（一运夜音 / 二运一人一根线 HDT / 踩塔 NoCCHH）",
             [
                 "【决战】防火墙：只能打与身上防火墙对应的BOSS；双神会定期平血，狂暴前必须同时击杀。",
-                "一运【夜音式】：无视水水晶，认准【火水晶】——2个火点名站火水晶±45°分散，其余6人火水晶抱团分摊；随后【真空波】看顺/逆风面向 + T开LB3。",
-                "【麻将冲锋】：去分身起始点的【对面】，按分身出现的【反方向】数22.5°贴死19m场边。",
-                "二运【黑洞】鸟野 HDT（H2>H1>D3>D2>D1>D4>MT>ST）：按自动头标 攻123/锁123/禁12 顺时针拉线67°外侧；收尾【NoCCHH】中放1黄圈、TN北/DPS南放2黄圈，分摊与西/东塔互换。"
+                "一运【夜音式】：拉艾克斯迪斯的T先去蓝水晶，人群认红火水晶——2个火点名站火水晶±45°分散，其余6人火水晶抱团分摊；随后【真空波】按顺逆风调整面向，T开LB3，击退后八人抱团分摊龙卷风。",
+                "【麻将冲锋】从起点对面反向数，1号偏22.5°，之后每号隔45°，贴场边。",
+                "二运【黑洞】鸟野 HDT（H2>H1>D3>D2>D1>D4>MT>ST）：按自动头标 攻123/锁123/禁12 顺时针找线，按安全位避障；收尾【NoCCHH】中放1黄圈、TN北/DPS南放2黄圈，分摊与西/东塔互换。"
             ],
             P3Chapters),
         4 => new TeachingOverview(
@@ -79,7 +80,7 @@ internal static class UmadTeaching
                 "核心机制【问号反转】：三神读条若带【红问号=假】则效果反转；凯夫卡存魔+放出规律：同真或同假=最终真，一真一假=最终假。",
                 "【无之泛滥(鸳鸯锅)】极简口诀：只看无之泛滥读条有无问号！真→超越死亡吃同色、亚拉戈吃异色；假→反过来！严禁跨中线即死直线！",
                 "两轮水雷固定站位：【TN 3人分摊12点(A)/单人3点(B)，DPS 3人分摊6点(C)/单人9点(D)】；【加速度炸弹】真停手别动、假保持移动。",
-                "两轮石化眼【人前人后】：真眼背对(2眼在后/人群在前)、假眼互看(2眼在前左右/人群在后背对)；压至 25% 以下进 P5。"
+                "两轮石化眼【人前人后】：真眼背对(2眼在后/人群在前)、假眼两眼在前互看、人群在后面向双眼；压至 25% 以下进 P5。"
             ],
             P4Chapters),
         _ => new TeachingOverview(
@@ -87,8 +88,8 @@ internal static class UmadTeaching
             "国服野队 · 鸟野一套（魔击 A/4/3 · 洪水2穿1 · 交响曲正八方 · 三星顺找异/逆找双）",
             [
                 "【魔击】职能分摊：双T=A点(北)，双奶=4点(西南)，4DPS=3点(东南)，带1s魔易伤绝对不可重叠。",
-                "【洪水】旋转直线地火：8人抱团先躲1、2轮公共安全区，口诀【2穿1】每波一炸顺势切入。",
-                "【癫狂交响曲】正八方：1波吃过神圣的人2波退外圈(12m)，没吃的人进内圈(8m)引导；3波核爆T去A场边、神圣T挑衅在A开无敌、其余6人去C点！",
+                "【洪水】旋转直线地火：8人抱团先躲1、2轮公共安全区，第1、2波各炸完穿一次，站定吃完分摊。",
+                "【癫狂交响曲】正八方：1波吃过神圣的人2波退外圈(12m)，没吃的人进内圈(8m)引导；2波分摊后神圣T先挑衅、核爆T再去A场边，神圣T在A开无敌、其余6人去C点！",
                 "【三星踩塔】：有易伤从同色塔顺时针找第1座异色塔；闲人从A点逆时针找亮2座的塔！龙卷站内半圈、地震站外半圈；最后【遗弃末世】4点起跑顺时针90°分摊4轮。"
             ],
             P5Chapters),
@@ -116,7 +117,7 @@ internal static class UmadTeaching
             "• 【恶狠狠毁荡】：对一仇、二仇连续劈出两次 120° 大扇形魔法死刑（第二次无预警读条！）。非T站在BOSS正面会被瞬间劈死。\n" +
             "• 【超驱动】：1神像和2神像结束的【制裁之光】AOE后，BOSS对一仇无读条瞬发三连范围魔法死刑，会波及周围队友。",
             "看到读条【恶狠狠毁荡】时，非T立刻确认自己在BOSS南侧背后；看到【制裁之光】全屏AOE打完，立刻远离当前主T（一般拉在北侧）。",
-            "鸟野双T固定把BOSS拉在北侧背对人群：主T开减伤/无敌吃死刑，副T视情况挑衅换T；非T全程站BOSS正南身后安心输出治疗。"),
+            "鸟野双T固定把BOSS拉在北侧背对人群：主吃T减伤或无敌连吃两刀，另一T在第一刀后挑衅，让原一仇变二仇；非T全程站BOSS正南身后安心输出治疗。"),
         new(
             "1神像 · 连线击退与上火下冰",
             "1神像起手给【随机4TH或4DPS】连一根击退线，结算时把被连线的4人从北神像方向往南击退约半场（约10m）。紧接着立刻结算【上火下冰】！如果被连线的人傻傻站在安全区里，击退就会把你直接弹进死区或弹飞出场外。",
@@ -125,7 +126,7 @@ internal static class UmadTeaching
             "鸟野【TH左(西)、DPS右(东)】固定半场！\n" +
             "• 冰安全象限一斜对角必定一西一东，TH去西侧安全象限、DPS去东侧安全象限。\n" +
             "• 被连线的人先站自己安全象限【偏北约10m处】吃击退，被往南一推正好稳稳落进安全象限！没连线的人直接站进安全象限。\n" +
-            "• 落地后若最终是火分摊→同半场4人靠BOSS抱团；若最终是火分散→同半场按【T/近战靠内、奶/远程靠外】散开。"),
+            "• 落地后若最终是火分摊→同半场4人靠BOSS抱团；若最终是火分散→面向BOSS，MT组左、ST组右，T和近战靠内，奶和远程靠外。"),
         new(
             "1神像 · 激光排队/补塔/1传毒",
             "• 【波动炮激光 + 爆炸塔】：下神像点名随机2TH+2DPS发射直线激光，被照到的人获得易伤并在脚下生成1座火塔。激光叠射或带易伤抢踩塔都会死，漏塔则全屏炸团。\n" +
@@ -142,7 +143,7 @@ internal static class UmadTeaching
             "• 低右神像连线4人【岩石弹】：6m单人爆炸，绝不能炸到任何队友，也绝不能炸到南北场边的黑泥，否则立即团灭！",
             "① 先看开场【扩大大冰封】蓝球/红问号，在南北场边微调一步避开真冰；\n" +
             "② 看自己身上的线连向【高左神像(重力弹留黑泥)】还是【低右神像(岩石弹等下去四角单炸)】；\n" +
-            "③ 两轮连线必互换：第1轮重力的人第2轮一定岩石，第1轮岩石的人第2轮一定重力！",
+            "③ 每轮重新看连线，随机练习可能连续同种点名。指定练习按所选组合处理。",
             "鸟野【MT组北、ST组南，1外2内】：\n" +
             "• 预分组：MT组(MT/H1/D1/D3)固定去北(A侧)，ST组(ST/H2/D2/D4)固定去南(C侧)。\n" +
             "• 1外2内：第1轮4人贴【南北最外场边】分摊放黑泥，第2轮4人缩到【南北内圈】放黑泥，排成整齐的一条线互不阻挡。\n" +
@@ -182,7 +183,7 @@ internal static class UmadTeaching
             "• 3传毒：TH去西北1点、DPS去东南3点，毒站外、队友站内。\n" +
             "• 全固定夹心（记住自己1个固定点即可，不用管谁混乱谁睡眠！）：\n" +
             "  A(北)=MT内/D3外，B(东)=ST内/D4外，C(南)=D2内/H2外，D(西)=D1内/H1外。\n" +
-            "  原理：每一对必是1名TH+1名DPS，永远一人混乱一人睡眠，正好把正点(±12m)箭头夹在中间，混乱者必直线踩进箭头连环清完4个！\n" +
+            "  原理：每一对必是1名TH+1名DPS，永远一人混乱一人睡眠，正好把正点(±12m)箭头夹在中间，混乱者沿线踩箭。两人要对准箭头中心，落点偏离下一枚就可能断传！\n" +
             "• 最终雷火：先跑进雷直线安全区按分摊(TH西北/DPS东南)或固定分散位站好，再按紫背/黄面转好朝向，压血至15%以下进P2！"),
     ];
 
@@ -190,17 +191,17 @@ internal static class UmadTeaching
     [
         new(
             "终末双腕 & 咏唱危机底层原理",
-            "• 【终末双腕】：对一仇/二仇的 120° 物理分摊死刑（第二次无预警），非T切勿进BOSS正面。\n" +
+            "• 【终末双腕】：每次读条对当前一仇发动一次物理死刑，按安排双T分摊或指定T开无敌单吃，非T切勿进BOSS正面。\n" +
             "• 【遗弃末世（8轮双人塔）】：开场每人身上获得 4层【咏唱危机】，必须成功踩 4次 双人塔才能清完；8轮结束后的【制裁之光】会检测全员，只要有1人还剩层数就会团灭！\n" +
-            "• 每轮场边会刷新 2座双人塔，每座塔必须【恰好2人】踩（少于2人或多于2人都会炸塔AOE+伤害降低！）。",
-            "看两处：①状态栏【咏唱危机】剩余层数（开场4层，每踩1轮减1层）；②头顶每轮刷新的三种图标：\n" +
+            "• 每轮场边会刷新 2座双人塔，每座塔必须【恰好2人】踩（人少会炸塔，多人误踩会打乱后续分配）。",
+            "看两处：①状态栏【咏唱危机】剩余层数（开场4层，每踩1轮减1层）；②观察自己的头顶标记（踩塔者减层后换标，闲人保留原标记）：\n" +
             "• 【分摊(驱动)】：至少3人分摊小圆\n" +
             "• 【扇形(波动)】：朝离自己最近的1名队友劈出90°扇形\n" +
             "• 【钢铁(散碎)】：自身小圆爆炸，远离人群！",
             "开荒先把核心铁律刻进脑子：每轮共8人，4人进双塔（每塔2人）、4人在塔外做闲人（帮忙分摊、引导扇形、避开钢铁）！8轮下来每人正好踩4轮、当4轮闲人，完美清空4层！"),
         new(
             "2222 混优闲固（A组1238 / B组4567）",
-            "为什么不能随便谁想踩就踩？因为每轮头顶标记总数必为【3扇 + 3钢 + 2摊】，且每踩完2轮（每个偶数轮后）必定重置为【3扇 + 3钢 + 2摊】！如果两个人带错标记进同一个塔，扇形/钢铁就会把塔内或闲人炸死。",
+            "踩塔者结算原标记并减1层，剩余层数大于0才领新标记，闲人保留原标记。正常分组下，开场及第2、4、6轮后全队合计3扇、3钢、2摊。第7轮后B组清空，第8轮后A组清空。",
             "开局第1轮头顶一亮，立刻只看【自己和固定搭档】的图标：\n" +
             "• 固定4对搭档：MT+H1、ST+H2、D1+D3、D2+D4。\n" +
             "• 只要你和搭档里【有人带分摊】→ 你们就是 A组！\n" +
@@ -241,7 +242,7 @@ internal static class UmadTeaching
         new(
             "双神防火墙与平血规则",
             "P3同时面对卡奥斯(西)与艾克斯迪斯(东)两位BOSS，读条【决战】会给靠近卡奥斯的4人上【α防火墙(只能打卡奥斯)】、靠近艾克斯迪斯的4人上【β防火墙(只能打艾克斯迪斯)】。打错BOSS会被无效化！且狂暴前必须击杀双神。",
-            "开场及麻将后的第2次【决战】，盯紧自己状态栏的 α / β 图标确认目标BOSS。第1次防火墙在暴雷后解除，第2次为永久防火墙直至一只BOSS倒下。",
+            "开场及麻将后的第2次【决战】，盯紧自己状态栏的 α / β 图标确认目标BOSS。第1次防火墙在艾克斯迪斯开始读条钢铁【暴雷】时解除，第2次为永久防火墙直至一只BOSS倒下。",
             "进场立刻按固定分组站到对应BOSS侧拿防火墙（默认一侧卡奥斯、一侧艾克斯迪斯），同时留意双神平A很痛，奶妈保持T血线健康。"),
         new(
             "一运 · 夜音式（火水晶 + 聚爆 + 暴雷）",
@@ -249,29 +250,29 @@ internal static class UmadTeaching
             "• 火点名【混沌之炎】：5m圆AOE+魔易伤，不能贴队友。\n" +
             "• 水点名【混沌之水】：10m月环AOE。\n" +
             "• 期间穿插艾克斯迪斯【暴雷】(对最近2连8m死刑)与卡奥斯【经度/纬度聚爆】(连续两刀90°十字扇形)。",
-            "① 一眼找出红色【火水晶】在哪里，其余水/风水晶直接无视！\n" +
+            "① 一眼找出红色【火水晶】在哪里，拉艾克斯迪斯的T先去对面的蓝水晶放钢铁，读条锁定后返回！\n" +
             "② 看状态栏自己有没有【混沌之炎(火点名)】；\n" +
             "③ 看卡奥斯读条：【经度聚爆 = 先打前后、后打左右；纬度聚爆 = 先打左右、后打前后】。",
-            "鸟野【夜音式】极简打法：全程围着【火水晶】处理！\n" +
-            "• 2个火点名去火水晶两侧 ±45° 单人分散（TN顺时针+45°、DPS逆时针-45°），其余6人（含水点名）紧贴火水晶6人抱团硬吃！\n" +
+            "鸟野【夜音式】极简打法：卡奥斯拉向红水晶，艾克斯迪斯先拉到蓝水晶，双连暴雷后再拉回红水晶。\n" +
+            "• 2个火点名去火水晶两侧 ±45° 单人分散（TN逆时针45°、DPS顺时针45°），其余6人（含水点名）紧贴火水晶6人抱团硬吃！\n" +
             "• 暴雷时由单吃T贴近艾克斯迪斯开无敌吃两下，其余7人留在火水晶附近远离10m以上。\n" +
             "• 聚爆先站安全侧躲第1刀，一炸立刻90°切进刚炸过的位置躲第2刀！"),
         new(
             "一运 · 真空波顺逆风 & 麻将冲锋",
             "• 【本影爆碎】：卡奥斯锁定全场最远玩家超级跳距离衰减AOE。\n" +
-            "• 【真空波 + 顺/逆风】：艾克斯迪斯全屏击退！每人开局带【混沌之风(顺风)】或【混沌之逆风】，必须按指定朝向吃击退才能消风——朝向偏差超过90°击退距离翻倍直接飞出场外摔死！\n" +
+            "• 【真空波 + 顺/逆风】：艾克斯迪斯全屏击退！每人开局带【混沌之风】或【混沌之逆风】，必须按指定朝向吃击退才能消风——正背判定各为左右45°，侧身不能消风，朝反会被击飞！\n" +
             "• 【麻将冲锋】：凯夫卡分身从某标点顺/逆时针依次刷出并给全员标1~8号，随后从起点按【反方向】依次对1~8号直线距离衰减冲锋（不贴死场边即死！）。",
             "① 提前记住凯夫卡分身从哪个标点起手、按顺时针还是逆时针刷出；\n" +
-            "② 看自己风图标里的小人：【小人背面向上 = 逆风(背对艾克斯迪斯)；小人正面向上 = 顺风(面对艾克斯迪斯)】！\n" +
+            "② 看自己风图标里的小人：【小人背面向上 = 混沌之风(背对艾克斯迪斯)；小人正面向上 = 混沌之逆风(面对艾克斯迪斯)】！\n" +
             "③ 看自己头顶 1~8 号麻将数字。",
-            "• D3最远引导本影爆碎后立刻回火水晶人群，T开【坦克LB3】硬扛龙卷+真空波，全员严格按顺面/逆背调好角色朝向！\n" +
-            "• 麻将口诀：【去分身起点的正对面，按分身方向的反方向数 22.5°，贴死 19m 场边】！（例如分身从A顺时针出，就从C逆时针数1~8号并贴死边缘）。"),
+            "• D3引导本影爆碎后回团。T先对准面向再开LB3覆盖龙卷风。击退后八人抱团分摊，风伤结算再去麻将位。\n" +
+            "• 从分身起点对面反向数，1号偏22.5°，之后每号隔45°。例如从A顺时针出，1号站C与3之间，2号站3与B之间，依次贴边。"),
         new(
             "二运 · 地震1血与鸟野HDT标点",
             "【地震】把全员打成 1 血，并附加两类关键DEBUFF：\n" +
             "• 【混沌之土】（全员8人，分3档倒计时）：倒计时结束若未解除直接暴毙！唯一解法是【吃满3次黑洞射线触发致命伤，激活混沌之土锁1血解除】！\n" +
             "• 【混沌之泥土】（随机2人）：血量回满100%瞬间立刻解除并引爆一次全屏地震（带2秒土易伤，连续两炸必团灭！）。",
-            "① 奶妈看团队列表哪2人带【混沌之泥土】，绝不能同时奶满！必须先奶满1人，隔约3秒等土易伤消了再抬满第2人。\n" +
+            "① 奶妈看团队列表哪2人带【混沌之泥土】，绝不能同时奶满！优先抬满带泥土的治疗，隔约3秒等土易伤消了再抬满另一人。\n" +
             "② 全员看自己头顶自动标上的鸟野HDT头标：【攻1/攻2/攻3 → 锁1/锁2/锁3 → 禁1/禁2】。",
             "鸟野固定优先级 HDT：【H2 > H1 > D3 > D2 > D1 > D4 > MT > ST】。\n" +
             "按倒计时长短分3批解土：\n" +
@@ -285,7 +286,7 @@ internal static class UmadTeaching
             "② 耳光看巨型凯夫卡举哪只手：【举右手打左侧 → 去右半场8人抱团分摊；举左手打右侧 → 去左半场按T/H/D三向分散】；\n" +
             "③ 读条【本色出演的我】时凯夫卡会趴桌打场中大直线，第4波禁2单带线分边躲避！",
             "鸟野【一人一根线】：\n" +
-            "• 轮到你拉线时，靠近对应编号黑洞接线，立刻【顺时针拉到约 67° 场边外侧】，让射线擦着外场射出去，绝不横穿场中！\n" +
+            "• 轮到你拉线时，靠近对应编号黑洞接线，立刻【优先顺时针约67°，有障碍按高亮位调整，必要时反向】，让射线擦着外场射出去，绝不横穿场中！\n" +
             "• 身上【混沌之土】锁1血解除后立刻回场中交给下一位接力队友！不拉线时待在场中避开静止干扰黑洞，千万别抢队友的线。"),
         new(
             "收尾 · NoCCHH踩塔与强化冰封",
@@ -322,8 +323,8 @@ internal static class UmadTeaching
             "大十字3 + 无之泛滥（鸳鸯锅）",
             "大十字3给每人挂2个DEBUFF：①【生者之伤(白)】或【死者之伤(黑)】；②【超越死亡】或【亚拉戈领域】。\n" +
             "随后场地劈成一黑一白两半【无之泛滥】，正中间出现2m宽即死直线【生死之境】！\n" +
-            "• 【超越死亡】：倒计时结束必死 → 必须吃【同色光】触发致命伤锁血解除！\n" +
-            "• 【亚拉戈领域】：把吃到的伤害×10全屏炸团 → 必须吃【异色光】尽量少掉血！",
+            "• 大十字3真：超越死亡吃致命伤锁1血，领域尽量少受伤，累计伤害×10全屏结算。\n" +
+            "• 大十字3假：超越死亡避开致命伤，领域需吃高伤，反伤为(66999−累计伤害)×10，最低为0。",
             "实战实用神结论：完全不用管大十字3有没有问号，【只看无之泛滥读条身上有没有问号】！\n" +
             "• 无问号(真)：超越死亡站同色光、亚拉戈站异色光。\n" +
             "• 有问号(假)：左右黑白光实际颜色反转（所以超越死亡改站显示异色那半边、亚拉戈改站显示同色那半边）！",
@@ -332,7 +333,7 @@ internal static class UmadTeaching
             "③ 铁律：严禁跨越中间2m【生死之境】即死线！吃同色掉成1血或掉1/3血都是正常解除现象，别慌！"),
         new(
             "两轮水雷（ABCD）& 加速度炸弹",
-            "大十字1/2赋予的水/雷按51s(短·第1轮)和长倒计时(第2轮)分两轮炸：\n" +
+            "大十字1水雷初始51秒或76秒，大十字2为36秒或61秒。短(51/36)先、长(76/61)后，按赋予时的真假处理：\n" +
             "• 大十字为真时：【水属性压缩】= 3人分摊，【叉形闪电】= 单人8m钢铁。\n" +
             "• 大十字为假时：水雷效果互换！水变单人钢铁、雷变3人分摊！\n" +
             "• 同时穿插【加速度炸弹】：真炸弹结算时必须彻底停手静止（连普攻/读条都要停！），假炸弹结算时必须保持移动！",
@@ -347,16 +348,16 @@ internal static class UmadTeaching
             "两轮石化眼（人前人后）",
             "每轮水雷后紧接2人头顶【诅咒之嚎(石化眼)】，判定石化视线：\n" +
             "• 大十字为真（真眼）：普通视线——所有人绝不能看石化眼，必须【背对】！\n" +
-            "• 大十字为假（假眼）：反转视线——2只石化眼之间【必须面对面互看】才不石化，而其余6名人群依然背对！",
+            "• 大十字为假（假眼）：两眼互看，另外6人面向两眼中间，让两眼都在正面！",
             "① 看自己头顶有没有亮石化眼图标；\n" +
             "② 确认本轮大十字是真眼还是假眼，决定2只眼站在人群前方还是后方！",
             "鸟野【人前人后】口诀：\n" +
             "• 真眼(背对)：【2只眼站后方背对，6人群站前方背对】（谁都看不见谁）。\n" +
-            "• 假眼(互看)：【2只眼站前方左右面对面互看，6人群站后方背对两只眼】！\n" +
+            "• 假眼(互看)：【2只眼站前方左右面对面互看，6人站后方面向双眼】！\n" +
             "• 记得按地面绿色面向箭头把角色朝向转准！"),
         new(
             "混沌火/水 + 魔法放出 & 压血进P5",
-            "• 第1轮石化眼后：先吃全屏AOE【究极】，随后结算前面存下的卡奥斯【混沌之炎】（真=钢铁8方分散 / 假=月环场中抱团）。\n" +
+            "• 第1轮石化眼后：先吃全屏AOE【究极】，随后结算前面存下的卡奥斯【混沌之炎】（全员场中放火，真火直接去第二轮水雷位，假火等月环判定后再走）。\n" +
             "• 第2轮石化眼后：同时结算卡奥斯【混沌之水】（真=月环靠内 / 假=钢铁靠外）+ 凯夫卡【魔法放出(存下的冰+雷)】！",
             "回忆（或直接看本面板算好的结果）卡奥斯火/水的最终钢铁还是月环，以及魔法放出冰+雷最终真假。",
             "混沌之水+魔法放出同时判定：先看最终水是月环(站内圈)还是钢铁(站外圈)，再直接站进内/外圈对应的冰雷交集安全格！最后全员回中吃究极AOE，将血量压至 25% 以下即可踏入最终阶段 P5！"),
@@ -381,7 +382,7 @@ internal static class UmadTeaching
             "经典口诀【2穿1】：\n" +
             "① 全员8人抱团先站在第1、2波共同安全的象限（躲第1波）；\n" +
             "② 第1波爆炸特效刚一出现，8人立刻整齐沿旋转方向切入第1波刚炸过的空地（躲第2波）；\n" +
-            "③ 第2波一炸立刻切入第2波位置，依此类推4波走完！"),
+            "③ 第2波一炸立刻切入第2波位置，站定不动，抱团吃完第3、4波分摊。"),
         new(
             "癫狂交响曲（正八方 → 内3外3 → A/C）",
             "P5最密集的三连小机制，全套共3波：\n" +
@@ -393,7 +394,7 @@ internal static class UmadTeaching
             "鸟野【正八方】全流程：\n" +
             "• 1波站正八方：MT北、ST东北、H1西、H2南(C)、D1西南、D2东南、D3西北、D4东。\n" +
             "• 2波内3外3：1波吃过神圣的3人退【外圈(12m)】，没吃的3人贴【内圈(8m)】引导第2轮神圣！双T北侧靠拢分摊死刑，绝不进目标圈抢神圣！\n" +
-            "• 3波核爆T/神圣T：带核爆的T跑去【A点最北场边(18.5m)】，带神圣的T【挑衅稳仇在A点开无敌单吃】（防止BOSS乱跑），其余6人开疾跑去【C点(正南)】躲25m大核爆！"),
+            "• 2波分摊后神圣T先挑衅，换仇完成再散开。第3波：带核爆的T跑去【A点最北场边(18.5m)】，带神圣的T【稳仇在A点开无敌单吃】（防止BOSS乱跑），其余6人开疾跑去【C点(正南)】躲25m大核爆！"),
         new(
             "三星踩塔（9塔3轮 · 顺找异/逆找双）",
             "场周固定刷出冰/火/雷各3座相邻共9座塔！6人获得20秒单属性易伤（冰/火/雷各2人，不能踩自己易伤同色塔，踩即死！第3轮前易伤刚好消失），2人无易伤为【闲人】。\n" +
@@ -403,7 +404,7 @@ internal static class UmadTeaching
             "③ 第1、3轮看BOSS读条：【龙卷(风)=贴塔内半圈；地震(土)=贴塔外半圈】！",
             "鸟野万能口诀：【易伤顺找异，闲人逆找双，风内土外】！\n" +
             "• 易伤组（6人）：以与自身易伤同色的塔为12点，顺时针找异色塔——第1轮踩顺时针下一色、第2轮再顺时针下一色、第3轮易伤消失正好回踩自己原本颜色的塔！\n" +
-            "• 闲人组（2人）：从A点逆时针找本轮【亮两座】的那种属性塔去补缺（走第2座）！\n" +
+            "• 闲人组（2人）：从A点逆时针找本轮【亮两座】的那种属性塔，踩逆时针遇到的第一座亮塔！\n" +
             "• 站塔里同时看风土：龙卷(月环)站塔内半圈靠近BOSS，地震(钢铁)站塔外半圈远离BOSS！"),
         new(
             "混沌末世（6波地火）+ 混沌涡旋",
@@ -414,8 +415,8 @@ internal static class UmadTeaching
             "② 第6波刚结束瞬间立刻【8人分散】：T与近战在内圈散开、奶妈与远程去外圈散开，互相拉开 8~10m 绝不重叠！"),
         new(
             "遗弃末世（最终狂暴4轮分摊）",
-            "最终狂暴连招：连续4轮无读条全屏高伤AOE + 8人分摊，同时每轮会在场边永久刷出2个【破坏场地即死紫圈】（掉入/踩线即死且不可复活！）+ 1个黄圈。",
-            "全员紧跟大团一起集合，每轮盯紧脚下刚生成的即死紫圈位置，绝不踩边！奶妈把所有剩余大招全交在这里保团血。",
+            "最终狂暴连招：连续4轮无读条全屏高伤AOE + 8人分摊，同时每轮会在场上永久刷出2个【破坏场地即死紫圈】（掉入/踩线即死且不可复活！）+ 1个黄圈。",
+            "引导位置会影响圈位，第二轮还有随机斜点。每轮黄圈出现再动，走内侧避开紫圈，分摊结算后及时抬血。",
             "鸟野固定路线：【4点起跑，顺时针90°分摊4轮】！\n" +
             "• 第1轮：全员在【4点(西南)】起跑引导 → 顺时针去【1点(西北)】分摊；\n" +
             "• 第2轮：【1点】引导 → 顺时针去【2点(东北)】分摊；\n" +
@@ -648,13 +649,13 @@ internal static class UmadTeaching
         list.Add(new TeachingVisual.LinkLine(new Vector3(12f, 0f, 12f), new Vector3(12f, 0f, -12f), guideColor, "东边↑上", Dashed: true));
     }
 
-    private static void AddLiveGroundArrowsWarning(List<TeachingVisual> list, SimWorld world, bool warnDontTouch)
+    private static void AddLiveGroundArrowsWarning(List<TeachingVisual> list, IReadOnlyList<SimEventObject> activeArrows, bool warnDontTouch)
     {
-        foreach (var obj in world.Children.OfType<SimEventObject>())
+        foreach (var obj in activeArrows)
         {
-            if (!obj.IsAlive || obj.SpawnConfig.EObjId != EObjId.TelePortent) continue;
+            if (!obj.IsAlive) continue;
             list.Add(new TeachingVisual.Circle(
-                obj.Position, 2.0f,
+                obj.Position, UmadP1FullScenario.ArrowTriggerRadius,
                 warnDontTouch ? 0x264852FFu : 0x16FFD866u,
                 warnDontTouch ? BorderDanger : BorderCyan,
                 null,
@@ -701,7 +702,7 @@ internal static class UmadTeaching
             actionBadge, callouts, quizRevealSeconds, alternateNote, principle, visuals, watchCue, watchGuide);
     }
 
-    internal static void AttachP1(UmadP1FullState state, SimWorld world, float timeShift = 0f, float endFightTime = float.MaxValue)
+    internal static void AttachP1(UmadP1FullState state, SimWorld world, IReadOnlyList<SimEventObject> activeArrows, float timeShift = 0f, float endFightTime = float.MaxValue)
     {
         var t = world.Teaching;
         t.SetOverview(OverviewForStage(1));
@@ -740,16 +741,16 @@ internal static class UmadTeaching
             "P1 开场 · 恶狠狠毁荡（双连扇形死刑）",
             watchGuide: new TeachingWatchGuide(
                 "看凯夫卡读条「恶狠狠毁荡」与北侧主T朝向（第2下无预警！）",
-                "双T北侧换T吃120°扇形死刑；非T全程稳站BOSS正南背后",
+                "第一刀后换仇，同一T连吃两刀120°扇形死刑；非T全程稳站BOSS正南背后",
                 WatchAnchorKind.Boss, AnchorTag: "看BOSS读条与正面"),
             watchFor: "盯BOSS读条【恶狠狠毁荡】与双T面向（第1下劈一仇，紧接着无预警第2下劈二仇！）。",
             rule: "鸟野双T固定将BOSS拉在北侧面向A点吃死刑，其余6人全程待在BOSS南侧背后安全输出。",
             instruction: role => role == state.Vicious1Tank
-                ? $"你是主吃死刑T({Seat(role)})：保持BOSS面向正北(A点)背对人群，读条【恶狠狠毁荡】结束前开减伤/无敌吃第1下死刑！"
+                ? $"你是主吃死刑T({Seat(role)})：保持BOSS面向正北(A点)背对人群，读条结束前开{(state.EarlyImmunity ? "无敌" : "重减伤")}连吃两刀。另一T挑衅后你变二仇，保持原位！"
                 : IsTank(role)
-                    ? $"你是副T({Seat(role)})：第1下站人群侧防被顺劈，第1下劈完立刻换T吃紧接而来的无预警第2下死刑！"
+                    ? $"{Seat(role)}避开正面，第一刀后立刻挑衅，让{Seat(state.Vicious1Tank)}变二仇连吃两刀，别把正面带进人群！"
                     : $"你是{Seat(role)}：始终站在BOSS正南身后输出与治疗，绝不跨过BOSS正面吃 120° 扇形死刑。",
-            actionBadge: role => IsTank(role) ? "[死刑] 恶狠狠毁荡 · 双T北侧换T吃120°死刑" : "恶狠狠毁荡 · 稳站BOSS南侧背后",
+            actionBadge: role => IsTank(role) ? "[死刑] 恶狠狠毁荡 · 第一刀后换仇，同一T连吃两刀120°死刑" : "恶狠狠毁荡 · 稳站BOSS南侧背后",
             principle: "【恶狠狠毁荡】会对一仇、二仇连劈两次 120° 魔法大扇形死刑（第2次没有读条预警），任何非T站在BOSS正面都会被瞬间劈死。",
             visuals: (_, _, w) =>
             {
@@ -838,13 +839,13 @@ internal static class UmadTeaching
             "1神像 · 上火下冰结算",
             watchGuide: new TeachingWatchGuide(
                 "击退落地核对：地面冰安全象限 + 上火最终形态（蓝球按图标 / 红问号反转）",
-                "火分摊=同半场4人靠BOSS抱团 ｜ 火分散=T/近战靠内、奶/远程靠外散开",
+                "火分摊=同半场4人靠BOSS抱团 ｜ 火分散面向BOSS，MT组左、ST组右，近内远外",
                 WatchAnchorKind.ArenaEdge, AnchorTag: "看地面冰象限与火形态"),
             watchFor: $"击退刚落完！盯紧冰安全象限【{ice1SafeDesc}】与火最终形态【{(g1.Fire1IsStack ? "4人分摊" : "8人分散")}】。",
-            rule: "分摊=同半场4人靠BOSS抱团；分散=同半场4人按【T/近战靠内、奶/远程靠外】散开，绝不重叠！",
+            rule: "分摊=同半场4人靠BOSS抱团；分散面向BOSS，左侧MT/H1/D1/D3，右侧ST/H2/D2/D4。T和近战靠内，奶和远程靠外。",
             instruction: role => g1.Fire1IsStack
                 ? $"击退落地→{Seat(role)}保持在{(IsDps(role) ? "东(右)" : "西(左)")}安全象限内，立刻与同半场3队友【4人抱团分摊】！"
-                : $"击退落地→火最终是分散！{Seat(role)}微调至高亮单人位（{(IsTank(role) || role is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB ? "近战/T靠内" : "奶/远程靠外")}），远离队友且别踩冰扇形！",
+                : $"{Seat(role)}面向BOSS，站{(UmadP1GravenImage2State.IsLightParty1(role) ? "左" : "右")}{(IsTank(role) || role is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB ? "内" : "外")}侧高亮位，避开冰扇形与队友。",
             destinationLabel: role => g1.Fire1IsStack ? "4人分摊位" : $"{Seat(role)} 分散位",
             actionBadge: _ => g1.Fire1IsStack ? "[火] 4人抱团分摊 · 别踩红冰区" : "[火] 8人分散 · 别重叠也别踩红冰区",
             callouts: _ => [new TeachingCallout(Vector3.Zero, gi1BossTruthTag, g1.Fire1IsLie || g1.Ice1IsLie ? ColorCoral : ColorCyan, 3.8f, IsAnswer: true)],
@@ -1118,7 +1119,7 @@ internal static class UmadTeaching
             instruction: role =>
             {
                 var safeSide = g2.Cleave1EastUnsafe ? "西(左)半场" : "东(右)半场";
-                var tb = role == state.Vicious2Tank ? "先在北侧开减伤/无敌吃第1下死刑，再" : IsTank(role) ? "准备换T吃第2下死刑并" : "避开北侧BOSS正面死刑扇形，";
+                var tb = role == state.Vicious2Tank ? $"先在北侧开{(state.EarlyImmunity ? "重减伤" : "无敌")}连吃两刀，再" : IsTank(role) ? "第一刀后挑衅让原一仇连吃两刀，并" : "避开北侧BOSS正面死刑扇形，";
                 return $"推导：看到{(g2.Cleave1EastUnsafe ? "右黄球(打东)" : "左紫球(打西)")} → {Seat(role)}{tb}立刻躲进【{safeSide}】安全位（远离南北场边黑泥）！";
             },
             destinationLabel: _ => g2.Cleave1EastUnsafe ? "躲西(左)半场" : "躲东(右)半场",
@@ -1141,10 +1142,10 @@ internal static class UmadTeaching
             gi2 + 24.7f, 4.7f,
             "2神像 · 第2轮内圈黑泥（1外2内）",
             watchGuide: new TeachingWatchGuide(
-                "看第2轮神像连线（重力与岩石必与第1轮互换！避开外圈旧泥）",
+                "看第2轮神像连线（重新确认重力或岩石，避开外圈旧泥）",
                 "1外2内：MT组北内(A内)、ST组南内(C内)4人抱团放内圈泥，落地立刻撤离",
-                WatchAnchorKind.SelfStatus, AnchorTag: "看第2轮连线(与1轮互换)"),
-            watchFor: "第2轮神像连线出现（与第1轮重力/岩石身份互换）！第1轮外圈黑泥还在南北场边，绝不能踩进去！",
+                WatchAnchorKind.SelfStatus, AnchorTag: "重新确认第2轮连线"),
+            watchFor: "第2轮神像连线出现（按本轮连线判断重力或岩石，可能与第1轮相同）！第1轮外圈黑泥还在南北场边，绝不能踩进去！",
             rule: "口诀【1外2内】：MT组去北偏内(A内)、ST组去南偏内(C内)4人抱团放第2轮内圈黑泥，落地立刻撤离！",
             instruction: role =>
             {
@@ -1392,7 +1393,7 @@ internal static class UmadTeaching
             {
                 var list = new List<TeachingVisual>(16);
                 AddGi3CcwSquareGuide(list);
-                AddLiveGroundArrowsWarning(list, w, warnDontTouch: true);
+                AddLiveGroundArrowsWarning(list, activeArrows, warnDontTouch: true);
                 var (_, at10) = g3.ExpiryDirections(role);
                 var p2 = Gi3ArrowDropPoint(g3, role, firstDrop: false);
                 var v2 = new Vector3(p2.X, 0f, p2.Y);
@@ -1430,7 +1431,7 @@ internal static class UmadTeaching
             visuals: (role, _, w) =>
             {
                 var list = new List<TeachingVisual>(20);
-                AddLiveGroundArrowsWarning(list, w, warnDontTouch: true);
+                AddLiveGroundArrowsWarning(list, activeArrows, warnDontTouch: true);
                 var isDps = IsDps(role);
                 var myHolderRole = isDps ? g3.ConfettiStackDps : g3.ConfettiStackSupport;
                 var holderPos = w.Party.Get(myHolderRole)?.Position ?? new Vector3(isDps ? 6f : -6f, 0f, isDps ? 6f : -6f);
@@ -1475,7 +1476,7 @@ internal static class UmadTeaching
                 };
                 var isConfused = IsDps(role) == g3.DpsGetsConfused;
                 var gazePreview = g3.GazeInverted ? "西北神像亮【黄问号眼】→ 稍后要【面对西北】" : "东北神像亮【紫眼】→ 稍后要【背对东北】";
-                return $"推导：{Seat(role)}永远固定去【{spotDesc}】！本把你是【{(isConfused ? "混乱组：生效后自动直线冲向对面睡眠队友，一脚踏入正点箭头连环清4个！" : "睡眠组：站定别提前碰箭头，充当混乱队友的直线靶标！")}】顺眼记住：{gazePreview}！";
+                return $"推导：{Seat(role)}永远固定去【{spotDesc}】！本把你是【{(isConfused ? "混乱组：与睡眠队友对准正点，等自动传送。落点偏离下一枚可能断传！" : "睡眠组：站定别提前碰箭头，充当混乱队友的直线靶标！")}】顺眼记住：{gazePreview}！";
             },
             destinationLabel: role => $"{Seat(role)} 全固定夹心位",
             actionBadge: role =>
@@ -1486,12 +1487,12 @@ internal static class UmadTeaching
             },
             alternateNote: role => (IsDps(role) == g3.DpsGetsConfused)
                 ? "换点名：若你连到低处凯夫卡【睡眠】，站位完全不变！站定在正点另一侧充当混乱队友的靶标，别提前碰箭头即可。"
-                : "换点名：若你连到高处女神【混乱】，站位完全不变！混乱生效后会自动直线走向对面睡眠队友，连环踩完4个箭头。",
-            principle: "为什么全固定夹心一定能清完16个箭头？因为4个正点各站1TH+1DPS，永远1人混乱1人睡眠，正好把正点(±12m)箭头夹在两人连线正中央！混乱者自动直线追向最近队友，必然踩中第1箭头并顺着逆时针方阵被连推4次，4×4=16全清！",
+                : "换点名：若你连到高处女神【混乱】，站位完全不变！混乱生效后会自动直线走向对面睡眠队友，检查连续传送是否中断。",
+            principle: "鸟野固定夹心要求两人和正点箭头对齐。每跳6m，落点偏离下一枚箭头会断传。混乱结束须清满16枚。实战若连续断传，可与队伍约定魅惑外、睡眠内，本练习仍按职能固定。",
             visuals: (role, _, w) =>
             {
                 var list = new List<TeachingVisual>(22);
-                AddLiveGroundArrowsWarning(list, w, warnDontTouch: w.Party.Get(role)?.ActorControl.Confused != true);
+                AddLiveGroundArrowsWarning(list, activeArrows, warnDontTouch: w.Party.Get(role)?.ActorControl.Confused != true);
                 list.Add(new TeachingVisual.LinkLine(new Vector3(0f, 0f, -8f), new Vector3(0f, 0f, -15.5f), ColorCyan, "A:MT/D3", Dashed: true));
                 list.Add(new TeachingVisual.LinkLine(new Vector3(8f, 0f, 0f), new Vector3(15.5f, 0f, 0f), ColorCyan, "B:ST/D4", Dashed: true));
                 list.Add(new TeachingVisual.LinkLine(new Vector3(0f, 0f, 8f), new Vector3(0f, 0f, 15.5f), ColorCyan, "C:D2/H2", Dashed: true));
@@ -1575,6 +1576,14 @@ internal static class UmadTeaching
 
     // ===================== PHASE 2 LIVE LESSONS =====================
 
+    internal static string TowerRefreshRule(int round) => round switch
+    {
+        7 => "B组踩完第4次，标记清空。A组保留双扇双钢，准备最后一轮。",
+        8 => "A组踩完第4次，全队标记清空。",
+        2 or 4 or 6 => "仅踩塔者换标，闲人保留原标记。正常结算后全队合计3扇、3钢、2摊。",
+        _ => "仅踩塔者换标，闲人保留原标记。正常结算后全队合计4扇、4钢，无分摊。",
+    };
+
     internal static void AttachP2(UmadP2FullState state, SimWorld world, float timeShift = 0f, float endFightTime = float.MaxValue)
     {
         var t = world.Teaching;
@@ -1622,13 +1631,13 @@ internal static class UmadTeaching
             0.5f, 16.5f,
             "P2 开场 · 终末双腕（双T物理死刑）",
             watchGuide: new TeachingWatchGuide(
-                "看神凯夫卡读条「终末双腕」(双连120°物理死刑，第2下无预警)",
-                "双T北侧开减伤/牵制吃死刑，其余6人站BOSS南侧背后安全输出",
+                "看「终末双腕」一仇目标与单吃或分摊安排",
+                "看本轮单吃或分摊安排，主吃T在北，其余人避开正面",
                 WatchAnchorKind.Boss, AnchorTag: "看BOSS读条与正面"),
-            watchFor: "BOSS读条【终末双腕】（120°扇形物理分摊死刑，先一仇后二仇，第2下无预警！）。",
-            rule: "双T北侧开重减伤/无敌吃死刑（记得给牵制），其余6人站BOSS南侧身后输出，准备进【遗弃末世】8轮双人塔。",
+            watchFor: "BOSS读条【终末双腕】（每次读条只对当前一仇发动一次物理死刑）。",
+            rule: $"{EmbracePlan(state.FirstUltimateEmbrace)}，其余6人站BOSS南侧身后输出，准备进【遗弃末世】8轮双人塔。",
             instruction: role => IsTank(role)
-                ? $"你是T({Seat(role)})：在BOSS北侧按高亮位开减伤/牵制处理【终末双腕】死刑，绝不面向人群！"
+                ? $"{Seat(role)}：{EmbracePlan(state.FirstUltimateEmbrace)}，保持正面远离人群！"
                 : $"{Seat(role)}：稳站BOSS南侧背后输出，奶妈看紧双T血量，即将读条【遗弃末世】开启8轮双人塔！",
             principle: "【终末双腕】是高伤120°扇形物理死刑，非T站在正面会被直接劈死；死刑后紧接转场AOE【遗弃末世】进入P2核心运动会。");
 
@@ -1664,6 +1673,7 @@ internal static class UmadTeaching
             var isOdd = roundIdx % 2 == 0;
             var isAGroupRound = roundIdx is < 3 or 7;
             var endIdx = isOdd ? -1 : roundIdx / 2;
+            var endPlan = isOdd ? "" : EndPlan(endIdx, fs.EndAttacks[endIdx] == EndAttack.PastsEnd);
 
             ExplainP2(
                 tf + roundStarts[roundIdx],
@@ -1676,11 +1686,11 @@ internal static class UmadTeaching
                         WatchAnchorKind.ArenaEdge, AnchorTag: $"看第{roundIdx + 1}轮双塔与图标")
                     : new TeachingWatchGuide(
                         $"第{roundIdx + 1}轮(偶数)：看双塔与自身图标 + 瞄一眼BOSS读条（过去终结 / 未来终结）！",
-                        $"{(isAGroupRound ? "A组" : "B组")}踩塔：左塔【双扇】、右塔【双钢】 ｜ 闲人T/H左塔外引扇、近/远右塔外躲钢",
+                        $"{(isAGroupRound ? "A组" : "B组")}踩塔：左塔【双扇】、右塔【双钢】 ｜ 闲人T/H左塔外引扇、近/远右塔外躲钢{(roundIdx == 7 ? "，结束先到A集合" : "")}",
                         WatchAnchorKind.ArenaEdge, AnchorTag: $"看第{roundIdx + 1}轮双塔 + BOSS读条"),
                 watchFor: isOdd
                     ? "以BOSS为12点看亮起的2座塔：左塔【分摊+扇形】、右塔【钢铁+分摊】，每塔必须恰好2人！"
-                    : $"以BOSS为12点看双塔：左塔【双扇形】、右塔【双钢铁】！同时瞄一眼BOSS读条：【{(fs.EndAttacks[endIdx] == EndAttack.PastsEnd ? "过去终结(等下去新塔之间)" : "未来终结(等下去新塔对面)")}】！",
+                    : $"以BOSS为12点看双塔：左塔【双扇形】、右塔【双钢铁】！同时瞄一眼BOSS读条：【{endPlan}】！",
                 rule: isOdd
                     ? "奇数轮：踩塔组按图标进对应塔；闲人组站塔外——T/H去左塔外帮分摊并引走扇形，近/远去右塔外帮分摊并避开钢铁！"
                     : "偶数轮：踩塔组双扇进左塔(对准外面闲人)、双钢进右塔(贴边缘)；闲人T/H站左塔外各引1扇形，近/远站右塔外远离钢铁！",
@@ -1689,7 +1699,7 @@ internal static class UmadTeaching
                     var active = alphaSet.Contains(role) == isAGroupRound;
                     var mark = ForsakenMarkCn(fs.Lockons.GetValueOrDefault(role));
                     var endHint = !isOdd
-                        ? $" ｜ 记住下步【{(fs.EndAttacks[endIdx] == EndAttack.PastsEnd ? "过去终结→新塔之间" : "未来终结→新塔对面")}】"
+                        ? $" ｜ 记住下步【{endPlan}】"
                         : "";
                     if (active)
                         return $"推导：第{roundIdx + 1}轮轮到{(isAGroupRound ? "A组" : "B组")}踩塔，{Seat(role)}头顶【{mark}】→ 站进高亮绿圈，确保该塔恰好2人！{endHint}";
@@ -1715,9 +1725,7 @@ internal static class UmadTeaching
                 alternateNote: role => alphaSet.Contains(role) == isAGroupRound
                     ? "换角色：轮到你当【闲人】时绝不能踩进塔圈——T/H去左塔外引扇形与分摊，近/远去右塔外分摊与躲钢铁。"
                     : "换角色：轮到你【踩塔】时按头顶标记进对应塔——奇数轮摊+扇左塔/钢+摊右塔，偶数轮双扇左塔/双钢右塔。",
-                principle: isOdd
-                    ? "奇数轮双塔需要同时化解【分摊(至少3人)+扇形(引向最近)+钢铁(远离)】且每塔恰好2人，所以塔外闲人必须精准分摊并把扇形往场外引！"
-                    : "偶数轮双塔是双扇形+双钢铁，没有分摊；闲人T/H必须在左塔外把2道扇形安全引走，踩完这一轮后全员图标会立刻重置为3扇+3钢+2摊！",
+                principle: TowerRefreshRule(roundIdx + 1),
                 visuals: (_, _, _) =>
                 {
                     var (d1, d2) = fs.GetTowers(roundIdx);
@@ -1868,12 +1876,12 @@ internal static class UmadTeaching
             "P2 收尾 · 终末双腕 & 压至 1 HP",
             watchGuide: new TeachingWatchGuide(
                 "看最后一次「终末双腕」死刑与神凯夫卡血条",
-                "双T北侧吃死刑，全员全力压至 1 HP（P1解谜全成即进入真P3）",
+                "按单吃或分摊安排处理双腕，全员全力压至 1 HP（P1解谜全成即进入真P3）",
                 WatchAnchorKind.Boss, AnchorTag: "看双腕死刑与BOSS血条"),
             watchFor: "最后一次【终末双腕】死刑，紧接着检测神凯夫卡是否被打至 1 HP！",
-            rule: "双T北侧吃掉最后一次死刑，全员全力倾泻输出把神凯夫卡打至 1 HP，即可正式踏入真 P3 双神战！",
+            rule: $"{EmbracePlan(state.SecondUltimateEmbrace)}，全员全力倾泻输出把神凯夫卡打至 1 HP，即可正式踏入真 P3 双神战！",
             instruction: role => IsTank(role)
-                ? $"{Seat(role)}：北侧处理最后一次【终末双腕】死刑，同时全力压血至 1 HP 进 P3！"
+                ? $"{Seat(role)}：最后一次【终末双腕】按本轮安排，{EmbracePlan(state.SecondUltimateEmbrace)}，同时全力压血至 1 HP 进 P3！"
                 : $"{Seat(role)}：BOSS南侧背后全力输出压至 1 HP 转场进 P3！",
             principle: "狂暴读条结束前把神凯夫卡压至 1 HP 且 P1 三重解谜全部成功，就会打破幻象进入真 P3（艾克斯迪斯 & 卡奥斯）。");
     }
@@ -1935,9 +1943,12 @@ internal static class UmadTeaching
         IReadOnlyList<TeachingCallout> CrystalCallouts(PartyRole _) =>
         [
             new TeachingCallout(firePos, "[火] 火水晶(夜音6人分摊)", ColorCoral, 2.0f, IsAnswer: false),
-            new TeachingCallout(waterPos, "[水] 水水晶(夜音无视)", ColorCyan, 2.0f, IsAnswer: false),
+            new TeachingCallout(waterPos, "[水] 蓝水晶(艾克斯迪斯放钢铁)", ColorCyan, 2.0f, IsAnswer: false),
             new TeachingCallout(windPos, "[风] 风水晶", ColorGreen, 2.0f, IsAnswer: false),
         ];
+
+        string FireSide(PartyRole role) =>
+            $"{(IsDps(role) ? "顺时针" : "逆时针")}45°，{SpotNames8[state.FireSpreadSpot(role)]}方向";
 
         // Decisive Battle 1
         ExplainP3(
@@ -1948,7 +1959,7 @@ internal static class UmadTeaching
                 "进场站近自己分组的目标BOSS拿对应防火墙（拿错无法对目标造成伤害）",
                 WatchAnchorKind.ArenaEdge, AnchorTag: "看双神站位与 α/β 防火墙"),
             watchFor: "卡奥斯(西)与艾克斯迪斯(东)同时读条【决战】，赋予靠近自己的4人 α / β 防火墙！",
-            rule: "拿到哪个防火墙就只能打对应BOSS（打错BOSS无效！），进场立刻站进自己分组的BOSS侧。",
+            rule: "站近分组的BOSS，只打对应目标。艾克斯迪斯开始读条钢铁【暴雷】时，首次防火墙解除。",
             instruction: role =>
             {
                 var chaosSide = role == state.Decisive1ChaosTank || role is PartyRole.ShieldHealer or PartyRole.MeleeDpsA or PartyRole.MeleeDpsB;
@@ -1961,18 +1972,21 @@ internal static class UmadTeaching
             t0 + 17.0f, 9.5f,
             "一运 · 深层痛楚（夜音式 · 认准火水晶！）",
             watchGuide: new TeachingWatchGuide(
-                "①环视场边找出红色【火水晶】(无视水水晶!) ②看状态栏有无火点名与顺/逆风",
-                "夜音式：2火点名去火水晶±45°单炸(TN顺/DPS逆)，其余6人火水晶抱团；记住顺逆风",
+                "①环视场边找出红色【火水晶】与对面蓝水晶 ②看状态栏有无火点名与顺/逆风",
+                "夜音式：2火点名去火水晶±45°单炸(TN逆/DPS顺)，其余6人火水晶抱团；记住顺逆风",
                 WatchAnchorKind.ArenaEdge, AnchorTag: "绕场找红【火水晶】+ 看状态栏"),
             watchFor: $"场周刷出火({SpotNames8[state.FireSpot]})/水/风三水晶，同时全员获得水/火/风DEBUFF（本把【{(state.FireFirst ? "火先炸、水后炸" : "水先炸、火后炸")}】）。",
-            rule: "鸟野【夜音式】极简：无视水水晶，全程只认红色【火水晶】！2个火点名去火水晶两侧±45°分散，其余6人火水晶处6人抱团！",
+            rule: "艾克斯迪斯先拉至蓝水晶放钢铁，卡奥斯拉至红水晶。2个火点名去火水晶两侧±45°分散，其余6人火水晶处6人抱团！",
             instruction: role =>
             {
                 var elem = state.HasFire(role) ? "【混沌之炎(火点名)】→ 稍后去火水晶两侧±45°单人分散！"
                     : state.HasWater(role) ? "【混沌之水】→ 夜音直接跟人群去火水晶6人抱团！"
                     : "无水火→ 夜音直接跟人群去火水晶6人抱团！";
-                var wind = state.Winds[role] == Wind.Headwind ? "逆风(小人背面→稍后真空波背对)" : "顺风(小人正面→稍后真空波面对)";
-                return $"推导：{Seat(role)}拿到 {elem} 同时记住风={wind}！";
+                var wind = state.Winds[role] == Wind.Headwind ? "混沌之风(小人背面→稍后真空波背对)" : "混沌之逆风(小人正面→稍后真空波面对)";
+                var pull = role == state.Decisive1ExdeathTank
+                    ? $"先把艾克斯迪斯拉到蓝水晶({SpotNames8[state.WaterSpot]})放钢铁，看到暴雷读条锁定再回位。"
+                    : role == state.Decisive1ChaosTank ? "把卡奥斯拉到红水晶，稳定朝向。" : "";
+                return $"{Seat(role)}：{pull}{elem} 记住{wind}。";
             },
             callouts: CrystalCallouts,
             principle: "一运原本需要水火互吃水晶击退极易减员，鸟野采用【夜音式】直接把6人全集中到火水晶硬吃，只把2个5m圆形AOE【火点名】拉到火水晶±45°单炸，大幅降低失误率！");
@@ -1983,18 +1997,19 @@ internal static class UmadTeaching
             "一运 · 第1轮水火（夜音火水晶站位）",
             watchGuide: new TeachingWatchGuide(
                 "以场边红色【火水晶】为基准，核对状态栏自己有无「混沌之炎(火点名)」",
-                "火点名去火水晶±45°分散(TN顺+45° / DPS逆-45°) ｜ 无火(含水点名)火水晶6人抱团",
+                "火点名去火水晶±45°分散(TN逆45° / DPS顺45°) ｜ 无火(含水点名)火水晶6人抱团",
                 WatchAnchorKind.ArenaEdge, AnchorTag: "认准【火水晶】与自身火点名"),
-            watchFor: "先躲艾克斯迪斯脚下大钢铁【暴雷】，紧接着结算第1轮水/火！",
-            rule: "2火点名站火水晶两侧±45°分散（TN顺时针+45°、DPS逆时针-45°），其余6人紧贴火水晶抱团分摊！",
-            instruction: role => state.HasFire(role)
-                ? $"推导：{Seat(role)}带【混沌之炎(5m圆AOE)】→ 必须离开人群，去火水晶【{(IsDps(role) ? "逆时针 -45°" : "顺时针 +45°")}】单人分散！"
-                : $"推导：{Seat(role)}没被点火→ 直接贴紧【火水晶({SpotNames8[state.FireSpot]})】与队友6人抱团分摊！",
+            watchFor: "拉艾克斯迪斯的T先去蓝水晶，暴雷读条锁定后返回。先躲艾克斯迪斯脚下大钢铁【暴雷】，紧接着结算第1轮水/火！",
+            rule: "2火点名站火水晶两侧±45°分散（TN逆时针45°、DPS顺时针45°），其余6人紧贴火水晶抱团分摊！",
+            instruction: role => (role == state.Decisive1ExdeathTank ? $"先拉到蓝水晶({SpotNames8[state.WaterSpot]})，暴雷读条锁定后回位。" : "") +
+                (state.HasFire(role)
+                ? $"推导：{Seat(role)}带【混沌之炎(5m圆AOE)】→ 必须离开人群，去火水晶【{FireSide(role)}】单人分散！"
+                : $"推导：{Seat(role)}没被点火→ 直接贴紧【火水晶({SpotNames8[state.FireSpot]})】与队友6人抱团分摊！"),
             destinationLabel: role => state.HasFire(role) ? "火单人分散(±45°)" : "火水晶6人分摊",
             callouts: CrystalCallouts,
             alternateNote: role => state.HasFire(role)
                 ? "换点名：若没被点火（水点名或无水火），直接站火水晶处6人抱团即可。"
-                : "换点名：若被点【混沌之炎】，必须去火水晶两侧±45°单人分散（TN顺+45°/DPS逆-45°），切忌进人群炸队友。",
+                : "换点名：若被点【混沌之炎】，必须去火水晶两侧±45°单人分散（TN逆45°/DPS顺45°），切忌进人群炸队友。",
             principle: "火点名是5m单人AOE+魔易伤，贴到人群必杀队友；其余6人在火水晶抱团能安全吃满后续分摊伤害。");
 
         // Thunder 1 solo TB
@@ -2007,9 +2022,9 @@ internal static class UmadTeaching
                 WatchAnchorKind.Boss, AnchorTag: "看艾克斯迪斯读条【暴雷】"),
             watchFor: "艾克斯迪斯读条【暴雷】，将对离他最近的1名目标连砸2次 8m 范围魔法死刑！",
             rule: $"由 {Seat(state.Thunder1SoloTank)} 贴近艾克斯迪斯开无敌单吃两下，其余7人留在火水晶附近远离艾克斯迪斯 10m 以上！",
-            instruction: role => role == state.Thunder1SoloTank
+            instruction: role => (role == state.Thunder1SoloTank
                 ? $"你是本轮暴雷单吃T({Seat(role)})：贴近艾克斯迪斯开无敌单吃两下【暴雷】！"
-                : $"{Seat(role)}：留在火水晶附近安全输出，务必离艾克斯迪斯 10m 以上防吃 8m 死刑溅射！",
+                : $"{Seat(role)}：留在火水晶附近安全输出，务必离艾克斯迪斯 10m 以上防吃 8m 死刑溅射！") + (role == state.Decisive1ExdeathTank ? "双连结束后把艾克斯迪斯拉回红水晶与卡奥斯重合。" : ""),
             principle: "【暴雷】锁定离艾克斯迪斯最近的人连劈2次8m范围死刑，只要其他人离远、由单吃T贴近开无敌就能零压力化解。");
 
         // Implosion
@@ -2052,7 +2067,7 @@ internal static class UmadTeaching
             watchFor: "第2轮水/火即将结算！站位与第1轮完全相同。",
             rule: "2火点名去火水晶±45°分散，其余6人继续火水晶6人抱团！",
             instruction: role => state.HasFire(role)
-                ? $"{Seat(role)}是火点名→ 回火水晶【{(IsDps(role) ? "逆时针 -45°" : "顺时针 +45°")}】分散！"
+                ? $"{Seat(role)}是火点名→ 回火水晶【{FireSide(role)}】分散！"
                 : $"{Seat(role)}→ 回火水晶6人抱团分摊！",
             callouts: CrystalCallouts,
             principle: "长倒计时的水/火此时结算，照搬第1轮的夜音火水晶站位即可。");
@@ -2070,7 +2085,7 @@ internal static class UmadTeaching
             instruction: role => role == state.BaitRole
                 ? $"你是远诱({Seat(role)})：先去火水晶正对面场边引导【本影爆碎】超级跳，锁定后立刻开疾跑回人群吃T的LB3！"
                 : role == state.TankLbRole
-                    ? $"你是LB3坦克({Seat(role)})：在集合点准时开启【坦克LB3】硬扛随后的龙卷与真空波！"
+                    ? $"你是LB3坦克({Seat(role)})：先调整顺逆风面向，真空波读条结束前开启【坦克LB3】，覆盖击退后的龙卷风！"
                     : $"{Seat(role)}：回火水晶内侧抱团吃T的LB3，同时在心里默念分身起点【{SpotNames8[state.StartSpot]}·{(state.Clockwise ? "顺时针" : "逆时针")}】！",
             principle: "【本影爆碎】会跳向全场最远目标砸距离衰减AOE，拉到对面场边就能保大团；同时分身刷出的顺序决定稍后1~8号麻将的冲锋方向！");
 
@@ -2080,39 +2095,57 @@ internal static class UmadTeaching
             "一运 · 真空波击退（严格对准顺/逆风朝向！）",
             watchGuide: new TeachingWatchGuide(
                 "看自己状态栏风图标的小人朝向 + 艾克斯迪斯读条【真空波】！",
-                "小人背面=逆风 → 背对艾克斯迪斯 ｜ 小人正面=顺风 → 面对艾克斯迪斯（偏90°摔死！）",
+                "小人背面=混沌之风 → 背对艾克斯迪斯 ｜ 小人正面=混沌之逆风 → 面对艾克斯迪斯（左右各45°内）",
                 WatchAnchorKind.SelfStatus, AnchorTag: "看状态栏风图标(小人正面/背面)"),
             watchFor: "艾克斯迪斯读条【真空波】全屏击退！盯紧自己身上风图标的小人朝向！",
-            rule: "【小人背面=逆风 → 背对艾克斯迪斯；小人正面=顺风 → 面对艾克斯迪斯】，偏差超90°会击退翻倍直接飞出场外摔死！",
+            rule: "【小人背面=混沌之风 → 背对艾克斯迪斯；小人正面=混沌之逆风 → 面对艾克斯迪斯】，正背各允许左右45°，侧身不能消风！",
             instruction: role => state.Winds[role] == Wind.Headwind
-                ? $"推导：{Seat(role)}身上是【混沌之逆风(小人背面)】→ 立刻按地面箭头【背对艾克斯迪斯】吃击退消风！"
-                : $"推导：{Seat(role)}身上是【混沌之风·顺风(小人正面)】→ 立刻按地面箭头【面对艾克斯迪斯】吃击退消风！",
+                ? $"推导：{Seat(role)}身上是【混沌之风(小人背面)】→ 立刻按地面箭头【背对艾克斯迪斯】吃击退消风！"
+                : $"推导：{Seat(role)}身上是【混沌之逆风(小人正面)】→ 立刻按地面箭头【面对艾克斯迪斯】吃击退消风！",
             facing: role => new TeachingFacing(
                 state.Objects.Exdeath?.Position ?? Vector3.Zero,
                 Away: state.Winds[role] == Wind.Headwind,
-                state.Winds[role] == Wind.Headwind ? "逆风：背对艾克斯迪斯" : "顺风：面对艾克斯迪斯"),
-            actionBadge: role => state.Winds[role] == Wind.Headwind ? "[击退] 逆风！立刻【背对】艾克斯迪斯！" : "[击退] 顺风！立刻【面对】艾克斯迪斯！",
+                state.Winds[role] == Wind.Headwind ? "混沌之风：背对艾克斯迪斯" : "混沌之逆风：面对艾克斯迪斯"),
+            actionBadge: role => (role == state.TankLbRole ? "先对准面向再开坦克LB3！" : "") + (state.Winds[role] == Wind.Headwind ? "[击退] 混沌之风！立刻【背对】艾克斯迪斯！" : "[击退] 混沌之逆风！立刻【面对】艾克斯迪斯！"),
             alternateNote: role => state.Winds[role] == Wind.Headwind
-                ? "换点名：若抽到【顺风(小人正面图标)】，则必须改为【面对】艾克斯迪斯吃击退。"
-                : "换点名：若抽到【逆风(小人背面图标)】，则必须改为【背对】艾克斯迪斯吃击退。",
+                ? "换点名：若抽到【混沌之逆风(小人正面图标)】，则必须改为【面对】艾克斯迪斯吃击退。"
+                : "换点名：若抽到【混沌之风(小人背面图标)】，则必须改为【背对】艾克斯迪斯吃击退。",
             principle: "身上的顺/逆风DEBUFF必须借【真空波】击退以正确朝向解除：朝向对=正常小击退且消风，朝向错=击退翻倍直接飞下场摔死！");
+
+        ExplainP3(
+            lc + 17.6f, 3.15f,
+            "一运 · 夜音式八人分摊",
+            watchGuide: new TeachingWatchGuide(
+                "击退后看大团位置、坦克LB3和头顶麻将号",
+                "去场中偏卡奥斯一侧，八人集合。风伤结算后再去自己的麻将位。",
+                WatchAnchorKind.SelfStatus, AnchorTag: "先看减伤和风伤，再跑麻将"),
+            watchFor: "击退落地后看卡奥斯和坦克LB3。麻将亮起仍要留在团里！",
+            rule: "鸟野八人抱团吃龙卷风，每人都会被点名。等风伤结算再散开去麻将位。",
+            instruction: role => $"{Seat(role)}：靠场中、卡奥斯一侧集合，{(role is PartyRole.ShieldHealer or PartyRole.RegenHealer ? "确认盾和减伤，风伤后抬血。" : "别提前跑麻将。")}",
+            destination: _ => UmadP3FullAi.CycloneCenter(state),
+            destinationLabel: _ => "八人分摊",
+            actionBadge: _ => "[龙卷风] 抱团等伤害结算",
+            quizRevealSeconds: 0.5f,
+            principle: "本练习采用八人一起分摊的变体。单吃致命，提前离队也会增加其余队友的负担。");
 
         // Limit Cut Numbers
         ExplainP3(
-            lc + 17.6f, 15.8f,
+            lc + 20.75f, 12.65f,
             "一运 · 麻将冲锋（1~8号贴死场边！）",
             watchGuide: new TeachingWatchGuide(
                 "看自己头顶 1~8 号麻将数字，回想刚才场边分身的起点与顺/逆时针方向！",
-                "先集合消风 → 去分身起点【正对面】，按分身方向的【反方向】数22.5°贴死19m场边",
+                "消风后从起点对面反向数，1号偏22.5°，之后每号隔45°，贴场边",
                 WatchAnchorKind.SelfStatus, AnchorTag: "看头顶 1~8 号麻将 + 贴死场边"),
-            watchFor: "头顶亮出 1~8 号麻将！先集合消掉龙卷风，随后凯夫卡连续发动8次直线距离衰减冲锋！",
-            rule: $"口诀【起点({SpotNames8[state.StartSpot]})的正对面({SpotNames8[UmadP3FullState.Mod8(state.StartSpot + 4)]})，按{(state.Clockwise ? "逆时针(与分身相反)" : "顺时针(与分身相反)")}数22.5°】，必须贴死 19m 场边！",
+            watchFor: "龙卷风已结算，按头顶麻将号贴边，准备连续8次直线距离衰减冲锋！",
+            rule: $"口诀【起点({SpotNames8[state.StartSpot]})的正对面({SpotNames8[UmadP3FullState.Mod8(state.StartSpot + 4)]})，按{(state.Clockwise ? "逆时针(与分身相反)" : "顺时针(与分身相反)")}数】。1号偏22.5°，之后每号隔45°，贴19m场边。",
             instruction: role =>
             {
                 var num = 0;
                 for (var k = 0; k < state.Numbers.Count; k++)
                     if (state.Numbers[k] == role) { num = k + 1; break; }
-                return $"推导：你是【{num} 号麻将】，分身从{SpotNames8[state.StartSpot]}{(state.Clockwise ? "顺时针" : "逆时针")}出 → 去对面【{SpotNames8[UmadP3FullState.Mod8(state.StartSpot + 4)]}】按{(state.Clockwise ? "逆时针" : "顺时针")}数到第{num}格，开疾跑贴死场边绿圈！";
+                var from = UmadP3FullState.Mod8(state.ChargeSpot(num - 1) + 4);
+                var to = UmadP3FullState.Mod8(from - state.PlacementStep);
+                return $"{num}号麻将：从起点对面{(state.Clockwise ? "逆时针" : "顺时针")}数第{num}个空隙，站【{SpotNames8[from]}与{SpotNames8[to]}之间】贴边。";
             },
             destinationLabel: role =>
             {
@@ -2210,14 +2243,19 @@ internal static class UmadTeaching
             "二运黑洞 · 地震1血 + 鸟野 HDT 标点",
             watchGuide: new TeachingWatchGuide(
                 "看自己头顶自动 HDT 头标(攻123/锁123/禁12) + 团队列表谁带「混沌之泥土」",
-                "奶妈错开3秒逐个抬满2名泥土(防连爆)；全员按攻→锁→禁顺位各吃3次黑洞射线解土",
+                "奶妈优先抬满带泥土的治疗，等土易伤消失再抬第二人(防连爆)；全员按攻→锁→禁顺位各吃3次黑洞射线解土",
                 WatchAnchorKind.SelfStatus, AnchorTag: "看头顶HDT头标 + 混沌之泥土"),
             watchFor: "①全员被【地震】打成1血并获【混沌之土】；②2人带【混沌之泥土】；③自动标上鸟野HDT头标（攻123/锁123/禁12）！",
             rule: "奶妈务必将2名【混沌之泥土】错开约3秒抬满（防连爆地震团灭）；全员记住头标按顺序吃满3次黑洞射线解土！",
             instruction: role =>
             {
                 var hasAccretion = role == bhState.Roles[3] || role == bhState.Roles[7];
-                var accNote = hasAccretion ? " 【你带混沌之泥土，靠拢等奶妈把你奶满！】" : IsHealer(role) ? " 【奶妈注意：先单抬满一个泥土，隔3秒等土易伤消了再抬满另一个！】" : "";
+                var first = bhState.Roles[3];
+                var second = bhState.Roles[7];
+                if (IsHealer(second)) (first, second) = (second, first);
+                var accNote = hasAccretion ? " 你带混沌之泥土，靠拢等单抬。" : "";
+                if (IsHealer(role))
+                    accNote += $" 泥土先单抬满{Seat(first)}，等土易伤消失（约3秒）再抬满{Seat(second)}，避免同时群抬满！";
                 return $"推导：{Seat(role)}拿到 {TetherSummaryOf(role)}{accNote}";
             },
             principle: "【混沌之土】倒计时结束必死，唯一解法是吃满3次黑洞射线触发致死伤锁1血解除；【混沌之泥土】回满血会立刻炸全屏地震+2秒土易伤，两人同时抬满会瞬间炸团！");
@@ -2229,22 +2267,22 @@ internal static class UmadTeaching
             "黑洞第1波（攻1先拉① → 攻1+攻2双拉）",
             watchGuide: new TeachingWatchGuide(
                 "以巨型凯夫卡为12点，顺时针数场边①②③号射线黑洞 + 避开场内静止干扰黑洞",
-                "本波攻1拉①×2、攻2后半拉②：顺时针拉67°外侧往场外射；其余人留场中别抢线",
+                "本波攻1拉①×2、攻2后半拉②：按安全位向外拉往场外射；其余人留场中别抢线",
                 WatchAnchorKind.ArenaEdge, AnchorTag: "以巨型凯夫卡为12点找①②号黑洞"),
             watchFor: "以巨型凯夫卡为12点，场边顺时针刷出①②③号射线黑洞，场内刷出碰到会炸的静止干扰黑洞！",
-            rule: "鸟野【一人一根线】：接线人顺时针拉到约 67° 场边外侧往场外射，绝不横穿场中扫队友！",
+            rule: "鸟野【一人一根线】：接线人优先顺时针约67°，有障碍按高亮位调整，必要时反向往场外射，绝不横穿场中扫队友！",
             instruction: role =>
             {
                 var idx = Array.IndexOf(prioritySeats, role);
                 return idx switch
                 {
-                    4 => $"推导：{Seat(role)}【攻击1】→ 先去接①号黑洞顺时针拉67°外侧吃第1枪，接着再接一次①号拉外侧吃第2枪！",
-                    0 => $"推导：{Seat(role)}【攻击2】→ 先在场中避开干扰黑洞，后半段立刻去接②号黑洞顺时针拉67°外侧！",
+                    4 => $"推导：{Seat(role)}【攻击1】→ 先去接①号黑洞按安全位向外拉吃第1枪，接着再接一次①号拉外侧吃第2枪！",
+                    0 => $"推导：{Seat(role)}【攻击2】→ 先在场中避开干扰黑洞，后半段立刻去接②号黑洞按安全位向外拉！",
                     _ => $"推导：{Seat(role)}【{MarkNameOf(role)}】→ 第1波还没轮到你！留在场中避开干扰黑洞，绝不靠近外圈抢攻1/攻2的线！",
                 };
             },
             callouts: LiveBlackHoleCallouts,
-            principle: "射线黑洞会连线最近玩家并朝他射出贯穿直线（每吃1次叠1层无之侵蚀，第3次解土）；拉到顺时针67°外侧才能确保射线擦着场外射空而不扫死场中队友。");
+            principle: "射线黑洞会连线最近玩家并朝他射出贯穿直线（每吃1次叠1层无之侵蚀，第3次解土）；优先顺时针约67°，避开干扰黑洞，必要时反向调整，确保射线不穿场中。");
 
         ExplainP3(
             bh + 39.5f, 10.2f,
@@ -2267,10 +2305,10 @@ internal static class UmadTeaching
             "黑洞第2波（攻1/2/3先拉 → 锁1/2接力！）",
             watchGuide: new TeachingWatchGuide(
                 "以凯夫卡为12点顺时针看①②③号黑洞 + 盯自己【混沌之土】是否锁1血解除！",
-                "攻1/2/3先拉①②③；攻1/2解土立刻回中，锁1/锁2无缝接①②拉67°外侧",
+                "攻1/2/3先拉①②③；攻1/2解土立刻回中，锁1/锁2无缝接①②沿安全位向外拉",
                 WatchAnchorKind.ArenaEdge, AnchorTag: "看①②③号黑洞 + 混沌之土解土"),
             watchFor: "第2波3个黑洞连射3轮！攻1、攻2在身上【混沌之土】锁1血解除后立刻回中，由锁1、锁2无缝接力！",
-            rule: "以凯夫卡为12点顺时针找①②③号黑洞拉67°外侧；无事人站场中别抢线、别撞干扰黑洞！",
+            rule: "以凯夫卡为12点顺时针找①②③号黑洞沿安全位向外拉；无事人站场中别抢线、别撞干扰黑洞！",
             instruction: role =>
             {
                 var idx = Array.IndexOf(prioritySeats, role);
@@ -2311,7 +2349,7 @@ internal static class UmadTeaching
                 "锁1/2/3先拉①②③；锁1/2解土回中由禁1/禁2接①②；已解土的攻组留场中勿抢线",
                 WatchAnchorKind.ArenaEdge, AnchorTag: "看①②③号黑洞 · 锁→禁接力"),
             watchFor: "第3波3个黑洞连射3轮：锁1/锁2/锁3先拉，锁1、锁2解完土立刻回中交给禁1、禁2接力！",
-            rule: "照旧以凯夫卡为12点顺时针拉67°外侧；已解完土的攻击组安心待场中绝不抢线！",
+            rule: "照旧以凯夫卡为12点按安全位向外拉；已解完土的攻击组安心待场中绝不抢线！",
             instruction: role =>
             {
                 var idx = Array.IndexOf(prioritySeats, role);
@@ -2503,34 +2541,23 @@ internal static class UmadTeaching
         string MysterySummary(MysteryCast m)
             => $"冰={(m.Blizzard == KefkaCast.BlizzardReal ? "蓝真(躲)" : "红假(踩!)")} / 雷={(m.Lightning == KefkaCast.LightningReal ? "蓝真(躲)" : "红假(踩!)")}";
 
-        (float ResolveKs, bool IsTrue)? PlayerBombSpec(PartyRole role)
-        {
-            var w1 = Array.IndexOf(ks.Wave1.List, role) % 4;
-            var w2 = Array.IndexOf(ks.Wave2.List, role) % 4;
-            return w2 == 0 ? (96.28f, ks.Wave2True)
-                : w2 == 1 ? (71.28f, ks.Wave2True)
-                : w1 == 0 ? (71.36f, ks.Wave1True)
-                : w1 == 1 ? (96.36f, ks.Wave1True)
-                : null;
-        }
-
         // Mystery 1 + Grand Cross 1
         ExplainP4(
             ks0 + 1.4f, 15.0f,
             "P4 · 玄乎乎魔法 1 + 大十字 1",
             watchGuide: new TeachingWatchGuide(
                 "躲凯夫卡冰雷(蓝真/红假)的同时，扫视东北场外新生艾克斯迪斯【大十字1】有无红问号！",
-                "冰雷蓝真躲/红假踩；记下大十字1真假(有问号则第1批水雷/石化眼/炸弹全部反转)",
+                "冰雷蓝真躲/红假踩；记下大十字1真假(有问号则这一批水雷/石化眼/炸弹全部反转)",
                 WatchAnchorKind.WorldPoint, WorldAnchor: P4NeoExdeathAnchor, AnchorTag: "看东北场外新生艾克斯迪斯(大十字1)"),
             watchFor: $"①凯夫卡第1波冰雷：{MysterySummary(ks.Mystery[0])}；②右上新生艾克斯迪斯【大十字1】={(ks.Wave1True ? "无问号=真" : "有红问号=假→赋予效果全部反转！")}。",
-            rule: "先跑进高亮安全格躲第1波冰雷；大十字1决定稍后第1批水雷/石化眼/炸弹真假（本面板会全程帮你记录！）。",
+            rule: "先跑进高亮安全格躲第1波冰雷；大十字1决定本批水雷、眼和炸弹真假，水雷按长短结算（本面板会全程帮你记录！）。",
             instruction: role => $"推导：第1波冰雷【{MysterySummary(ks.Mystery[0])}】→ {Seat(role)}站进交集安全格！记住【大十字1 = {(ks.Wave1True ? "真" : "假")}】。",
             principle: "P4核心规则【问号反转】：BOSS读条带红问号则效果反转！开场连躲3波冰雷的同时记录大十字与卡奥斯的真假。");
 
         // Chaos 1 + Mystery 2 + Grand Cross 2
         var c0 = ks.ChaosMysteries[0];
         var c0Name = c0.Cast == ChaosCast.Inferno ? "混沌之炎(火)" : "混沌之水(水)";
-        var c0Res = c0.SolutionIsChariot ? "钢铁(远离分散)" : "月环(场中抱团)";
+        var c0Res = c0.SolutionIsChariot ? "钢铁(离开放置点)" : "月环(场中抱团)";
         ExplainP4(
             ks0 + 16.4f, 15.0f,
             "P4 · 卡奥斯第1存魔 + 玄乎乎魔法 2 + 大十字 2",
@@ -2546,7 +2573,7 @@ internal static class UmadTeaching
         // Chaos 2 + Mystery 3 + Grand Cross 3
         var c1 = ks.ChaosMysteries[1];
         var c1Name = c1.Cast == ChaosCast.Inferno ? "混沌之炎(火)" : "混沌之水(水)";
-        var c1Res = c1.SolutionIsChariot ? "钢铁(远离分散)" : "月环(场中抱团)";
+        var c1Res = c1.SolutionIsChariot ? "钢铁(离开放置点)" : "月环(场中抱团)";
         ExplainP4(
             ks0 + 31.4f, 17.5f,
             "P4 · 卡奥斯第2存魔 + 玄乎乎魔法 3 + 大十字 3",
@@ -2579,7 +2606,9 @@ internal static class UmadTeaching
                 var standInLeft = (idx % 2 == 0) ^ hasWhiteWound ^ leftIsWhite;
                 var targetColor = (standInLeft == leftIsWhite) ? "实际白光半场" : "实际黑光半场";
                 var woundText = hasWhiteWound ? "生者之伤(白)" : "死者之伤(黑)";
-                var debuffText = hasBeyondDeath ? "超越死亡(须吃同色解除)" : "亚拉戈领域(须吃异色少掉血)";
+                var debuffText = hasBeyondDeath
+                    ? ks.Wave3True ? "超越死亡(致命伤锁1血)" : "超越死亡(避免致命伤)"
+                    : ks.Wave3True ? "亚拉戈领域(少受伤)" : "亚拉戈领域(吃66000伤害)";
                 return $"推导：{Seat(role)}是【{woundText} + {debuffText}】，结合无之泛滥{(ks.Wave4True ? "真" : "假(反转)")} → 去站【{targetColor}】高亮半场！严禁跨中线！";
             },
             destinationLabel: role =>
@@ -2595,8 +2624,8 @@ internal static class UmadTeaching
                 new TeachingCallout(ks.NeoExdeathDirection.Apply(new Vector3(-8f, 0f, 0f)), leftIsWhite ? "[白] 实际白光半场" : "[黑] 实际黑光半场", leftIsWhite ? ColorGold : ColorViolet, 1.6f, IsAnswer: false),
                 new TeachingCallout(ks.NeoExdeathDirection.Apply(new Vector3(8f, 0f, 0f)), leftIsWhite ? "[黑] 实际黑光半场" : "[白] 实际白光半场", leftIsWhite ? ColorViolet : ColorGold, 1.6f, IsAnswer: false),
             ],
-            alternateNote: _ => "换点名：超越死亡→吃实际同色光锁血解除；亚拉戈领域→吃实际异色光防×10炸团；无之泛滥有问号则实际光色取反！",
-            principle: "【超越死亡】倒计时结束必死，必须吃同色致命光锁血解除；【亚拉戈领域】会把受到的伤害×10全屏炸团，必须吃异色光减少受伤！中间2m【生死之境】碰线直接秒杀。",
+            alternateNote: _ => "换点名：只看无之泛滥显示。无问号时超越死亡选同色，领域选异色；有问号时反过来。",
+            principle: "大十字3真时超越死亡锁1血、领域反伤为受伤×10。假时超越死亡避开致命伤、领域反伤为(66999−受伤)×10，最低为0。中间2m【生死之境】碰线直接秒杀。",
             visuals: (_, _, _) =>
             {
                 var lineOrigin = ks.NeoExdeathDirection.Apply(new Placement(new Vector3(0f, 0f, -20f), 0f));
@@ -2607,6 +2636,13 @@ internal static class UmadTeaching
             });
 
         // Elements Wave 1 + Accel Bomb 1
+        string SecondElementSpot(PartyRole role)
+        {
+            var idx = Array.IndexOf(ks.ElemRoles[1].List, role);
+            var solo = idx % 4 == (ks.ElemTrue[1] ? 2 : 3);
+            return IsDps(role) ? solo ? "D单人" : "C分摊" : solo ? "B单人" : "A分摊";
+        }
+
         var e1True = ks.ElemTrue[0];
         ExplainP4(
             ks0 + 63.2f, 8.8f,
@@ -2615,7 +2651,7 @@ internal static class UmadTeaching
                 "看状态栏短倒计时水/雷与头上【加速度炸弹】，结合对应大十字真假判断！",
                 "TN分摊12(A)/单人3(B)，DPS分摊6(C)/单人9(D)(假则水雷互换)；炸弹真停手、假移动",
                 WatchAnchorKind.SelfStatus, AnchorTag: "看状态栏水/雷与加速度炸弹"),
-            watchFor: $"短倒计时水雷即将结算（本轮大十字={(e1True ? "真：水=3人分摊 / 雷=单人钢铁" : "假：水雷反转！水=单人钢铁 / 雷=3人分摊！")}）；同时看头上有没有【加速度炸弹】！",
+            watchFor: $"短水雷（大十字{(ks.Wave1First ? "1·51秒" : "2·36秒")}）即将结算（本轮大十字={(e1True ? "真：水=3人分摊 / 雷=单人钢铁" : "假：水雷反转！水=单人钢铁 / 雷=3人分摊！")}）；同时看头上有没有【加速度炸弹】！",
             rule: "鸟野固定ABCD：【TN 3人分摊去12点(A) / 单人去3点(B)；DPS 3人分摊去6点(C) / 单人去9点(D)】；炸弹【真停手、假移动】！",
             instruction: role =>
             {
@@ -2623,7 +2659,7 @@ internal static class UmadTeaching
                 var isSolo = idx >= 0 && (e1True ? idx % 4 == 2 : idx % 4 == 3);
                 var isDps = IsDps(role);
                 var spot = isSolo ? (isDps ? "9点(D)单人钢铁" : "3点(B)单人钢铁") : (isDps ? "6点(C)3人分摊" : "12点(A)3人分摊");
-                var bomb = PlayerBombSpec(role);
+                var bomb = ks.BombFor(role);
                 var bombText = bomb is { } b && b.ResolveKs < 80f
                     ? (b.IsTrue ? " ＋ [警]你是【真加速度炸弹】：结算前彻底停手别动！" : " ＋ [警]你是【假加速度炸弹】：结算时务必保持走动！")
                     : "";
@@ -2637,7 +2673,7 @@ internal static class UmadTeaching
             },
             actionBadge: role =>
             {
-                var bomb = PlayerBombSpec(role);
+                var bomb = ks.BombFor(role);
                 if (bomb is not { } b || b.ResolveKs >= 80f) return null;
                 return b.IsTrue ? "[停手] 真加速度炸弹！倒计时结束前彻底停手别动！" : "[疾跑] 假加速度炸弹！倒计时结束时保持移动！";
             },
@@ -2651,45 +2687,45 @@ internal static class UmadTeaching
             $"P4 · 第1轮石化眼（{(w1GazeTrue ? "真眼：背对" : "假眼：互看")}）+ 存储暴雷",
             watchGuide: new TeachingWatchGuide(
                 "①看自己头顶有无石化眼 + 回忆大十字1真假 ②瞄一眼凯夫卡【存储暴雷】蓝真/红假",
-                "人前人后：真眼=2眼站后背对、人群站前背对 ｜ 假眼=2眼站前左右互看、人群站后背对",
+                "人前人后：真眼=2眼站后背对、人群站前背对 ｜ 假眼=2眼站前左右互看、人群站后面向双眼",
                 WatchAnchorKind.SelfStatus, AnchorTag: "看头顶石化眼 + 存储暴雷真假"),
-            watchFor: $"①凯夫卡读条【存储暴雷】；②2人头顶亮石化眼——本轮大十字为【{(w1GazeTrue ? "真眼(全员背对)" : "假眼(2眼面对互看、人群背对)")}】！",
-            rule: "鸟野【人前人后】：真眼=2眼站后方背对、6人群站前方背对；假眼=2眼站前方左右互看、6人群站后方背对！",
+            watchFor: $"①凯夫卡读条【存储暴雷】；②2人头顶亮石化眼——本轮大十字为【{(w1GazeTrue ? "真眼(全员背对)" : "假眼(两眼互看、人群面向双眼)")}】！",
+            rule: "鸟野【人前人后】：真眼=2眼站后方背对、6人群站前方背对；假眼=2眼站前方左右互看、6人站后方面向双眼！",
             instruction: role =>
             {
                 var isEye = role == ks.Wave1[0] || role == ks.Wave1[4];
                 if (isEye)
                     return w1GazeTrue
-                        ? $"推导：{Seat(role)}是【真石化眼】→ 站后方眼位，结算前按绿箭头【背对另一只眼与人群】！"
+                        ? $"推导：{Seat(role)}是【真石化眼】→ 站后方眼位，结算前按绿箭头【背对另一只眼】！"
                         : $"推导：{Seat(role)}是【假石化眼】→ 站前方左右眼位，结算前按绿箭头【面对另一只眼互看】！";
-                return $"推导：{Seat(role)}是人群→ 站{(w1GazeTrue ? "前方" : "后方")}人群集合位，结算前按绿箭头【背对两只石化眼】！";
+                return GazeCrowdInstruction(role, w1GazeTrue);
             },
             facing: role => BuildP4GazeFacing(world, ks.Wave1, ks.Mystery[3], w1GazeTrue, role, useBasis: true),
             actionBadge: role =>
             {
                 var isEye = role == ks.Wave1[0] || role == ks.Wave1[4];
                 if (isEye) return w1GazeTrue ? "[眼] 你是真眼！站后方背对队友！" : "[眼] 你是假眼！站前方与另一只眼面对互看！";
-                return "[眼] 人群按箭头背对石化眼！";
+                return GazeCrowdBadge(w1GazeTrue);
             },
             alternateNote: _ => w1GazeTrue
-                ? "换真假：若本轮大十字为【假眼】，2只眼改站前方左右面对互看，6人群改站后方背对两只眼！"
+                ? "换真假：若本轮大十字为【假眼】，2只眼改站前方左右面对互看，6人改站后方面向双眼！"
                 : "换真假：若本轮大十字为【真眼】，2只眼改站后方背对，6人群改站前方同样背对！",
-            principle: "普通真石化眼被看到会石化；带问号的假石化眼反转成“必须面对面互看才不石化”，鸟野【人前人后】把两只眼与人群分开站，避免误看石化！");
+            principle: "真眼会石化看向它的人，假眼会石化没看向它的人。两眼分别判定，假眼时人群必须同时面向两眼。");
 
         // Ultima + Stray Flames
         ExplainP4(
             ks0 + 81.0f, 11.4f,
-            $"P4 · 究极AOE + 混沌之炎（{(ks.InfernoMystery.SolutionIsChariot ? "钢铁分散" : "月环场中抱团")}）",
+            $"P4 · 究极AOE + 混沌之炎（{(ks.InfernoMystery.SolutionIsChariot ? "钢铁直去水雷位" : "月环场中抱团")}）",
             watchGuide: new TeachingWatchGuide(
                 "吃完究极AOE，回忆前半西北卡奥斯【混沌之炎(火)】有没有红问号！",
-                "火真(无问号) = 钢铁(全员外圈散开) ｜ 火假(有问号) = 月环(全员场中抱团)",
+                "火真(无问号) = 场中放钢铁后直去第二轮水雷位 ｜ 火假(有问号) = 月环(全员场中抱团)",
                 WatchAnchorKind.SelfStatus, AnchorTag: "回忆卡奥斯存火(钢铁/月环)"),
             watchFor: $"先吃全屏AOE【究极】，紧接着结算前面存下的卡奥斯【混沌之炎】！",
-            rule: "前面卡奥斯存火为真=钢铁(全员外圈散开防炸队友)；存火为假=月环(全员紧贴场中安全圆抱团)。",
+            rule: "前面卡奥斯存火为真=场中放钢铁，圈出现后直接去第二轮水雷位；存火为假=月环(全员紧贴场中安全圆抱团)。",
             instruction: role => ks.InfernoMystery.SolutionIsChariot
-                ? $"推导：前面卡奥斯火最终是【钢铁(远离)】→ {Seat(role)}吃完究极AOE立刻散开到外圈高亮位！"
-                : $"推导：前面卡奥斯火最终是【月环(靠内)】→ {Seat(role)}吃完究极AOE紧贴场中抱团不动！",
-            destinationLabel: _ => ks.InfernoMystery.SolutionIsChariot ? "混沌之炎(钢铁外散)" : "混沌之炎(月环场中)",
+                ? $"推导：前面卡奥斯火最终是【钢铁(远离)】→ {Seat(role)}场中放火，钢铁出现后直接去{SecondElementSpot(role)}，按冰安全侧微调！"
+                : $"推导：前面卡奥斯火最终是【月环(靠内)】→ {Seat(role)}场中抱团等月环判定后去{SecondElementSpot(role)}！",
+            destinationLabel: _ => ks.InfernoMystery.SolutionIsChariot ? "放钢铁后直去水雷位" : "混沌之炎(月环场中)",
             principle: "卡奥斯存下的【混沌之炎】在此引爆：火真=6m钢铁(须远离)、火假=6m内安全月环(须贴场中)。");
 
         // Elements Wave 2 + Accel Bomb 2
@@ -2701,7 +2737,7 @@ internal static class UmadTeaching
                 "①看凯夫卡【存储冰封】真假 ②看状态栏第2轮水/雷与加速度炸弹 + 回忆大十字真假",
                 "照旧 TN 12/3、DPS 6/9 并按冰安全侧微偏一步；炸弹真停手、假移动",
                 WatchAnchorKind.SelfStatus, AnchorTag: "看2轮水雷/炸弹 + 存储冰封"),
-            watchFor: $"①凯夫卡【存储冰封】同时炸第2轮水雷（本轮大十字={(e2True ? "真：水分摊/雷单人" : "假：水单人/雷分摊！")}）；②检查第2轮加速度炸弹！",
+            watchFor: $"①凯夫卡【存储冰封】同时炸长水雷（大十字{(ks.Wave1First ? "2·61秒" : "1·76秒")}）（本轮大十字={(e2True ? "真：水分摊/雷单人" : "假：水单人/雷分摊！")}）；②检查第2轮加速度炸弹！",
             rule: "照旧【TN 12(分摊)/3(单人)、DPS 6(分摊)/9(单人)】并按冰安全侧微偏一步；炸弹【真停手、假移动】！",
             instruction: role =>
             {
@@ -2709,7 +2745,7 @@ internal static class UmadTeaching
                 var isSolo = idx >= 0 && (e2True ? idx % 4 == 2 : idx % 4 == 3);
                 var isDps = IsDps(role);
                 var spot = isSolo ? (isDps ? "9点(D)单人钢铁" : "3点(B)单人钢铁") : (isDps ? "6点(C)3人分摊" : "12点(A)3人分摊");
-                var bomb = PlayerBombSpec(role);
+                var bomb = ks.BombFor(role);
                 var bombText = bomb is { } b && b.ResolveKs >= 80f
                     ? (b.IsTrue ? " ＋ [警]你是【真加速度炸弹】：结算前停手别动！" : " ＋ [警]你是【假加速度炸弹】：结算时保持走动！")
                     : "";
@@ -2717,7 +2753,7 @@ internal static class UmadTeaching
             },
             actionBadge: role =>
             {
-                var bomb = PlayerBombSpec(role);
+                var bomb = ks.BombFor(role);
                 if (bomb is not { } b || b.ResolveKs < 80f) return null;
                 return b.IsTrue ? "[停手] 真加速度炸弹！倒计时结束前彻底停手别动！" : "[疾跑] 假加速度炸弹！倒计时结束时保持移动！";
             },
@@ -2730,10 +2766,10 @@ internal static class UmadTeaching
             $"P4 · 第2轮石化眼（{(w2GazeTrue ? "真眼：背对" : "假眼：互看")}）",
             watchGuide: new TeachingWatchGuide(
                 "看自己头顶有无第2轮石化眼，结合大十字2真假判断背对还是互看！",
-                "真眼=2眼南侧背对、人群北侧背对 ｜ 假眼=2眼场中左右互看、人群南侧背对",
+                "真眼=2眼南侧背对、人群北侧背对 ｜ 假眼=2眼场中左右互看、人群南侧面向双眼",
                 WatchAnchorKind.SelfStatus, AnchorTag: "看第2轮石化眼 + 大十字2真假"),
-            watchFor: $"第2轮2人石化眼结算——本轮大十字为【{(w2GazeTrue ? "真眼(全员背对)" : "假眼(2眼面对互看、人群背对)")}】！",
-            rule: "同样按鸟野【人前人后】：真眼在南(后)背对、人群在北(前)背对；假眼在场中左右互看、人群在南(后)背对！",
+            watchFor: $"第2轮2人石化眼结算——本轮大十字为【{(w2GazeTrue ? "真眼(全员背对)" : "假眼(两眼互看、人群面向双眼)")}】！",
+            rule: "同样按鸟野【人前人后】：真眼在南(后)背对、人群在北(前)背对；假眼在场中左右互看、人群在南(后)面向双眼！",
             instruction: role =>
             {
                 var isEye = role == ks.Wave2[0] || role == ks.Wave2[4];
@@ -2741,19 +2777,19 @@ internal static class UmadTeaching
                     return w2GazeTrue
                         ? $"推导：{Seat(role)}是第2轮【真石化眼】→ 站南侧眼位，结算前按箭头【背对另一只眼】！"
                         : $"推导：{Seat(role)}是第2轮【假石化眼】→ 站场中左右眼位，结算前按箭头【面对另一只眼互看】！";
-                return $"推导：{Seat(role)}是人群→ 站高亮人群位，结算前按箭头【背对两只石化眼】！";
+                return GazeCrowdInstruction(role, w2GazeTrue);
             },
             facing: role => BuildP4GazeFacing(world, ks.Wave2, ks.Mystery[3], w2GazeTrue, role, useBasis: false),
             actionBadge: role =>
             {
                 var isEye = role == ks.Wave2[0] || role == ks.Wave2[4];
                 if (isEye) return w2GazeTrue ? "[眼] 你是真眼！背对另一只眼！" : "[眼] 你是假眼！与另一只眼面对互看！";
-                return "[眼] 人群按箭头背对石化眼！";
+                return GazeCrowdBadge(w2GazeTrue);
             },
             alternateNote: _ => w2GazeTrue
-                ? "换真假：若本轮为【假眼】，2眼站场中左右互看，人群站南侧背对！"
+                ? "换真假：若本轮为【假眼】，2眼站场中左右互看，人群站南侧面向双眼！"
                 : "换真假：若本轮为【真眼】，2眼站南侧背对，人群站北侧背对！",
-            principle: "第2轮石化眼与第1轮原理完全一致，按本轮大十字真假决定2眼是背对还是互看。");
+            principle: "以第2轮大十字为准。真眼时人群背对双眼，假眼时两眼互看、人群面向双眼。");
 
         // Mana Release + Stray Spray
         ExplainP4(
@@ -2783,6 +2819,13 @@ internal static class UmadTeaching
             principle: "P4全部机制结束，只要血量压低至25%以下即可开启最终决战 P5。");
     }
 
+    private static string GazeCrowdInstruction(PartyRole role, bool isTrue) => isTrue
+        ? $"{Seat(role)}站前方集合位，背对两只石化眼。"
+        : $"{Seat(role)}站后方集合位，面向双眼中间，让两只眼都在正面。";
+
+    private static string GazeCrowdBadge(bool isTrue) =>
+        isTrue ? "[眼] 人群背对双眼" : "[眼] 人群面向双眼中间";
+
     private static TeachingFacing BuildP4GazeFacing(
         SimWorld world,
         RoleList wave,
@@ -2798,29 +2841,12 @@ internal static class UmadTeaching
             return new TeachingFacing(partnerPos, Away: isTrue, isTrue ? "真眼：背对另一眼" : "假眼：面对另一眼");
         }
 
-        Vector3 down3;
-        if (useBasis)
-        {
-            var rot = -MathF.PI / 4f * thunder.LightningOrientation;
-            var fwd = new Vector2(MathF.Sin(rot), MathF.Cos(rot));
-            Vector2[] anchors = [new(24.75f, -3.54f), new(17.68f, -10.61f), new(10.61f, -17.68f), new(3.54f, -24.75f)];
-            Vector2 outerMid = new(0f, 1f);
-            for (var i = 0; i < 4; i++)
-            {
-                if ((i + thunder.LightningOffset) % 2 != 0) continue;
-                var anchor = new Vector2(anchors[i].X * thunder.LightningOrientation, anchors[i].Y);
-                var mid = anchor + fwd * 20f;
-                if (mid.LengthSquared() > 100f) { outerMid = mid; break; }
-            }
-            var d = Vector2.Normalize(outerMid);
-            down3 = new Vector3(d.X, 0f, d.Y);
-        }
-        else
-        {
-            down3 = Vector3.UnitZ;
-        }
+        var down = useBasis ? UmadP4FullAi.Wave1GazeBasis(thunder).Down : Vector2.UnitY;
+        var axis = new Vector3(down.X, 0f, down.Y);
         var playerPos = world.Party.Get(role)?.Position ?? Vector3.Zero;
-        return new TeachingFacing(playerPos + down3 * 8f, Away: true, "人群：背对石化眼");
+        return isTrue
+            ? new TeachingFacing(playerPos + axis * 8f, Away: true, "人群：背对双眼")
+            : new TeachingFacing(playerPos - axis * 8f, Away: false, "人群：面向双眼中间");
     }
 
     // ===================== PHASE 5 LIVE LESSONS =====================
@@ -2882,19 +2908,21 @@ internal static class UmadTeaching
         // Flood
         string[] quadNames = ["北(A侧)", "东(B侧)", "南(C侧)", "西(D侧)"];
         var floodDir = state.Flood.RotationClockwise ? "顺时针" : "逆时针";
+        string FloodSpot(int tick) => quadNames[UmadP5FloodAi.QuadrantAt(state.Flood, tick)];
+        var floodRoute = $"{FloodSpot(0)} → {FloodSpot(1)} → {FloodSpot(2)}";
         ExplainP5(
             tFlood + 0.5f, 11.2f,
             $"P5 · 洪水（旋转4连斜直线 · 2穿1）",
             watchGuide: new TeachingWatchGuide(
                 "看第1、2波斜直线地火落点与旋转方向（顺时针 还是 逆时针）",
-                "口诀【2穿1】：8人抱团先站1、2波公共安全象限，每波一炸立刻顺方向切入空地",
+                "口诀【2穿1】：前两波公共安全区起步，第1、2波各炸完穿一次，随后站定",
                 WatchAnchorKind.ArenaEdge, AnchorTag: "看洪水1/2波落点与旋转方向"),
             watchFor: $"场上连刷4波斜直线地火（本把沿【{floodDir}】推进），同时每波点1人8人分摊【混沌洪水】！",
-            rule: $"口诀【2穿1】：8人抱团先去【{quadNames[state.Flood.StartQuadrant]}】躲1、2波交集安全区，每波一炸立刻沿【{floodDir}】切进刚炸过的空地！",
-            instruction: role => $"推导：1、2波公共安全区在【{quadNames[state.Flood.StartQuadrant]}】且沿【{floodDir}】旋转 → {Seat(role)}紧跟8人大团抱团，每波爆炸特效一闪就沿{floodDir}穿进去！",
+            rule: $"8人抱团从前两波公共安全区起步，沿{floodDir}走两次。第3、4波原地分摊。",
+            instruction: role => $"{Seat(role)}跟团走【{floodRoute}】。第1波炸完穿一次，第2波炸完再穿一次，站定。",
             destinationLabel: _ => $"洪水2穿1({floodDir})",
-            alternateNote: _ => "换方向：无论顺时针还是逆时针，永远8人抱团先站1、2波公共安全区，第1波一炸就切进1波区域（2穿1）。",
-            principle: "4波斜直线地火覆盖半个场地并旋转推进，同时附带8人分摊，所以全团必须一起“2穿1”才既不吃地火又不断分摊！");
+            alternateNote: _ => "顺逆只改变移动方向。第1、2波判定后各穿一次，第3、4波站定。",
+            principle: "每次进入刚判定过的水道。第二次移动的终点能同时躲开最后两波，保持集合吃完分摊。");
 
         // Maddening Orchestra 1
         AttachOrchestraLessons(t, timeShift, endFightTime, tOrch1, state.Orchestra1Wave1Holy, "1", RoleStackDesc, roleStackWaves: 2);
@@ -2905,15 +2933,15 @@ internal static class UmadTeaching
             "P5 · 三星踩塔（看易伤与9塔分布）",
             watchGuide: new TeachingWatchGuide(
                 "看自己状态栏 20s 火/冰/雷属性易伤（无易伤=闲人）+ 扫视场周9塔分布！",
-                "易伤顺找异(顺时针踩下一色，第3轮回本色) ｜ 闲人从A逆时针找本轮亮2座的塔",
+                "易伤顺找异(顺时针踩下一色，第3轮回本色) ｜ 闲人从A逆时针踩双亮属性的第一座",
                 WatchAnchorKind.SelfStatus, AnchorTag: "看状态栏火/冰/雷易伤(或闲人)"),
             watchFor: "状态栏出现20秒火/冰/雷属性易伤（6人有易伤、2人无易伤为闲人）；场周刷出冰/火/雷各3座相邻共9座塔！",
-            rule: "口诀【易伤顺找异，闲人逆找双】：有易伤从同色塔顺时针找异色塔；无易伤闲人从A点逆时针找本轮亮2座的属性塔！",
+            rule: "口诀【易伤顺找异，闲人逆找双】：有易伤从同色塔顺时针找异色塔；无易伤闲人从A点逆时针踩双亮属性的第一座！",
             instruction: role =>
             {
                 var own = state.Celestriad.PlayerDebuffElement[role];
                 return own is null
-                    ? $"推导：{Seat(role)}无属性易伤=【闲人】！3轮都从A点逆时针找本轮【亮2座】的属性塔去踩第2座！"
+                    ? $"推导：{Seat(role)}无属性易伤=【闲人】！每轮从A点逆时针找【亮2座】的属性，踩逆时针遇到的第一座！"
                     : $"推导：{Seat(role)}带【{ElemCn(own)}易伤】→ 绝不能踩{ElemCn(own)}塔！第1轮顺时针下一色、第2轮再顺时针下一色、第3轮易伤消失回踩【{ElemCn(own)}塔】！";
             },
             principle: "踩中与身上易伤同色的塔会直接暴毙，漏塔/少于2人同样会炸死！按“易伤顺时针绕、闲人逆时针补双亮塔”可100%保证每轮4塔恰好各2人。");
@@ -2933,8 +2961,8 @@ internal static class UmadTeaching
                 $"三星踩塔 · 第 {set + 1}/3 轮{(choice == CatastrophicChoice.Aero ? " + 龙卷(站内)" : choice == CatastrophicChoice.Earth ? " + 地震(站外)" : "")}",
                 watchGuide: set == 1
                     ? new TeachingWatchGuide(
-                        "第2/3轮：看场周亮起的4座属性塔（哪种颜色亮2座），无风土二选一",
-                        "易伤顺找异(下1色)、闲人逆找双亮塔第2座；每塔恰好2人站稳",
+                        "第2轮：看场周亮起的4座属性塔（哪种颜色亮2座），无风土二选一",
+                        "易伤顺找异(下1色)、闲人从A逆找双亮属性的第一座；每塔恰好2人站稳",
                         WatchAnchorKind.ArenaEdge, AnchorTag: "看场周第2轮亮起的4座塔")
                     : new TeachingWatchGuide(
                         $"第{set + 1}/3轮：看场周亮起的4座塔 + 看BOSS二选一读条（龙卷 / 地震）！",
@@ -2982,7 +3010,7 @@ internal static class UmadTeaching
                         : "1/3轮会配合二选一：龙卷(月环)站内半圈、地震(钢铁)站外半圈。";
                     return own is null
                         ? $"换身份：若抽到属性易伤，则按自身易伤顺时针依次踩下一色塔（第3轮易伤消后回本色）。{otherChoice}"
-                        : $"换身份：若抽到无易伤闲人，则3轮都从A点逆时针找本轮亮2座的塔补踩。{otherChoice}";
+                        : $"换身份：若抽到无易伤闲人，则每轮从A逆时针踩双亮属性的第一座。{otherChoice}";
                 },
                 principle: "每座塔恰好需2人分摊且不可踩同色易伤；第1、3轮叠加10m半径的龙卷月环或地震钢铁，而塔圈恰好跨在10m线上，所以必须靠塔内/外半圈精准站位！",
                 visuals: (role, _, _) =>
@@ -3050,21 +3078,12 @@ internal static class UmadTeaching
             tFor, 45.0f,
             "P5 最终 · 遗弃末世（4点起跑顺时针90°分摊×4）",
             watchGuide: new TeachingWatchGuide(
-                "看每轮场边永久刷出的 2 个即死紫圈（踩线即死且无法复活！）",
+                "看每轮场上永久刷出的 2 个即死紫圈（踩线即死且无法复活！）",
                 "固定【4点(西南)起跑，顺时针90°分摊4轮：4→1→2→3→回4】，全程绕紫圈全力斩杀",
                 WatchAnchorKind.ArenaEdge, AnchorTag: "看场边即死紫圈 · 4点顺时针分摊"),
             watchFor: "连续4轮高伤全屏AOE + 8人分摊，每轮还会永久刷出2个【即死紫圈】（碰线即死且无法复活！）！",
-            rule: "鸟野固定路线：【4点(西南)起跑，每轮出圈后顺时针走90°分摊（4→1→2→3→回4）】，全程绕开场边即死紫圈！",
-            instruction: role =>
-            {
-                var elapsed = (world.Events.Elapsed + timeShift) - t0;
-                var step = elapsed < 160.1f ? "第1轮：全员在【4点(西南)】起跑引导 → 顺时针去【1点(西北)】分摊！"
-                    : elapsed < 168.3f ? "第2轮：【1点(西北)】引导 → 顺时针去【2点(东北)】分摊！"
-                    : elapsed < 176.5f ? "第3轮：【2点(东北)】引导 → 顺时针去【3点(东南)】分摊！"
-                    : elapsed < 184.6f ? "第4轮：【3点(东南)】引导 → 顺时针回【4点(西南)】最终分摊！"
-                    : "4轮分摊全部结束！全力爆发在最终狂暴前斩杀凯夫卡！";
-                return $"{Seat(role)}：{step}（千万别踩即死紫圈！）";
-            },
+            rule: "鸟野固定路线：【4点(西南)起跑，每轮出圈后顺时针走90°分摊（4→1→2→3→回4）】，黄圈出现再动，沿内侧通过，紫圈位置会变！",
+            instruction: role => $"{Seat(role)}：{ForsakenInstruction(state.ForsakenBaits, state.ForsakenStacksResolved)}",
             actionBadge: _ => "[紫圈] 绕开即死紫圈！跟大团4点起跑顺时针90°分摊！",
             principle: "最终狂暴阶段：每轮刷出的永久紫圈碰触即死且不可复活，同时连续4轮高伤全屏+8人分摊，必须全团统一顺时针90°推进并在狂暴前打死BOSS！");
     }
@@ -3102,18 +3121,18 @@ internal static class UmadTeaching
             $"癫狂交响曲 {indexLabel} · 第2波（内3外3进出）",
             watchGuide: new TeachingWatchGuide(
                 "核对第1波自己有没有吃过神圣(带易伤再吃即死！)",
-                "吃过神圣退【外圈12m】 ｜ 没吃神圣进【内圈8m】引导；双T北侧分摊勿进目标圈",
+                "吃过神圣退【外圈12m】 ｜ 没吃神圣进【内圈8m】引导；双T北侧分摊后神圣T先挑衅，换仇再分开",
                 WatchAnchorKind.SelfStatus, AnchorTag: "按1波是否吃神圣进内/退外"),
             watchFor: "第2波锁定离BOSS【最近的3人】再砸3发神圣，同时双T吃【混沌核爆】分摊死刑！",
             rule: "第1波吃过神圣的3人必须退【外圈(12m)】防再吃即死；没吃的3人贴【内圈(8m)】引导神圣；双T北侧分摊切勿进目标圈抢神圣！",
             instruction: role => IsTank(role)
-                ? $"推导：双T({Seat(role)})北侧靠拢分摊【混沌核爆】，千万别踩进BOSS目标圈抢走人群的神圣引导！"
+                ? $"推导：双T({Seat(role)})北侧靠拢分摊【混沌核爆】，别进目标圈。分摊后神圣T立即挑衅，换仇完成核爆T再走！"
                 : wave1Set.Contains(role)
                     ? $"推导：{Seat(role)}第1波吃过神圣(再吃即死) → 立刻【退到外圈(12m)】！"
                     : $"推导：{Seat(role)}第1波没吃神圣 → 立刻【贴进内圈(8m)】把第2波神圣引导走！",
             actionBadge: role => IsTank(role) ? null : wave1Set.Contains(role) ? "<< 第1波吃过神圣！立刻退外圈！" : ">> 第1波没吃神圣！立刻进内圈引导！",
             alternateNote: role => IsTank(role)
-                ? "双T第2波分摊时别进目标圈抢神圣，第3波核爆T去A最北场边、神圣T挑衅稳仇在A开无敌！"
+                ? "双T第2波分摊时别进目标圈抢神圣，分摊后神圣T先挑衅，核爆T再去A最北场边，神圣T在A开无敌！"
                 : wave1Set.Contains(role)
                     ? "换点名：若第1波没吃到神圣，第2波必须进内圈(8m)替团队引导第2轮神圣！"
                     : "换点名：若第1波吃过神圣，第2波必须立刻退到外圈(12m)，再吃一次神圣直接秒杀！",
@@ -3125,14 +3144,14 @@ internal static class UmadTeaching
             $"癫狂交响曲 {indexLabel} · 第3波（核爆A边 · 人群C！）",
             watchGuide: new TeachingWatchGuide(
                 "双T看状态栏「顺手核爆/神圣」，其余6人看A北方向25m超大核爆！",
-                "核爆T去A最北场边(18.5m)、神圣T挑衅在A开无敌；其余6人开疾跑去C点(正南)",
+                "确认神圣T已挑衅，核爆T去A最北场边(18.5m)、神圣T在A开无敌；其余6人开疾跑去C点(正南)",
                 WatchAnchorKind.SelfStatus, AnchorTag: "双T核爆A边/神圣无敌 · 人群去C"),
             watchFor: "第3波同时结算 1仇【顺手加个核爆(25m超大钢铁)】+ 2仇【顺手加个神圣(分摊)】！",
-            rule: "带核爆T跑去【A点最北场边(18.5m)】；带神圣T【挑衅稳仇在A点内侧开无敌单吃】；其余6人开疾跑去【C点(正南)】躲25m大核爆！",
+            rule: "确认换仇后核爆T跑去【A点最北场边(18.5m)】；神圣T【在A点内侧开无敌单吃】；其余6人开疾跑去【C点(正南)】躲25m大核爆！",
             instruction: role => IsTank(role)
-                ? $"推导：你是T({Seat(role)})→ 看状态栏！带【核爆】立刻跑A最北场边(18.5m)；带【神圣】立刻挑衅稳仇在A点开无敌单吃（防止BOSS乱跑）！"
+                ? $"推导：你是T({Seat(role)})→ 看状态栏！神圣T挑衅后，带【核爆】再跑A最北场边(18.5m)；带【神圣】保持一仇在A点开无敌单吃（防止BOSS乱跑）！"
                 : $"推导：25m超大核爆在A点最北炸开→ {Seat(role)}立刻开疾跑冲去【C点(正南)】拉满距离安全躲避！",
-            actionBadge: role => IsTank(role) ? "[死刑] 核爆T去A最北场边 / 神圣T挑衅在A开无敌！" : "[疾跑] 立刻开疾跑去 C点(正南) 躲 25m 大核爆！",
+            actionBadge: role => IsTank(role) ? "[死刑] 先换仇再分开，核爆T去A最北场边 / 神圣T在A开无敌！" : "[疾跑] 立刻开疾跑去 C点(正南) 躲 25m 大核爆！",
             principle: "1仇的核爆半径高达25m，只有核爆T贴死A最北边、人群贴C最南边才能躲开；2仇神圣T必须挑衅并在A点开无敌单吃，才不会把BOSS拉偏害坏后面三星！");
 
         ExplainShifted(
@@ -3160,6 +3179,27 @@ internal static class UmadTeaching
         if (matching.Length == 0) return null;
         return own is null && matching.Length > 1 ? matching[1] : matching[0];
     }
+
+    private static readonly string[] ForsakenRoute = ["4点(西南)", "1点(西北)", "2点(东北)", "3点(东南)"];
+
+    internal static string ForsakenInstruction(int baits, int resolved)
+    {
+        if (resolved >= 4) return "4轮分摊全部结束！全力爆发，在最终狂暴前斩杀凯夫卡！";
+        if (baits == resolved)
+            return $"第{resolved + 1}轮：在{ForsakenRoute[resolved]}抱团引导，等黄圈出现再动，走内侧避开紫圈！";
+        return $"第{baits}轮：顺时针去{ForsakenRoute[baits % 4]}，抱团等分摊结算，注意抬血！";
+    }
+
+    internal static string EndPlan(int index, bool past) => index == 3
+        ? past ? "过去终结→八塔后A点集合留在A" : "未来终结→八塔后A点集合引导再穿C"
+        : past ? "过去终结→新塔之间" : "未来终结→新塔对面";
+
+    internal static string EmbracePlan(UltimateEmbraceMode mode) => mode switch
+    {
+        UltimateEmbraceMode.MtSolo => "MT保持一仇在北侧开无敌单吃，ST避开正面",
+        UltimateEmbraceMode.StSolo => "ST提前挑衅在北侧开无敌单吃，MT避开正面",
+        _ => "双T在北侧重合开减伤分摊",
+    };
 
     private static string ElemCn(CelestriadElement e)
         => e == CelestriadElement.Fire ? "火" : e == CelestriadElement.Ice ? "冰" : "雷";

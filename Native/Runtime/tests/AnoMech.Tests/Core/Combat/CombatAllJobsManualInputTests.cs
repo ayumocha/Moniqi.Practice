@@ -162,7 +162,10 @@ public sealed class CombatAllJobsManualInputTests
             var response = sync ? runtime.CompletePlayerModelInput(release, () => { }) : runtime.Prepare(release)?.Commit();
             Assert.That(response, Is.EqualTo(PlayerActionResponseDisposition.Owned), $"{label} {model.Failure}");
             // Independently enumerate the buttons expected to release before impact.
-            var earlyAttack = hits > 0 && (combo || action is
+            var earlyAttack = !heal && hits > 0 && (combo ||
+                action is 25859 or 25860 or 25865 or 25866 or 25871 or 25872 or 24312 or 24315 or
+                141 or 154 or 3576 or 25794 or 3579 or 16508 or 7426 or 181 or 36990 or 25826 or
+                34650 or 34651 or 34652 or 34656 or 34657 or 16495 or 25783 or
                 9 or 7381 or 31 or 41 or 3617 or 3621 or 16137 or 16141 or
                 53 or 54 or 56 or 36945 or 36946 or 36947 or 25767 or 16473 or 70 or
                 75 or 86 or 2240 or 2254 or 7477 or 36963 or 25780 or 24373 or 24376 or

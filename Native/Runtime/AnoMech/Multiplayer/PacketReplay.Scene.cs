@@ -148,7 +148,7 @@ internal sealed partial class PacketReplay
                 (row.Npc is { } npc ? !TryNpcConfig(npc, out _, out _) : !TryObjectPosition(row.Object!, out _)) ||
                 row.Controls.Any(c => c == null || c.Actor != id || c.Args is not { Length: 8 } || !PacketRecorder.DurableControl(c)) ||
                 row.Scale is { } scale && (scale.Actor != id || scale.Scale is not (> 0 and <= 10)) ||
-                row.Status is { } status && (status.Actor != id || status.Vital != null || !ValidStatus(status))) return;
+                row.Status is { } status && (status.Actor != id || status.Vital != null || !ValidStatus(status, row.Npc))) return;
             if ((row.Npc?.ShownBy ?? row.Object?.ShownBy) == myRole) continue;
             if (!live.TryAdd(id, row)) return;
         }
@@ -218,7 +218,9 @@ internal sealed partial class PacketReplay
             }
     }
 
-    private static bool ValidStatus(StatusListPacket packet) =>
-        packet.Slots is { Count: <= StatusSlots } && packet.MaxHealth is > 0 and <= NetGuard.MaxHp &&
+    private static bool ValidStatus(StatusListPacket packet, SpawnNpcPacket? npc = null) =>
+        packet.Slots is { Count: <= StatusSlots } && (packet.MaxHealth is > 0 and <= NetGuard.MaxHp ||
+            npc is { IsHostile: true, Level: 100 } && npc.MaxHealth == packet.MaxHealth &&
+            Scenarios.Umad.UmadRun.MatchesBossHealth(npc.BNpcBaseId, packet.MaxHealth)) &&
         packet.Health <= packet.MaxHealth && packet.Shield <= 100 && packet.Slots.All(s => s != null && s.Slot < StatusSlots);
 }

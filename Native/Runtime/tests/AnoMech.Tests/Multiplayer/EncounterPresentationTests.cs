@@ -692,6 +692,7 @@ public sealed class EncounterPresentationTests
             {
                 c.Fake.BattleCharas.Player.Level = 100;
                 c.Fake.BattleCharas.Player.ClassJob = c.IsHost ? (byte)21 : (byte)31;
+                c.Fake.BattleCharas.PreloadedActors.UnionWith([(uint)EdenActor.JointOracle, (uint)EdenActor.JointUsurper]);
                 if (!c.IsHost) c.Fake.BattleCharas.PacketSpawnFrames = (24, 24);
             }, inputs: inputs);
         Assert.That(run.Failure, Is.Null);

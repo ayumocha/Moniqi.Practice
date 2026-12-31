@@ -17,10 +17,11 @@ public sealed class PeerShieldOwnershipTests
     private static void Impact(TestClient client, SimCharacter target, uint damage, uint through)
     {
         var game = client.Game;
-        var prior = game.GodMode;
+        var prior = client.Multiplayer.MySeatProtected;
         try
         {
-            game.GodMode = false;
+            Assert.That(client.Multiplayer.SetMyProtection(false), Is.True);
+            Assert.That(target.PracticeProtected, Is.False);
             var impact = game.World.PrepareEnemyDamageAbsorption?.Invoke(target, damage);
             Assert.That(impact, Is.Not.Null, string.Join("\n", client.Log.Warnings.TakeLast(6)));
             Assert.That(impact!.HealthDamage, Is.EqualTo(through));
@@ -30,7 +31,65 @@ public sealed class PeerShieldOwnershipTests
             impact.Confirm(execution);
             impact.Confirm(execution);
         }
-        finally { game.GodMode = prior; }
+        finally { Assert.That(client.Multiplayer.SetMyProtection(prior), Is.True); }
+    }
+
+    [Test]
+    public void UmadFirstAutoRenewsGuestHaimaOnceAfterDelayedDamage()
+    {
+        const PartyRole tank = PartyRole.MainTank, sage = PartyRole.ShieldHealer;
+        var duty = ProjectRoomDuty.All.Single(entry => entry.Id == "umad.full");
+        ClientCombatRuntime? runtime = null;
+        RoomShieldLayer? first = null, renewed = null;
+        static RoomShieldLayer Layer(TestClient client) =>
+            ((OwnedWorldCombatTransport)client.Game.World.PrepareEnemyDamageAbsorption!.Target!)
+            .RoomShields().Single(l => l.Status == 2612 && l.Source == sage && l.Target == tank);
+        var inputs = new List<(double At, int Client, Action<TestClient> Input)>();
+        for (var i = 0; i < 55; i++) inputs.Add((2.8 + i * .1, 1, _ => runtime!.Tick()));
+        inputs.Add((3.45, 1, c =>
+        {
+            var target = c.Game.World.Party.Get(tank)!;
+            c.Game.Player!.SetPosition(target.Position);
+            c.Fake.UserActions.Act(new(PlayerActionStep.Resolved, ActionType.Action, 24305, target.GameObjectId.Id, 0, 114));
+        }));
+        inputs.Add((4.4, 0, c =>
+        {
+            Assert.That(c.Game.World.Party.Get(tank)!.PracticeProtected, Is.False);
+            first = Layer(c);
+            Assert.That(first.RemainingHp, Is.Positive);
+        }));
+        // P1 snapshots the auto at 4.48, then settles its damage roughly 0.8 s later.
+        inputs.Add((6.1, 1, c =>
+        {
+            var breaks = c.StreamTaken.Select(row => row.Message).OfType<RoomShieldStateMessage>()
+                .SelectMany(m => m.Breaks).Where(b => b.Barrier == first!.Barrier).ToArray();
+            Assert.That(breaks, Has.Length.EqualTo(1));
+            renewed = Layer(c);
+            Assert.That(renewed.Barrier, Is.Not.EqualTo(first!.Barrier));
+            Assert.That(renewed.RemainingHp, Is.EqualTo(first.RemainingHp));
+            Assert.That(renewed.ExpiresAt, Is.LessThanOrEqualTo(first.ExpiresAt));
+        }));
+        inputs.Add((6.5, 0, c =>
+        {
+            Assert.That(Layer(c), Is.EqualTo(renewed));
+            Assert.That(c.Game.World.Party.Get(tank)!.FindStatus(2642, c.Game.World.Party.Get(sage)!.GameObjectId)?.Stacks, Is.EqualTo(4));
+        }));
+        inputs.Add((8.6, 0, c => c.Game.Reset()));
+        try
+        {
+            var run = MultiplayerRun.Play(duty.Create().GetType(), 0, 2026,
+                new PlayerSeat(tank, false), [new PlayerSeat(sage, false)], roomDuty: duty, publishDuty: true,
+                configure: c =>
+                {
+                    c.Fake.BattleCharas.Player.Level = 100;
+                    c.Fake.BattleCharas.Player.ClassJob = c.IsHost ? (byte)21 : (byte)40;
+                    c.Multiplayer.PrepareCombatJob = (job, ready) => { c.Fake.BattleCharas.Player.ClassJob = job; ready(null); };
+                    if (!c.IsHost) c.Do(() => runtime = new ClientCombatRuntime(c.Game));
+                }, inputs: inputs);
+            Assert.That(run.Failure, Is.Null);
+            Assert.That(run.InputsLeft, Is.Zero);
+        }
+        finally { runtime?.Dispose(); }
     }
 
     [Test]

@@ -15,6 +15,7 @@ namespace AnoMech.Tests;
 public sealed class ManualRecastTests
 {
     [TestCase("too-early")]
+    [TestCase("within-window")]
     [TestCase("no-commit")]
     [TestCase("new-window")]
     [TestCase("wrong-target")]
@@ -65,7 +66,7 @@ public sealed class ManualRecastTests
             var recast = casting ? CombatJobActionPolicy.GcdRemaining(model) : 1;
             Wait(skill.CastSeconds);
             Assert.That(Release(first), Is.EqualTo(PlayerActionResponseDisposition.Owned));
-            if (seq == count) Wait(recast - skill.CastSeconds - (reason == "too-early" ? .6 : .12));
+            if (seq == count) Wait(recast - skill.CastSeconds - (reason switch { "too-early" => .85, "within-window" => .60, _ => .12 }));
         }
         var next = Input(12);
         runtime.ObserveAccepted(next);
@@ -80,12 +81,20 @@ public sealed class ManualRecastTests
             Assert.That(Release(fresh), Is.EqualTo(PlayerActionResponseDisposition.Owned));
             count++;
         }
+        else if (reason == "within-window")
+        {
+            // A rolling lock accepts this input before the last half-second.
+            Assert.That(Release(next), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+            Assert.That(hits.Count(h => h.ActionId == skill.ActionId && h.HealthAfter < h.HealthBefore), Is.LessThanOrEqualTo(count));
+            count++;
+        }
         else if (reason == "abandoned-replaced")
         {
             var replacement = Input(13);
             runtime.ObserveAccepted(replacement);
             Assert.That(Release(replacement), Is.EqualTo(PlayerActionResponseDisposition.Owned));
-            Assert.That(Release(next), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
+            // A late receipt for the replaced entry is consumed without spending again.
+            Assert.That(Release(next), Is.EqualTo(PlayerActionResponseDisposition.Owned));
             count++;
         }
         else if (reason is "new-window" or "duplicate")
@@ -95,8 +104,8 @@ public sealed class ManualRecastTests
             else
             {
                 runtime.ObserveAccepted(Input(13));
-                Assert.That(Release(Input(13)), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
-                Assert.That(Release(next), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
+                Assert.That(Release(Input(13)), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+                Assert.That(Release(next), Is.EqualTo(PlayerActionResponseDisposition.Owned));
                 count++;
             }
         }

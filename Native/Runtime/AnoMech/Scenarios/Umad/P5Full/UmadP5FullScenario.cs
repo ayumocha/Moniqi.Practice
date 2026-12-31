@@ -134,23 +134,25 @@ internal sealed class UmadP5FullScenario(bool transition, int drillSliceIndex = 
     private readonly record struct ForsakenWaveSpec(
         float WaveTime,
         uint? DirectorParam,
-        Vector3 QuadrantPos,
-        Vector3 Ground1Pos,
-        byte Ground1Index,
-        Vector3 Ground2Pos,
-        byte Ground2Index,
         byte WaveVisualIndex);
 
     private static readonly ForsakenWaveSpec[] ForsakenWaves =
     [
-        new(159.61f, null,    new(-7.00f, 0f,  6.75f), new(-13.50f, 0f,  13.50f), 0x1C, new(  0.00f, 0f,   0.00f), 0x14, 0x1D),
-        new(167.81f, 0x29U,   new(-6.75f, 0f, -6.75f), new( 13.50f, 0f, -13.50f), 0x1A, new( 13.50f, 0f,  13.50f), 0x19, 0x1E),
-        new(175.96f, 0x2AU,   new( 7.00f, 0f, -6.75f), new( 13.50f, 0f,   0.00f), 0x15, new(-13.50f, 0f, -13.50f), 0x1B, 0x1F),
-        new(184.11f, 0x2BU,   new( 6.75f, 0f,  6.75f), new(  0.00f, 0f,  13.50f), 0x18, new(  0.00f, 0f, -13.50f), 0x16, 0x20),
+        new(159.61f, null, 0x1D),
+        new(167.81f, 0x29U, 0x1E),
+        new(175.96f, 0x2AU, 0x1F),
+        new(184.11f, 0x2BU, 0x20),
     ];
 
     public void OnActionResolved(ActionResolved resolved)
     {
+        if (resolved.Action.ActionId == ActionId.ForsakenBonds)
+        {
+            var wave = state.ForsakenBaits;
+            world.Events.Add(resolved.Action.Timing.DamageDelay, () => state.ForsakenStacksResolved = wave);
+            return;
+        }
+
         Towers.ResolveTower(world, resolved, ActionId.CelestriadFireIII, UmadActions.StardustFireIII, minSoakers: 1);
         Towers.ResolveTower(world, resolved, ActionId.CelestriadBlizzardIII, UmadActions.StardustBlizzardIII, minSoakers: 1);
         Towers.ResolveTower(world, resolved, ActionId.CelestriadThunderIII, UmadActions.StardustThunderIII, minSoakers: 1);
@@ -336,13 +338,17 @@ internal sealed class UmadP5FullScenario(bool transition, int drillSliceIndex = 
                 helpers.Cast(kefka, UmadActions.OrchestraHoly, target, at: new Placement(Vector3.Zero, -MathF.PI));
         });
 
-        AtCombat(baseSec + 12.52f, () =>
+        AtCombat(baseSec + 9.20f, () =>
         {
             if (holyTank != Lead && kefka != null && party.Get(holyTank) is { } tank && tank.IsAlive() && party.IsBotDriven(tank))
             {
                 world.SimEvents.Threat.Provoke(kefka, tank);
                 SetLead(holyTank);
             }
+        });
+
+        AtCombat(baseSec + 12.52f, () =>
+        {
             CastOnRole(flareTank, UmadActions.FlareSpread);
             CastOnRole(holyTank, UmadActions.ChaoticHoly);
         });
@@ -432,6 +438,7 @@ internal sealed class UmadP5FullScenario(bool transition, int drillSliceIndex = 
         {
             var wave = ForsakenWaves[i];
             var stackRole = state.ForsakenStackTargets[i];
+            UmadForsakenState.Layout? layout = null;
 
             if (wave.DirectorParam is { } dirParam)
             {
@@ -451,10 +458,15 @@ internal sealed class UmadP5FullScenario(bool transition, int drillSliceIndex = 
 
             AtCombat(wave.WaveTime + 0.08f, () =>
             {
-                var baitPos = ResolveLivingRoleOrPlayer(stackRole)?.Position ?? wave.QuadrantPos;
-                helpers.Cast(kefka, UmadActions.ForsakenQuadrant, at: new Placement(new Vector3(baitPos.X, 0f, baitPos.Z), 0f));
-                helpers.Cast(kefka, UmadActions.ForsakenGround, at: new Placement(wave.Ground1Pos, 0f));
-                helpers.Cast(kefka, UmadActions.ForsakenGround, at: new Placement(wave.Ground2Pos, 0f));
+                var living = party.FilledSlots().Where(s => s.member.IsAlive()).Select(s => s.role).ToArray();
+                if (living.Length == 0) return;
+                Vector3 Bait() => party.Get(state.Forsaken.PickBait(living))!.Position;
+                var tiles = state.Forsaken.Snapshot(Bait(), Bait());
+                layout = tiles;
+                state.ForsakenBaits++;
+                helpers.Cast(kefka, UmadActions.ForsakenQuadrant, at: new Placement(tiles.Yellow, 0f));
+                helpers.Cast(kefka, UmadActions.ForsakenGround, at: new Placement(tiles.First.Ground, 0f));
+                helpers.Cast(kefka, UmadActions.ForsakenGround, at: new Placement(tiles.Second.Ground, 0f));
             });
 
             AtCombat(wave.WaveTime + 2.00f, () => world.Map.AddEffect(packetFlags: 0x00200010U, index: wave.WaveVisualIndex));
@@ -470,10 +482,15 @@ internal sealed class UmadP5FullScenario(bool transition, int drillSliceIndex = 
 
             AtCombat(wave.WaveTime + 5.65f, () =>
             {
-                world.Map.AddEffect(packetFlags: 0x00200010U, index: wave.Ground1Index);
-                world.Map.AddEffect(packetFlags: 0x00200010U, index: wave.Ground2Index);
-                activeTrapCenters.Add(new Vector2(wave.Ground1Pos.X, wave.Ground1Pos.Z));
-                activeTrapCenters.Add(new Vector2(wave.Ground2Pos.X, wave.Ground2Pos.Z));
+                if (layout is not { } tiles) return;
+                Activate(tiles.First);
+                Activate(tiles.Second);
+
+                void Activate(UmadForsakenState.Tile tile)
+                {
+                    world.Map.AddEffect(packetFlags: 0x00200010U, index: tile.Index);
+                    activeTrapCenters.Add(new Vector2(tile.Ground.X, tile.Ground.Z));
+                }
             });
         }
 

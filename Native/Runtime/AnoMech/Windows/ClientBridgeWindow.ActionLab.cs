@@ -131,7 +131,7 @@ public sealed partial class ClientBridgeWindow
             }
             else
             {
-                if (Button("lab-close", PracticeIcon.Ready, "收起设置", Width, "使用游戏原有热键操作。输入 /tataruhelper 可再次打开。", color: Primary)) IsOpen = false;
+                if (Button("lab-close", PracticeIcon.Ready, "收起设置", Width, run.UseFallbackBar ? "请点击独立练习栏施放技能。" : "使用游戏原有热键操作。输入 /isshoni 可再次打开。", color: Primary)) IsOpen = false;
                 if (run.Adventure is { } current)
                 {
                     DrawAdventureSummary(current);
@@ -163,7 +163,9 @@ public sealed partial class ClientBridgeWindow
                 _ => "指向场地确定方向，移到动作栏时保留瞄点。未指向地面时沿面向。"
             });
             ImGui.Checkbox("显示教学范围和闪步落点", ref labGuide);
-            ImGui.TextWrapped("使用游戏热键栏。精准闪避后，4 秒内下一次职业攻击获得反击加成。输入 /tataruhelper 查看本局或退出。");
+            ImGui.TextWrapped(run?.UseFallbackBar == true
+                ? "原生热键栏不可用，已保留原栏位。请点击独立练习栏施放技能。"
+                : "使用游戏热键栏。精准闪避后，4 秒内下一次职业攻击获得反击加成。输入 /isshoni 查看本局或退出。");
             if (run is { Ready: true } && Button("lab-god", PracticeIcon.Invincible, game.GodMode ? "关闭本轮无敌" : "开启本轮无敌",
                     Width, "仍会记录中招次数。重来或离场时恢复练习前的设置。", color: game.GodMode ? Enabled : Base))
                 Send("setInvincible", !game.GodMode);
@@ -221,5 +223,38 @@ public sealed partial class ClientBridgeWindow
             labCursor = Plugin.GameGui.ScreenToWorld(ImGui.GetMousePos(), out var world, 100f)
                 ? ActionLabInput.Floor(game.World.Coordinates.ToLocal(world)) : null;
         if (labGuide && game.Player is { } player) ActionLabOverlay.Draw(game, run, player);
+        if (run.UseFallbackBar) DrawFallbackBar(game, run);
+    }
+
+    private void DrawFallbackBar(Game game, ActionLabScenario run)
+    {
+        var view = ImGui.GetMainViewport();
+        var font = ImGui.GetFontSize();
+        ImGui.SetNextWindowPos(view.WorkPos + view.WorkSize * new Vector2(.5f, .79f),
+            ImGuiCond.FirstUseEver, new Vector2(.5f, 1));
+        PracticeGlass.Push();
+        if (ImGui.Begin("独立练习栏###ActionLabFallback", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse))
+        {
+            PracticeGlass.ApplyWindow();
+            var available = ActionLabInput.Enabled(game, LabBusy);
+            var columns = Math.Clamp((int)(view.WorkSize.X / (font * 11)), 1, 4);
+            int shown = 0;
+            for (var i = 0; i < run.Book.CellCount; i++)
+            {
+                var slot = run.Kit.Slot(i, run.Now);
+                if (slot.Action == 0) continue;
+                if (shown++ % columns != 0) ImGui.SameLine();
+                var name = run.Book.Name(slot.Action);
+                var state = slot.Remaining > 0 ? $"{slot.Remaining:F1}s" : slot.Enabled ? "就绪" : "不可用";
+                if (slot.Capacity > 1) state += $"  {slot.Charges}/{slot.Capacity}";
+                ImGui.BeginDisabled(!available || !slot.Enabled);
+                if (ImGui.Button($"{name}\n{state}##lab{i}", new Vector2(font * 9, font * 2.9f)))
+                    run.OfferAction(slot.Action);
+                ImGui.EndDisabled();
+                if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(name);
+            }
+        }
+        ImGui.End();
+        PracticeGlass.Pop();
     }
 }

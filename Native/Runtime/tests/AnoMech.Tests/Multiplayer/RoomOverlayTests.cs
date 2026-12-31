@@ -21,7 +21,7 @@ public sealed class RoomOverlayTests
         long? damage = null;
         byte[]? swordOrder = null, axeOrder = null;
         var run = MultiplayerRun.Play(typeof(RoomDragonsongCombatRun), 0, 2026,
-            new PlayerSeat(PartyRole.MainTank, false), [new PlayerSeat(PartyRole.MeleeDpsA, false)], roomDuty: duty, immortal: true,
+            new PlayerSeat(PartyRole.MainTank, false), [new PlayerSeat(PartyRole.MeleeDpsA, false)], roomDuty: duty, publishDuty: true, immortal: true,
             configure: c => c.Multiplayer.PrepareCombatJob = (selected, ready) => { c.Fake.BattleCharas.Player.ClassJob = selected; ready(null); },
             inLobby: c => c.Multiplayer.SelectRoomJob(c.IsHost ? 19 : 22), inputs: [
                 (8, 1, c => remaining = c.Multiplayer.PeerCountdownRemaining()),

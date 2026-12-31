@@ -77,7 +77,7 @@ public sealed class UmadP3FullAi : IScenarioAi<UmadP3FullState>
         Move(T0 + LcBase + 8.4f, UmbraBaitBack, arrivalTime: T0 + LcBase + 12.6f, sprint: true);
         EventAt(T0 + LcBase + 14.95f, FaceForVacuumWave);
         Move(T0 + LcBase + 17.5f, StackForCyclones, arrivalTime: T0 + LcBase + 19.6f);
-        Move(T0 + LcBase + 20.15f, LimitCutChargeSpots, jitter: 0.08f, sprint: true);
+        Move(T0 + LcBase + 20.75f, LimitCutChargeSpots, jitter: 0.08f, sprint: true);
 
         Move(T0 + LcBase + 33.40f, () => PostLcThunderClear(state.Thunder2FirstTank, state.Thunder2SecondTank), sprint: true);
         EventAt(T0 + LcBase + 33.40f, () => TankOntoExdeath(state.Thunder2FirstTank));
@@ -166,10 +166,8 @@ public sealed class UmadP3FullAi : IScenarioAi<UmadP3FullState>
         var coords = new Vector2?[8];
         var fHead = SpotHeading(state.FireSpot);
         var stackSpot = OnCircle2(fHead, 15.8f);
-        // Matches MeowKdy P3Guide_DrawFireGuide_YY_Wf (10y from fire crystal at ±45 deg).
-        var spreadOffset = 45f * MathF.PI / 180f;
-        var supSpot = OnCircle2(fHead + spreadOffset, 9.9f);
-        var dpsSpot = OnCircle2(fHead - spreadOffset, 9.9f);
+        var supSpot = OnCircle2(SpotHeading(state.FireSpreadSpot(state.FireSupport)), 9.9f);
+        var dpsSpot = OnCircle2(SpotHeading(state.FireSpreadSpot(state.FireDps)), 9.9f);
         foreach (var role in Enum.GetValues<PartyRole>())
         {
             if (role == state.FireSupport) coords[(int)role] = supSpot;
@@ -287,12 +285,19 @@ public sealed class UmadP3FullAi : IScenarioAi<UmadP3FullState>
         }
     }
 
-    private IAiMove StackForCyclones()
+    internal static Vector3 CycloneCenter(UmadP3FullState state)
     {
         var away = state.Objects.Exdeath is { } exdeath && exdeath.Position.LengthSquared() > 1f
             ? MathF.Atan2(-exdeath.Position.X, -exdeath.Position.Z)
-            : Hold + MathF.PI;
-        var centre = OnCircle2(away, 4.8f);
+            : SpotHeading(state.FireSpot) + MathF.PI;
+        return OnCircle3(away, 4.8f);
+    }
+
+    private IAiMove StackForCyclones()
+    {
+        var point = CycloneCenter(state);
+        var centre = new Vector2(point.X, point.Z);
+        var away = MathF.Atan2(point.X, point.Z);
         var coords = new Vector2?[8];
         for (var slot = 0; slot < 8; slot++)
             coords[slot] = centre + OnCircle2(away + MathF.PI / 2f, (slot % 3 - 1f) * 0.9f) + OnCircle2(away, (slot / 3) * 0.9f);

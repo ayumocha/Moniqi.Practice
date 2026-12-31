@@ -91,6 +91,17 @@ public sealed class UmadP4KefkaSaysState
     public RoleList Wave2 { get; }
     public RoleList Wave3 { get; }
     
+    internal (float ResolveKs, bool IsTrue)? BombFor(PartyRole role)
+    {
+        var w1 = System.Array.IndexOf(Wave1.List, role) % 4;
+        var w2 = System.Array.IndexOf(Wave2.List, role) % 4;
+        return w2 == 0 ? (96.28f, Wave2True)
+            : w2 == 1 ? (71.28f, Wave2True)
+            : w1 == 0 ? (71.36f, Wave1True)
+            : w1 == 1 ? (96.36f, Wave1True)
+            : null;
+    }
+
     public IReadOnlyList<RoleList> ElemRoles => Wave1First ? [Wave1, Wave2] : [Wave2, Wave1];
     public IReadOnlyList<bool> ElemTrue => Wave1First ? [Wave1True, Wave2True] : [Wave2True, Wave1True];
     

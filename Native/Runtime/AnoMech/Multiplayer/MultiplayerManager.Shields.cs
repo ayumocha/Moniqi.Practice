@@ -109,6 +109,17 @@ public sealed partial class MultiplayerManager
             if (!refreshRoomShields && !transport.HasRoomShields && publishedShields.Count == 0 && pendingBreaks.Count == 0 &&
                 declinedHealerGrants.Count == 0) return;
             var layers = transport.RoomShields();
+            // Carry forward only already published grants. Never put them back in the
+            // host damage ledger. A cancellation, replacement or expiry releases the hold.
+            List<RoomShieldLayer>? held = null;
+            foreach (var prior in publishedShields.Values)
+            {
+                if (!transport.AwaitingRoomBreak(prior) ||
+                    layers.Any(l => l.Source == prior.Source && l.Target == prior.Target && l.Status == prior.Status))
+                    continue;
+                (held ??= []).Add(prior);
+            }
+            if (held != null) layers = [.. layers, .. held];
             if (!refreshRoomShields && pendingBreaks.Count == 0 && declinedHealerGrants.Count == 0 && publishedShields.Count == layers.Count &&
                 layers.All(layer => publishedShields.GetValueOrDefault(new(layer)) == layer)) return;
             refreshRoomShields = false;

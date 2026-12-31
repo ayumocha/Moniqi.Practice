@@ -468,27 +468,26 @@ internal sealed class UmadP4FullScenario(int drillSliceIndex = 0) : IUmadStage
     {
         foreach (var role in Enum.GetValues<PartyRole>())
         {
-            var w1 = Array.IndexOf(ks.Wave1.List, role) % 4;
-            var w2 = Array.IndexOf(ks.Wave2.List, role) % 4;
-            (float ResolveAt, bool Real)? bomb = w2 == 0 ? (96.28f, ks.Wave2True)
-                : w2 == 1 ? (71.28f, ks.Wave2True)
-                : w1 == 0 ? (71.36f, ks.Wave1True)
-                : w1 == 1 ? (96.36f, ks.Wave1True)
-                : null;
-            if (bomb is not { } spec) continue;
-
-            var targetRole = role;
-            AtKs(spec.ResolveAt, () => ResolveAccelerationBomb(targetRole, spec.Real));
+            if (ks.BombFor(role) is not { } spec) continue;
+            Vector3? before = null;
+            AtKs(spec.ResolveKs - 0.25f, () => before = party.Get(role)?.Position);
+            AtKs(spec.ResolveKs, () => ResolveAccelerationBomb(role, spec.IsTrue, before));
         }
     }
 
-    private void ResolveAccelerationBomb(PartyRole role, bool real)
+    internal bool PrepareForStillness(SimCharacter actor) =>
+        actor is ISimPartyMember seat && actor.FindStatus(StatusId.AccelerationBomb) is { RemainingTime: > 0f and <= 4f }
+        && party.IsBotDriven(actor) && ks.BombFor(seat.Role) is { IsTrue: true };
+
+    private void ResolveAccelerationBomb(PartyRole role, bool real, Vector3? before)
     {
         var member = party.Get(role);
-        if (member == null || !member.IsAlive() || party.IsBotDriven(member)) return;
+        if (member == null || !member.IsAlive()) return;
         var acting = member switch
         {
             SimPlayer player => player.IsActing,
+            SimNpc npc when party.IsBotDriven(member) => npc.Casting.IsBusy || npc.Proxy?.IsCasting == true ||
+                before is { } start && Vector3.DistanceSquared(start, npc.Position) > 0.0001f,
             SimNpc remote => remote.OwnerActing || remote.Casting.IsBusy,
             _ => member.Casting.IsBusy,
         };
@@ -497,6 +496,10 @@ internal sealed class UmadP4FullScenario(int drillSliceIndex = 0) : IUmadStage
             helpers.Cast(neoExdeath, UmadActions.DeathBomb, member);
     }
 
+    internal static uint FieldDamage(bool real, uint taken) => real
+        ? Math.Min(taken, 999_999u) * 10u
+        : (66_999u - Math.Min(taken, 66_999u)) * 10u;
+
     public void OnStatusLost(StatusLost lost)
     {
         if (ks.Wave3True && lost.StatusId == StatusId.BeyondDeath && lost.Reason == StatusLossReason.Expired)
@@ -504,8 +507,8 @@ internal sealed class UmadP4FullScenario(int drillSliceIndex = 0) : IUmadStage
         else if (lost.StatusId == StatusId.AllaganField && lost.Reason != StatusLossReason.Removed)
         {
             fieldDamage.Remove(lost.Holder, out var taken);
-            var wipe = lost.Reason == StatusLossReason.Died || !ks.Wave3True && taken < 66_000 && !lost.Holder.PracticeProtected;
-            var amount = ks.Wave3True ? Math.Min(taken, 999_999u) * 10 : 9_990u;
+            var wipe = lost.Reason == StatusLossReason.Died;
+            var amount = FieldDamage(ks.Wave3True, taken);
             DetonateAllaganField(lost.Holder, wipe ? UmadActions.DeathSurgeWipe :
                 UmadActions.DeathSurge with { Effects = [new FieldSurge(amount)] });
         }

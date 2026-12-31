@@ -31,7 +31,7 @@ public sealed partial class TopPlayerCombatTests
                 aiBonuses = new() { damagePercent = damage, healingPercent = healing } }, value => result = value);
             Assert.That(result?.Succeeded, Is.True, result?.Message);
         }
-        Assert.That(model.BonusForInput(null), Is.EqualTo(new CombatAiBonus(2, 15)));
+        Assert.That(model.BonusForInput(null), Is.EqualTo(new CombatAiBonus(15, 15)));
         Save("top", 0, 30);
         Assert.That(model.BonusForInput(null), Is.EqualTo(new CombatAiBonus(0, 30)));
         Assert.Throws<InvalidOperationException>(() => Save("fru", 100, 0));

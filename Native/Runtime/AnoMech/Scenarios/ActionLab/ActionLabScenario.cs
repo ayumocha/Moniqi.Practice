@@ -31,9 +31,11 @@ internal sealed partial class ActionLabScenario(string mode) : IScenario, IComba
     private uint periodicAction;
     private SimEnemy? periodicTarget;
     private PvpEffects effects = null!;
-    public bool ProjectHotbar => Kit.Book != null && (State is LabState.Ready or LabState.Fighting ||
+    internal bool UseFallbackBar { get; private set; }
+    public bool ProjectHotbar => !UseFallbackBar && HasKit;
+    private bool HasKit => Kit.Book != null && (State is LabState.Ready or LabState.Fighting ||
         Adventure != null && State is LabState.Choosing or LabState.Reward or LabState.Loading);
-    public bool OwnsLocalCast => ProjectHotbar && world.Party.Player is { } player && OwnsCast(player);
+    public bool OwnsLocalCast => HasKit && world.Party.Player is { } player && OwnsCast(player);
     public LocalActionSlot Slot(int index)
     {
         if (!ProjectHotbar) return default;
@@ -93,8 +95,9 @@ internal sealed partial class ActionLabScenario(string mode) : IScenario, IComba
 
         if (world.Party.Player is not { Proxy: { } actor } player || CombatJobCatalog.Find(actor.ClassJob) is not { } job)
         { Finish(LabState.Failed, "当前职业没有可用的练习技能组。"); return; }
-        if (Natives.PlayerInput is IPracticeHotbar { Available: false })
-        { Finish(LabState.Failed, "橙月原生热键栏接口未就绪，已保留原技能栏。"); return; }
+        // Native projection and indexed execution must be available together.
+        // The standalone panel uses the same kit without touching any native cell.
+        UseFallbackBar = Natives.PlayerInput is IPracticeHotbar { Available: false };
         try
         {
             if (mode == ActionLabDuty.Rogue) Adventure = new(world.Stream("actionlab.relics"), actor.ClassJob);

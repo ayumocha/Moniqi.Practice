@@ -95,7 +95,7 @@ public class ManualSeatReplayTests
                 }));
                 var run = MultiplayerRun.Play(duty.Create().GetType(), 0, 2026,
                     new PlayerSeat(PartyRole.MainTank, false), [new PlayerSeat(role, false)], roomDuty: duty, immortal: true,
-                    publishDuty: live, configure: c =>
+                    publishDuty: live || level == 90, configure: c =>
                     {
                         c.Multiplayer.PrepareCombatJob = (chosen, ready) => { c.Fake.BattleCharas.Player.ClassJob = chosen; ready(null); };
                         c.Fake.BattleCharas.Player.Level = (byte)level;

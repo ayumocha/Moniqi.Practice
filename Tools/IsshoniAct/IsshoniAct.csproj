@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>annotations</Nullable>
+    <AssemblyName>Isshoni.ACT</AssemblyName>
+    <RootNamespace>Moniqi.PracticeAct</RootNamespace>
+    <AssemblyTitle>一休尼乐队小帮手 · ACT</AssemblyTitle>
+    <Version>0.2.0.0</Version>
+    <DebugType>none</DebugType>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <ActApi Condition="'$(ActApi)' == '' and Exists('$(ActDirectory)\DLibs\Advanced Combat Tracker.dll')">$(ActDirectory)\DLibs\Advanced Combat Tracker.dll</ActApi>
+    <ActApi Condition="'$(ActApi)' == '' and Exists('$(ActDirectory)\Advanced Combat Tracker.exe')">$(ActDirectory)\Advanced Combat Tracker.exe</ActApi>
+  </PropertyGroup>
+  <Target Name="CheckActApi" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(ActApi)')">
+    <Error Text="Set ActDirectory to the local ACT installation or ActApi to its public API assembly."/>
+  </Target>
+  <ItemGroup>
+    <Reference Include="Advanced Combat Tracker" HintPath="$(ActApi)" Private="false" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Web.Extensions" />
+    <Compile Include="../PracticeAct/PracticeEncounter.cs" Link="PracticeEncounter.cs"/>
+    <Compile Include="../PracticeAct/ActWire.cs" Link="ActWire.cs"/>
+    <Compile Include="../PracticeAct/CompilerSupport.cs" Link="CompilerSupport.cs"/>
+    <Compile Include="../../Native/Runtime/AnoMech/Band/ActContract.cs" Link="ActContract.cs"/>
+    <Compile Include="../../Native/Shared/ControlProtocol/PracticeAct.cs" Link="PracticeAct.cs"/>
+    <Compile Include="../../Native/Runtime/AnoMech/Core/Combat/CombatJobCatalog.cs" Link="CombatJobCatalog.cs"/>
+  </ItemGroup>
+</Project>

@@ -50,12 +50,11 @@ public sealed partial class ClientBridgeWindow
     public override bool DrawConditions() => !AtAdventureChoice;
     internal Window CreateAdventureWindow() => new AdventureWindow(this);
 
-    // Share the command/visibility owner with /tataruhelper. The bridge's
+    // Share the command/visibility owner with /isshoni. The bridge's
     // saved position, narrow size constraints and controls stay independent.
     private sealed partial class AdventureWindow : Window
     {
         private static readonly Vector4 Sky = new(.51f, .81f, 1, 1);
-        private static readonly Vector4 Pane = new(.085f, .115f, .155f, .99f);
         private readonly ClientBridgeWindow bridge;
         private LabAdventure? shown;
         private int round;
@@ -63,7 +62,7 @@ public sealed partial class ClientBridgeWindow
         private LabRelic? item;
         private LabChoice? decision;
 
-        internal AdventureWindow(ClientBridgeWindow bridge) : base("塔塔露帮手   ·   肉鸽冒险###TataruAdventure")
+        internal AdventureWindow(ClientBridgeWindow bridge) : base("一休尼乐队小帮手   ·   肉鸽冒险###TataruAdventure")
         {
             this.bridge = bridge;
             Flags = ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoDocking;
@@ -84,18 +83,10 @@ public sealed partial class ClientBridgeWindow
             ImGui.SetNextWindowPos(view.WorkPos + view.WorkSize * .5f, ImGuiCond.Appearing, new Vector2(.5f));
             ImGui.SetNextWindowSize(Vector2.Min(new(66 * Em, 35 * Em), limit), ImGuiCond.Appearing);
             ImGui.SetNextWindowSizeConstraints(Vector2.Min(new(31 * Em, 21 * Em), limit), limit);
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(Em, .72f * Em));
-            ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(.62f * Em, .46f * Em));
-            ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, .34f * Em);
-            ImGui.PushStyleColor(ImGuiCol.WindowBg, Pane);
-            ImGui.PushStyleColor(ImGuiCol.TitleBgActive, new Vector4(.11f, .25f, .28f, 1));
+            PracticeGlass.Push();
         }
 
-        public override void PostDraw()
-        {
-            ImGui.PopStyleColor(2);
-            ImGui.PopStyleVar(3);
-        }
+        public override void PostDraw() => PracticeGlass.Pop();
 
         private void ResetPick()
         {
@@ -114,6 +105,7 @@ public sealed partial class ClientBridgeWindow
         public override void Draw()
         {
             if (Plugin.Game is not { Player: { } player, ActiveScenario: ActionLabScenario { Adventure: { } a } run } game) return;
+            PracticeGlass.ApplyWindow();
             KeepPanelVisible();
             if (shown != a || round != a.Round)
             {
@@ -161,7 +153,7 @@ public sealed partial class ClientBridgeWindow
             if (split)
             {
                 ImGui.SameLine();
-                ImGui.PushStyleColor(ImGuiCol.ChildBg, new Vector4(.11f, .15f, .20f, 1));
+                ImGui.PushStyleColor(ImGuiCol.ChildBg, PracticeGlass.Surface);
                 if (ImGui.BeginChild($"###adventure-inventory-{a.Round}", new(0, height), true)) Details(run, a);
                 ImGui.EndChild();
                 ImGui.PopStyleColor();
@@ -192,7 +184,7 @@ public sealed partial class ClientBridgeWindow
                 bool next = n == a.NextRound, won = n < a.NextRound;
                 string label = $"{n:00}   {LabAdventure.Encounter(n).Title}";
                 if (ImGui.CalcTextSize(label).X + Em > width) label = LabAdventure.Encounter(n).Title;
-                draw.AddRectFilled(start, end, ImGui.GetColorU32(next ? Enabled : won ? Primary : Base), .20f * Em);
+                draw.AddRectFilled(start, end, ImGui.GetColorU32(next ? Enabled : won ? PracticeGlass.Hover : Base), .20f * Em);
                 if (next) draw.AddRectFilled(new(start.X, end.Y - .11f * Em), end, ImGui.GetColorU32(Gold));
                 draw.AddText((start + end - ImGui.CalcTextSize(label)) * .5f, ImGui.GetColorU32(next ? Gold : won ? Good : Quiet), label);
             }

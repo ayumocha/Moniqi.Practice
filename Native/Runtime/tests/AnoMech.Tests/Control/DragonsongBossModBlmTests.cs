@@ -32,7 +32,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Models().Remove(source);
         bridge.Dispose();
         NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset])!;
+        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset, false])!;
         boss = game.World.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId == DragonsongConstants.BNpcBaseId.KingThordanP5);
         source.SetPosition(boss.Position);
         Assert.That(owned.TryBind(boss, out var king), Is.True);
@@ -476,14 +476,30 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         bridge.BossModWindow = new(RaidBuffsLeft: left, RaidBuffsIn: next);
         CombatBossModBlm90.Select(CombatBossModBlm90.Profile90, bridge, target, bridge.NativeMetadata, _ => true);
         const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        var table = (System.Collections.IEnumerable)typeof(CombatBossModBlm90).GetField("sessions", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!.GetValue(null)!;
-        var pair = table.Cast<object>().Single(p => ReferenceEquals(p.GetType().GetProperty("Key")!.GetValue(p), bridge));
-        var session = pair.GetType().GetProperty("Value")!.GetValue(pair)!;
-        var engine = session.GetType().GetField("Engine", fields)!.GetValue(session)!;
+        var engine = bridge.Blm90Session!.Engine;
         var adapter = engine.GetType().GetField("session", fields)!.GetValue(engine)!;
         var module = adapter.GetType().GetField("module", fields)!.GetValue(adapter)!;
         Assert.That(module.GetType().GetField("RaidBuffsLeft", fields)!.GetValue(module), Is.EqualTo(left));
         Assert.That(module.GetType().GetField("RaidBuffsIn", fields)!.GetValue(module), Is.EqualTo(next));
+    }
+
+    [Test]
+    public void BlackMageAdapterIsLazyAndRetiresWithItsModel()
+    {
+        StartP1Source("BLM");
+        owned.TryBind(boss, out var target);
+        Assert.That(CombatBossModBlm90.Snapshot(bridge), Is.Null);
+        bridge.BossModWindow = new(Countdown: 5, Dummy: true);
+        void Decide() => CombatBossModBlm90.Select(CombatBossModBlm90.Profile90, bridge, target, bridge.NativeMetadata, _ => true);
+        Decide();
+        var session = bridge.Blm90Session;
+        Assert.That(session, Is.Not.Null);
+        Assert.That(CombatBossModBlm90.Snapshot(bridge), Is.Not.Null);
+        Decide();
+        Assert.That(bridge.Blm90Session, Is.SameAs(session));
+        bridge.Dispose();
+        Assert.That(CombatBossModBlm90.Snapshot(bridge), Is.Null);
+        Assert.DoesNotThrow(bridge.Dispose);
     }
 
     [Test]

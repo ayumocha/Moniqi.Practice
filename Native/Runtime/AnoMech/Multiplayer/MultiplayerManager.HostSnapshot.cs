@@ -304,6 +304,7 @@ public sealed partial class MultiplayerManager
                 // client is already reconnecting.
                 if (running && Plugin.Game.World.Map.IsInInstance)
                 {
+                    Plugin.BandSession?.MarkDisconnected();
                     DiagnosticLog.Info($"[Multiplayer] Ending the run because {Session.NameOf(peerId)} went stale mid-fight.");
                     Plugin.Game.Leave();
                 }

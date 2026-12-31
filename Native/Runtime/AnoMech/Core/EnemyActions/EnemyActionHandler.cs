@@ -62,7 +62,7 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
 
     public void Start(EnemyAction action, CastTarget at, byte animationVariation)
     {
-        if (caster.Dead||caster.ActionsLocked||!AdmitCadence(action,out var timeFactor)) return;
+        if (caster.Dead || caster.BlocksAction(action) || !AdmitCadence(action, out var timeFactor)) return;
         var handle = new EnemyActionCast { Presented = !action.Cast.SilentWindup, Interruptible = action.Cast.Interruptible };
         var id = action.ActionId;
         var target = at.Character;

@@ -24,6 +24,7 @@ public interface IScenario : IWorldEventListener
     bool SupportsSolo => false;
 
     bool CanComplete => true;
+    bool DrillCompleted => false;
     bool FreezeOnPartyDeath => true;
     // A local selection screen may hold the same clock as statuses and scheduled hits.
     // Instance exit and framework input still run while the choice is open.

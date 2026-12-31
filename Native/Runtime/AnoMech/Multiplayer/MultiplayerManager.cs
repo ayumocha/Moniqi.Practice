@@ -602,6 +602,9 @@ public sealed partial class MultiplayerManager : IDisposable
 
     private void LeaveSessionInternal(bool notifyOthers)
     {
+        Check = new();
+        PracticeChecks = false;
+        requestExpires = nextRequest = 0;
         ClearResurrectionOffers(endPull: true);
         if (SessionCode != null)
             DiagnosticLog.Info($"[Multiplayer] Leaving session (was {(IsHost ? "host" : "peer")}, notifyOthers={notifyOthers}).");
@@ -1079,6 +1082,7 @@ public sealed partial class MultiplayerManager : IDisposable
         // ActiveScenario clears.
         if (running && (!IsLan || participated) && Plugin.Game.World.Map.IsInInstance)
         {
+            Plugin.BandSession?.MarkDisconnected();
             DiagnosticLog.Info($"[Multiplayer] Ending the run because {who} left mid-fight.");
             Plugin.Game.Leave();
         }
@@ -1217,6 +1221,9 @@ public sealed partial class MultiplayerManager : IDisposable
 
     private LobbyStateMessage LobbyMessage() => Session.ToMessage() with
     {
+        ReadyRevision = ReadyRevision(),
+        PracticeReady = PracticeChecks ? Check.Ready.ToArray() : null,
+        Reviewing = PracticeChecks ? Check.Reviewing.ToArray() : null,
         OpeningSeconds = running && !hostScenarioStarted ? Plugin.Game.Opening?.Remaining : null,
         Clock = HostRunClock(), Checking = IsStartCheckPending, LiveSeatAi = liveSeatAi && Session.Started,
         SeatAiRevisions = seatRevisions.Count == 0 ? null : new Dictionary<Guid, Guid>(seatRevisions),

@@ -56,6 +56,29 @@ public class UmadP3BlackHoleScenarioTests
         => Negative<UmadP3BlackHoleScenario>(player)
             .Overrides<UmadP3BlackHoleStateOverrides>(Pin);
 
+    [TestCase(592301589)]
+    [TestCase(2026261710)]
+    public void CrossedBlackHoleLinesCanBeExchanged(int seed)
+    {
+        var run = ScenarioRun.Execute(typeof(UmadP3BlackHoleScenario), 0, seed, new()
+        {
+            PlayerRole = MeleeDpsA,
+            Overrides = o => Pin((UmadP3BlackHoleStateOverrides)o),
+        });
+        Assert.That(run.Passed, Is.True, run.ToString());
+    }
+
+    [TestCase(37)]
+    [TestCase(41)]
+    [TestCase(48)]
+    [TestCase(49)]
+    [TestCase(51)]
+    public void ReturningHolderCanTakeTheNextLine(int seed)
+    {
+        var run = ScenarioRun.Execute(typeof(UmadP3BlackHoleScenario), seed % 2, seed);
+        Assert.That(run.Passed, Is.True, run.ToString());
+    }
+
     [TestCase(22f, 10f)]
     [TestCase(52.4f, -10f)]
     [TestCase(120.4f, 10f)]
@@ -131,11 +154,20 @@ public class UmadP3BlackHoleScenarioTests
             .ShouldKill(ActionId.LookUponMeAndDespair_Omen, MeleeDpsA);
 
     [TestCase(118.9f, -5.9f, 6.1f)]
-    [TestCase(120.9f, 4f, 6f)]
+    // Use the NW half of the second pair. The SE point (4,6) also takes the
+    // middle Slap at 121.23, whose shorter damage delay kills before Shockwave.
+    [TestCase(120.9f, -6f, -4f)]
     public void StandingInImplosionConeDies(float at, float x, float z)
         => BlackHole(MeleeDpsA)
             .TeleportAt(at, to: new(x, z))
             .ShouldKill(ActionId.Shockwave, MeleeDpsA);
+
+    [Test]
+    public void SlapDamagePrecedesImplosionInOverlap()
+        => BlackHole(MeleeDpsA)
+            .Seed(1435659931)
+            .TeleportAt(120.9f, to: new(4, 6))
+            .ShouldKill(ActionId.SlapHappy_Slap, MeleeDpsA);
 
     [Test]
     public void StayingPutThroughBlizzardDies()

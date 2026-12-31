@@ -12,13 +12,8 @@ public sealed class UmadP5FloodState
     public bool NwSeReversed { get; }
     public bool NeSwFirst { get; }
 
-    // The party stacks in a cardinal quadrant near the boss and rotates 90 deg after every tick,
-    // in one direction for the whole sequence. Every line sits at a fixed +-45 deg rotation at
-    // one of 4 anchors per diagonal, offset +-5 or +-15 from its centreline, so the two rects on
-    // a side tile [0,20] with no gap. Solving which
-    // cardinal survives every tick for all 8 (NeSwFirst, NeSwReversed, NwSeReversed)
-    // combinations gives a unique start quadrant and direction: the same quadrant is safe for
-    // the first two ticks, then it rotates once per tick.
+    // The first two telegraphs overlap in exactly one safe cardinal near the centre.
+    // Their order determines which way the safe lanes advance.
     public int StartQuadrant { get; } // 0=N, 1=E, 2=S, 3=W (see UmadP5FloodAi.Quadrants)
     public bool RotationClockwise { get; }
 
@@ -41,11 +36,13 @@ public sealed class UmadP5FloodState
         this.rng = rng;
         NeSwReversed = Resolve(overrides.LineNeSw);
         NwSeReversed = Resolve(overrides.LineNwSe);
-        // Which diagonal leads is an even coin flip.
-        NeSwFirst = overrides.NeSwFirst ?? rng.NextObj(true, false);
+        // A requested route must change the wave geometry, not just the party's instructions.
+        NeSwFirst = overrides.RotationClockwise is { } clockwise
+            ? clockwise != (NeSwReversed == NwSeReversed)
+            : overrides.NeSwFirst ?? rng.NextObj(true, false);
         StackTargetOverride = overrides.AnchorRole;
         StartQuadrant = overrides.StartQuadrant ?? DeriveStartQuadrant(NeSwReversed, NwSeReversed);
-        RotationClockwise = overrides.RotationClockwise ?? DeriveRotationClockwise(NeSwFirst, NeSwReversed, NwSeReversed);
+        RotationClockwise = DeriveRotationClockwise(NeSwFirst, NeSwReversed, NwSeReversed);
     }
 
     // A peer's shadow of the host's roll (see IMultiplayerReplayable): nothing rolled.

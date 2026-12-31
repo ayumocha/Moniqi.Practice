@@ -453,27 +453,34 @@ internal partial class CombatParty100 : IDisposable
     public void Dispose()
     {
         if (disposed) return;
-        if (Plugin.Multiplayer?.IsHost == true) transport.RetireRoomVitals();
-        CancelNpcCasts();
-        CancelPlayerCast();
-        CancelPeerCasts(false);
-        effects.Dispose();
-        Natives.UserActions.RestoreSummonerBuddy();
+        // A single failed seat must never strand the local HP override or the remaining seats.
+        disposed = true;
+        static void Cleanup(string stage, Action action)
+        {
+            try { action(); }
+            catch (Exception e) { DiagnosticLog.Warn($"[CombatParty100] {stage} cleanup failed: {e}"); }
+        }
+
+        if (Plugin.Multiplayer?.IsHost == true) Cleanup("room vitals", transport.RetireRoomVitals);
+        Cleanup("NPC casts", CancelNpcCasts);
+        Cleanup("player cast", CancelPlayerCast);
+        Cleanup("peer casts", () => CancelPeerCasts(false));
+        Cleanup("effects", effects.Dispose);
+        Cleanup("summoner buddy", () => Natives.UserActions.RestoreSummonerBuddy());
         if (steeredPlayer != null) steeredPlayer.PlanSteeredArrival = false;
         transport.ShieldBroken -= ReceiveShieldBreak;
         transport.ResurrectionConfirmed -= ReceiveResurrection;
-        transport.ClearPreparedNpcs();
-        foreach (var model in models.Values)
+        Cleanup("prepared seats", transport.ClearPreparedNpcs);
+        foreach (var (actor, model) in models)
         {
             model.ActionConfirmed -= EnqueuePartyAction;
-            model.Dispose();
+            Cleanup($"seat {(actor as ISimPartyMember)?.Role}", model.Dispose);
         }
         if (world.PrepareEnemyDamageAbsorption == transport.PrepareEncounterShieldAbsorption)
             world.PrepareEnemyDamageAbsorption = previousAbsorption;
-        transport.ClearExactShields();
-        RestoreEncounterHealth();
+        Cleanup("shields", transport.ClearExactShields);
+        Cleanup("encounter HP", RestoreEncounterHealth);
         world.EnemyDamageConfirmed -= ReceiveEnemyDamage;
-        engine.Dispose();
-        disposed = true;
+        Cleanup("engine", engine.Dispose);
     }
 }

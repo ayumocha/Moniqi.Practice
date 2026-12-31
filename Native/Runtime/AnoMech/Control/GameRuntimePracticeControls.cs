@@ -46,6 +46,7 @@ public sealed partial class GameRuntimeControlAdapter
     {
         if (Busy) throw new InvalidOperationException("上一个操作正在处理，请稍候。");
         var room = Plugin.Multiplayer;
+        if (command.action == "roomStart" && room.IsHost) room.EnablePracticeFlow();
         switch (command.action)
         {
             case "pull":
@@ -91,7 +92,7 @@ public sealed partial class GameRuntimeControlAdapter
                 {
                     if (!room.IsRunning || room.MyClaimedRole == null || !room.RequestReset())
                         throw new InvalidOperationException("当前无法向房主请求重开。");
-                    done(new(true, "已请求房主返回开局。"));
+                    done(new(true, "已建议重开，房主同意后才会返回准备。"));
                     return;
                 }
                 var prepared = room.InSession ? room.ReturnToRoomOpening() : game.ReturnToLocalOpening();

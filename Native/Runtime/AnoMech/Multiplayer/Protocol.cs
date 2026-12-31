@@ -88,6 +88,10 @@ namespace AnoMech.Multiplayer;
 [JsonDerivedType(typeof(StreamStateMessage), "streamState")]
 [JsonDerivedType(typeof(StreamGapMessage), "streamGap")]
 [JsonDerivedType(typeof(StreamLostMessage), "streamLost")]
+[JsonDerivedType(typeof(BandPlanMessage), "bandPlan")]
+[JsonDerivedType(typeof(BandResultMessage), "bandResult")]
+[JsonDerivedType(typeof(PracticeReadyMessage), "practiceReady")]
+[JsonDerivedType(typeof(BandIncidentMessage), "bandIncident")]
 public abstract record MpMessage
 {
     // Its place in the sender's stream (SessionStream); 0 outside it.
@@ -177,6 +181,9 @@ public sealed record LobbyStateMessage(
     bool Checking = false) : MpMessage, IHostOnlyMessage
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float? OpeningSeconds { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid ReadyRevision { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid[]? PracticeReady { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid[]? Reviewing { get; init; }
     // Only a local, hostless preview can use aliases without a build roster.
     [JsonIgnore] internal bool LocalPreview { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool LiveSeatAi { get; init; }
@@ -277,7 +284,7 @@ public readonly record struct RoomLimitBreakState(byte Bars, ushort Units, bool 
 public readonly record struct RoomBossRef(uint Actor, long Spawn);
 public readonly record struct RoomLiveWindow(RoomBossRef First, RoomBossRef Second, byte Music, float MusicAt,
     bool Cleared, float NextHealing, bool Preparing, PartyRole TankSeat = default, float TankAt = 0,
-    PartyDefenseWindow Defense = default);
+    PartyDefenseWindow Defense = default, float StageStart = 0, bool DrillDone = false);
 
 public sealed record RolesSnapshotMessage(List<RoleState> Roles, Guid Pull = default) : MpMessage, IHostOnlyMessage, IUnsequencedMessage
 {

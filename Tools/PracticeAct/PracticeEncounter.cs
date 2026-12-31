@@ -26,11 +26,16 @@ namespace Moniqi.PracticeAct
         internal ZoneData Zone { get; private set; }
         internal EncounterData Encounter { get; private set; }
         internal bool FocusPending { get; private set; }
-        internal PracticeEncounter(FormActMain form) => main = form;
+        private readonly string prefix;
+        internal PracticeEncounter(FormActMain form, string prefix = "塔塔露练习")
+        {
+            main = form;
+            this.prefix = prefix;
+        }
 
         internal static string Duty(int zone) => zone switch
         {
-            887 => "绝亚历山大", 968 => "绝龙诗", 1122 => "绝欧米茄", 1238 => "绝伊甸", _ => "模拟战斗"
+            887 => "绝亚历山大", 968 => "绝龙诗", 1122 => "绝欧米茄", 1238 => "绝伊甸", 1363 => "绝妖星", _ => "模拟战斗"
         };
         internal int Seat(string name) => allies.TryGetValue(name, out var seat) ? seat : -1;
 
@@ -68,7 +73,7 @@ namespace Moniqi.PracticeAct
         {
             var time = DateTime.Now.AddMilliseconds(first.ms - page.hits[page.hits.Length - 1].ms);
             origin = time.AddMilliseconds(-first.ms);
-            var label = "塔塔露练习 · " + Duty(page.zone) + " · " + time.ToString("HHmmss", CultureInfo.InvariantCulture) +
+            var label = prefix + " · " + Duty(page.zone) + " · " + time.ToString("HHmmss", CultureInfo.InvariantCulture) +
                 " · " + pull.Substring(0, 6);
             var zone = new ZoneData(origin, label, false, false, false);
             // The four-argument overload enables selective parsing and can silently drop all seats.

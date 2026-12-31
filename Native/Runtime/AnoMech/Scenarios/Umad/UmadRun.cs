@@ -39,7 +39,7 @@ internal interface IUmadTankTarget
 }
 
 // One pull owns the job clocks, damage meter, party and gauge. A phase only owns its mechanics.
-internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiveCombatEncounter100, IPartyEnmityControl, ITeachingOverviewProvider
+internal sealed partial class UmadRun(int startingStage = 1, int roomSlice = 0, bool oneStage = false) : IRoomCombatScenario, ILiveCombatEncounter100, IPartyEnmityControl, ITeachingOverviewProvider
 {
     private sealed class Movement : IScenarioAi { public string Name => "国服野队 · 鸟野一套"; }
     private static readonly IPhase[] Phases = [UmadZone.P1, UmadZone.P2, UmadZone.P3, UmadZone.P4, UmadZone.P5];
@@ -48,16 +48,29 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
     internal const CombatJobSync Equipment = CombatJobSync.Level100Raid790V1;
     CombatJobSync ICombatEncounter100.GearContract => Equipment;
     internal int StartingStage { get; } = startingStage is >= 1 and <= 5 ? startingStage : throw new ArgumentOutOfRangeException(nameof(startingStage));
+    private readonly int fixedSlice = roomSlice;
+    private readonly bool fixedStage = oneStage;
+    internal int PracticeSlice { get; private set; } = roomSlice;
+    internal bool SingleStage { get; set; } = oneStage;
+    internal bool ClockReady => started ? !preparing : mirror?.Window is { Preparing: false };
+    internal float StageStart => phaseStart;
+    internal float ReferenceOffset => Stage == StartingStage
+        ? UmadPracticeDirector.GetSliceSpec(Stage, PracticeSlice).ShiftSeconds +
+            (Stage == 5 ? UmadP5FullScenario.PreTargetableDurationSec : 0) : 0;
     internal int Stage { get; private set; } = startingStage;
     public TeachingOverview TeachingOverview => UmadTeaching.OverviewForStage(Stage);
     internal string CurrentPhaseName => Phases[Stage - 1].Name;
     internal bool Cleared { get; private set; }
+    internal string? TerminalReason { get; private set; }
+    internal float? TerminalTime { get; private set; }
+    internal float? PullOrigin { get; private set; }
     public string Name => "绝妖星乱舞";
     public byte RequiredLevel => 100;
     public bool AllowsJobOverride => false;
     public bool SupportsMultiplayer => true;
     public bool FreezeOnPartyDeath => false;
-    public bool CanComplete => Cleared || failed;
+    public bool DrillCompleted { get; private set; }
+    public bool CanComplete => Cleared || failed || DrillCompleted;
     public IPhase Phase => Phases[StartingStage - 1];
     public float BgmSecondsAtStart => StartingStage switch { 3 => 30.41f, 5 => 20.29f, _ => 0f };
     public IReadOnlyList<IScenarioAi> AiStrats { get; } = [new Movement()];
@@ -103,13 +116,13 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
         }
         var tank = TankLimitBreak;
         return new(Boss(0), Boss(1), music, musicAt, Cleared, (phase as UmadP3FullScenario)?.NextAccretionHeal ?? 0,
-            preparing, tank?.Role ?? default, tank?.At ?? 0, DefenseWindow);
+            preparing, tank?.Role ?? default, tank?.At ?? 0, DefenseWindow, phaseStart, DrillCompleted);
     }
 
     internal void FollowWindow(SimWorld arena, Guid pull, RoomLiveWindow window)
     {
         var stage = Array.FindIndex(Phases, p => p.Name == arena.DamageContext.Phase) + 1;
-        if (started || stage < StartingStage || !window.Defense.Valid || !float.IsFinite(window.MusicAt) || !float.IsFinite(window.NextHealing) ||
+        if (!float.IsFinite(window.StageStart) || started || stage < StartingStage || !window.Defense.Valid || !float.IsFinite(window.MusicAt) || !float.IsFinite(window.NextHealing) ||
             !float.IsFinite(window.TankAt) || window.TankAt < 0 || window.TankAt > 0 && (stage != 3 || !window.TankSeat.IsTank()) ||
             window.Music is not (0 or 1 or 2 or 3 or 5) || window.Cleared && (stage != 5 || window.Music != 5) ||
             window.Preparing != (window.Music == 0) || window.Preparing && stage != StartingStage) return;
@@ -117,6 +130,8 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
         if (previous != 0 && (window.Music == 0 || stage < Stage || Cleared && !window.Cleared)) return;
         mirror = (pull, arena.DamageContext, window);
         Stage = stage;
+        phaseStart = window.StageStart;
+        DrillCompleted = window.DrillDone;
         if (window.Cleared && !Cleared) arena.SimEvents.Meter.Finish();
         Cleared = window.Cleared;
         if (arena.Victory != null || window.Music == 0 || window.Music == previous || Plugin.Config.SuppressBgm) return;
@@ -169,7 +184,8 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
         tank.SetLead(seat.Role);
     }
     public bool NeedsFullHealth => Stage == 3 && UmadNumbers.WhiteHolePending(DamageTargets);
-    public bool HoldInput(SimCharacter actor) => UmadNumbers.HoldInput(actor);
+    public bool HoldInput(SimCharacter actor) => UmadNumbers.HoldInput(actor) ||
+        phase is UmadP4FullScenario p4 && p4.PrepareForStillness(actor);
     public int ReceivedHealingPercent(SimCharacter target) => UmadNumbers.HealingPercent(target);
     public (bool Ordered, SimCharacter? Target) RecoveryOrder =>
         UmadNumbers.RecoveryOrder(world, Stage, (phase as UmadP3FullScenario)?.NextAccretionHeal ?? 0);
@@ -185,6 +201,9 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
 
     public IReadOnlyList<EnemySpawnConfig> OpeningEnemies(SimWorld arena) =>
         StartingStage == 3 ? [] : [BossConfig(StartingStage)];
+
+    internal static bool MatchesBossHealth(uint id, uint? health) => (id, health) is
+        (BNpcBaseId.KefkaP3, UmadNumbers.P1Health) or (BNpcBaseId.KefkaP5, UmadNumbers.P5Health);
 
     internal static EnemySpawnConfig BossConfig(int stage, bool hidden = false)
     {
@@ -223,7 +242,7 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
         {
             mirror = null;
             Stage = StartingStage;
-            Cleared = failed = false;
+            Cleared = failed = DrillCompleted = false;
             arena.Teaching.SetOverview(UmadTeaching.OverviewForStage(StartingStage));
         }
         if (StartingStage <= 4)
@@ -241,12 +260,15 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
     {
         world = owner;
         started = true;
+        TerminalReason = null;
+        TerminalTime = PullOrigin = null;
         Stage = StartingStage;
         music = 0;
         musicAt = 0;
         CountdownTarget = null;
         DamageTargets = [];
         mirror = null;
+        DrillCompleted = false;
         Cleared = failed = gaugeStarted = finishingTwins = twinsEnraging = false;
         puzzleSolved = true;
         previousNumbers = world.Numbers;
@@ -257,6 +279,8 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
         world.Teaching.SetOverview(UmadTeaching.OverviewForStage(StartingStage));
         preparing = PullCountdown.PlayerInitiated(world);
         var director = UmadPracticeDirector.Active;
+        if (Plugin.Game is { CanSetRetrySeed: true } game && ReferenceEquals(game.World, world))
+            director.LockedSeed = game.RerollOnRetry ? null : world.Rng.Seed;
         var selectedSlice = director.GetSelectedSliceSpec(StartingStage);
         if (preparing && !selectedSlice.IsFull &&
             director.SkipCountdownOnce && Plugin.Game is { Mode: SessionMode.Local } && world.Teaching.Enabled)
@@ -289,6 +313,7 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
 
     private void StartEncounter()
     {
+        PullOrigin = world.Events.Elapsed;
         CountdownTarget = null;
         StartGauge();
         Begin(StartingStage);
@@ -311,6 +336,13 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
 
     private void Begin(int next)
     {
+        if (SingleStage && next != StartingStage)
+        {
+            RetireStage();
+            DrillCompleted = true;
+            world.SimEvents.Meter.Finish();
+            return;
+        }
         RetireStage();
         Stage = next;
         finishingTwins = twinsEnraging = false;
@@ -320,9 +352,10 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
         if (chained) world.SetDamageContext(arena.Name);
         scope = world.Events.CreateScope();
         scope.OwnMechanicObjects();
-        var sliceIndex = !chained && Plugin.Game is { Mode: SessionMode.Local } && world.Teaching.Enabled
-            ? UmadPracticeDirector.Active.GetSelectedSlice(next)
-            : 0;
+        var sliceIndex = chained ? 0 : fixedSlice > 0 || fixedStage ? fixedSlice :
+            Plugin.Game is { Mode: SessionMode.Local } local && ReferenceEquals(local.World, world)
+                ? UmadPracticeDirector.Active.GetSelectedSlice(next) : 0;
+        PracticeSlice = sliceIndex;
         phase = next switch
         {
             1 => new UmadP1FullScenario((UmadP1DrillSlice)sliceIndex),
@@ -411,7 +444,7 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
         world.Announce(director.LastDrillBanner);
         if (!loop)
         {
-            Cleared = true;
+            DrillCompleted = true;
             world.SimEvents.Meter.Finish();
             return;
         }
@@ -493,6 +526,7 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
         if (finishingTwins) return;
         UpdateOffenseWindow();
         scope?.Run(() => phase.Tick(delta, world.Events.Elapsed - phaseStart));
+        if (phase.IsDrillSlice) return;
         if (Stage == 3 && !finishingTwins && DamageTargets.Count == 2 && (DamageTargets[0].Dead || DamageTargets[1].Dead))
         {
             if (!DamageTargets[0].Dead || !DamageTargets[1].Dead) scope?.Run(StartTwinsEnrage);
@@ -558,6 +592,8 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
     {
         if (CanComplete) return;
         failed = true;
+        TerminalReason = reason;
+        TerminalTime = world.Events.Elapsed;
         scope?.CancelPending();
         world.Fail(reason, freeze: true);
     }

@@ -18,7 +18,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         owned.EncounterTargetEffectPolicy = target => DragonsongFight.Of(game.World)?.EncounterTargetEffects(target) ?? [];
         Models().Remove(source); bridge.Dispose();
         NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset])!;
+        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset, false])!;
         Assert.That(bridge.DsrLeyLinesProfile, Is.EqualTo(CombatDsrLeyLinesRules.Profile90));
         Assert.That(runtime.DsrLeyLinesProfileFor("BLM", 90, true), Is.EqualTo(bridge.DsrLeyLinesProfile));
         var action = bridge.Actions(3573u).Single(a => a.Key == "LEY_LINES");

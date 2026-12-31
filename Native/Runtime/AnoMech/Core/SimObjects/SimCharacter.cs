@@ -741,6 +741,14 @@ public abstract class SimCharacter : ISimObject, IPositioned
         RemoteResurrectionProtectionUntil > 0 && Plugin.Game?.World.Events.CombatElapsed < RemoteResurrectionProtectionUntil);
     public bool ActionsLocked => ResurrectionActionLocked || !PracticeProtected && AnyActiveStatusRow(row => row.LockActions || row.LockControl);
 
+    // Confusion locks voluntary actions. Only the server-driven swing may ignore
+    // that specific status, and never a simultaneous sleep or resurrection lock.
+    internal bool BlocksAction(EnemyAction action) =>
+        ReferenceEquals(action, CommonActions.ConfusedAttack) && ActorControl.Confused
+            ? ResurrectionActionLocked || !PracticeProtected && AnyActiveStatusRow(
+                row => row.Id != CommonActions.ConfusedStatus && (row.LockActions || row.LockControl))
+            : ActionsLocked;
+
     private static bool IsControlStatus(ushort id)
         => Natives.Data.Status(id) is { } row && (row.LockMovement || row.LockActions || row.LockControl);
 
