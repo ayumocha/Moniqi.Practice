@@ -60,7 +60,6 @@ internal sealed class CombatResurrectionOffer : IDisposable
             if (choice == 0) return;
             prompt?.Dispose();
             riseAt = now + CombatResurrectionRules.Embedded.Data.RiseSeconds;
-            if (target is SimPlayer player) ResurrectionPresentation.BeginFade(player, clock, riseAt.Value);
             Plugin.Log?.Information($"[Resurrection] Accepted death={death} at={now:F3} riseAt={riseAt:F3}");
         }
         if (now < riseAt.Value) return;

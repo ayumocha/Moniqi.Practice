@@ -225,7 +225,8 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
             if (outcome?.Damage is { } damage)
             {
                 effects.Add(outcome.ConfirmedDamage?.Immune == true ? ActionEffectEntry.Invulnerable()
-                    : ActionEffectEntry.Damage(who.PracticeProtected || who.ResurrectionActionLocked ? 0u : damage.Amount, damage.Kind.AttackType()));
+                    : ActionEffectEntry.Damage(who.PracticeProtected || who.ResurrectionActionLocked &&
+                        outcome.ConfirmedDamage?.BypassesRevival != true ? 0u : damage.Amount, damage.Kind.AttackType()));
                 confirmations.Add((who, (byte)targets.Count));
             }
             // A push that deals nothing still gets a typeless zero hit, and no EffectResult; an

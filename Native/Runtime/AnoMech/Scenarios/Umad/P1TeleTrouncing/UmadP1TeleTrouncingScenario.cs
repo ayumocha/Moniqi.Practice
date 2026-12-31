@@ -37,6 +37,7 @@ public sealed class UmadP1TeleTrouncingScenario : IMultiplayerReplayable
     private SimParty party = null!;
     private UmadP1TeleTrouncingState state = null!;
     private SimEnemy? kefka;
+    private readonly Dictionary<PartyRole, (SimCharacter Actor, long Life)> trapHolders = [];
     // One invisible Graven Image per player, at the statue that tethers them: it holds the tether,
     // casts that player's Will, and one on the gazing side is moved to the eye point for the gaze.
     private readonly Dictionary<PartyRole, SimEnemy> tetherStatues = [];
@@ -162,10 +163,12 @@ public sealed class UmadP1TeleTrouncingScenario : IMultiplayerReplayable
             for (var i = 0; i < helpers.Length; i++) helpers[i] = SpawnHelper();
             // Applied here rather than resolved from the earlier, unmodeled wave, so the
             // duration is what's left until the real expiry (0.09s before the stack lands).
-            var support = party.Get(state.ConfettiStackSupport);
-            support?.AddStatus(Constants.StatusId.DoubleTroubleTrap, 22.69f);
-            var dps = party.Get(state.ConfettiStackDps);
-            dps?.AddStatus(Constants.StatusId.DoubleTroubleTrap, 22.69f);
+            foreach (var role in new[] { state.ConfettiStackSupport, state.ConfettiStackDps })
+                if (party.Get(role) is { } member && member.IsAlive())
+                {
+                    member.AddStatus(Constants.StatusId.DoubleTroubleTrap, 22.69f);
+                    trapHolders[role] = (member, member.LifeRevision);
+                }
 
             foreach (var role in state.Debuffs.Keys)
             {
@@ -759,7 +762,8 @@ public sealed class UmadP1TeleTrouncingScenario : IMultiplayerReplayable
     // The real BAA7 comes from a helper wherever it stands; the stack and its push centre on the holder.
     private void CastConfettiStack(PartyRole holderRole, int helperIndex)
     {
-        if (party.Get(holderRole) is not { } holder) return;
+        if (!trapHolders.Remove(holderRole, out var saved) || party.Get(holderRole) is not { } holder ||
+            !holder.IsAlive() || holder != saved.Actor || holder.LifeRevision != saved.Life) return;
         Helper(helperIndex)?.Cast(UmadActions.DoubleTroubleTrapStack, holder);
     }
 

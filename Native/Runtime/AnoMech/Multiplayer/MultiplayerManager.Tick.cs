@@ -201,6 +201,7 @@ public sealed partial class MultiplayerManager
             if (enterTimer < EnterTimeoutSeconds) return;
             var names = missingHostSeats ? "房主" : string.Join(", ", pending.Select(Session.NameOf));
             DiagnosticLog.Warn($"[Multiplayer] {names} didn't enter the zone within {EnterTimeoutSeconds:F0}s -- calling the run off.");
+            if (RecoverPracticeRoom($"{names} 进场超时，请核对场景和站位后重新准备。")) return;
             if (Plugin.Game.World.Map.IsInInstance) Plugin.Game.Leave();
             BroadcastRunEnded(returnedToInn: true, IsLan
                 ? $"{names} 的场景或角色在 {EnterTimeoutSeconds:F0} 秒内未就绪，请确认队友已进场并重新准备。"
@@ -261,19 +262,20 @@ public sealed partial class MultiplayerManager
             LobbyChanged?.Invoke();
         }
 
-        if ((directRoomGuest || projectRelayRoom && !IsHost) && everHeardFromHost && disconnectedSinceMs is { } lost && NowMs - lost > PeerStaleTimeoutMs)
+        if ((directRoomGuest || projectRelayRoom && !IsHost) && everHeardFromHost && disconnectedSinceMs is { } lost && NowMs - lost > (IsLan ? SeatRecoveryMs : PeerStaleTimeoutMs))
         {
             if (Plugin.Game.World.Map.IsInInstance) LeavePeerStay();
             LeaveSessionInternal(notifyOthers: false);
-            SessionEndReason = Moniqi.Control.Protocol.PracticeFault.Disconnect.WithDetail("已与房主断开连接。请确认房间仍然开放，再粘贴小队密钥重连。");
+            SessionEndReason = Moniqi.Control.Protocol.PracticeFault.ReconnectTimeout.Message;
             LobbyChanged?.Invoke();
             return;
         }
         // A virtual adapter can lose its route without closing the TCP socket.
         // Retry while the host still holds our seat, including a one-way loss.
-        if (IsLan && !IsHost && everHeardFromHost && peerRunStarted && !peerRunStartPending &&
+        if (IsLan && !IsHost && everHeardFromHost &&
             relay is LanRoomConnection { IsConnected: true } stalled &&
-            (SecondsSinceHostMessage > 3 || peerStatuses.GetValueOrDefault(MyPeerId)?.SecondsSinceLastSeen > 3))
+            (SecondsSinceHostMessage > (peerRunStarted ? 3 : 5) ||
+             peerStatuses.GetValueOrDefault(MyPeerId)?.SecondsSinceLastSeen > (peerRunStarted ? 3 : 5)))
         {
             peerStatuses.Remove(MyPeerId);
             HandleDisconnect(stalled, new TimeoutException("LAN heartbeat interrupted."));
@@ -317,6 +319,11 @@ public sealed partial class MultiplayerManager
         {
             restoringPull = Session.PullId;
             restoringTime = 0;
+        }
+        if (Session.ClaimedBy.Values.Any(WaitingForSeat))
+        {
+            SetRoomClockHold(true);
+            return false;
         }
         if (Plugin.Game.World.Party.ResumeHostSeats(Session.PullId, elapsed))
         {
@@ -391,8 +398,8 @@ public sealed partial class MultiplayerManager
             DiagnosticLog.Warn($"[Multiplayer] Lost contact with the host (no message in {SecondsSinceHostMessage:F1}s, threshold {PeerStaleTimeoutMs / 1000}s) -- leaving.");
             if (running && Plugin.Game.World.Map.IsInInstance) LeavePeerStay();
             var room = projectRelayRoom || directRoomGuest;
-            LeaveSession();
-            SessionEndReason = room ? Moniqi.Control.Protocol.PracticeFault.Disconnect.Message : "Lost contact with the host.";
+            LeaveSessionInternal(notifyOthers: !IsLan);
+            SessionEndReason = room ? Moniqi.Control.Protocol.PracticeFault.ReconnectTimeout.Message : "Lost contact with the host.";
             LobbyChanged?.Invoke();
             return false;
         }

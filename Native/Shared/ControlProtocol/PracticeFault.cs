@@ -47,7 +47,7 @@ namespace Moniqi.Control.Protocol
         public static readonly PracticeFault CommandTimeout = new("P211", "等待练习操作完成超时", "请查看游戏内载入、职业和队伍状态，确认结果前不要重复提交。");
         public static readonly PracticeFault Native = new("P212", "游戏状态同步失败", "请暂停操作，确认角色及场地恢复正常。持续异常时退出练习并重启客户端。");
 
-        public static readonly PracticeFault PipeOpen = new("C101", "无法连接练习插件", "确认已在对应登录环境启用塔塔露帮手，选择正确的游戏进程后重新连接。");
+        public static readonly PracticeFault PipeOpen = new("C101", "无法连接练习插件", "确认已在对应登录环境启用练习插件，选择正确的游戏进程后重新连接。");
         public static readonly PracticeFault PipeLost = new("C102", "与练习插件的连接已中断", "确认游戏仍在运行，等待插件重载完成后重新连接。");
         public static readonly PracticeFault PipeTimeout = new("C103", "等待插件响应超时", "检查游戏是否仍在载入、插件是否已启用，稍后重新连接。");
         public static readonly PracticeFault PipeOwner = new("C104", "连接与所选游戏进程不符", "请重新选择对应的游戏进程，并确认没有其他窗口占用连接。");
@@ -89,7 +89,8 @@ namespace Moniqi.Control.Protocol
         public static readonly PracticeFault Cleanup = new("R109", "未能确认临时映射已移除", "请在路由器中检查并关闭本房间遗留的 Moniqi 规则。");
         public static readonly PracticeFault Address6 = new("R110", "所选 IPv6 地址不可用", "请重新检测本机地址。地址变更时，请在本轮结束后重新建房。");
         public static readonly PracticeFault RoomStart = new("R111", "房间开场检查未通过", "核对插件版本和站位，确认所有队员均在旅馆且已就绪。");
-        public static readonly PracticeFault Disconnect = new("R112", "房间连接中断", "请检查房主状态和网络，等待自动重连。房间已关闭时请使用新密钥。");
+        public static readonly PracticeFault Disconnect = new("R112", "房间连接暂时中断，正在自动重连", "请保持房间开启，检查联机网络。重连期间无需重新建房。");
+        public static readonly PracticeFault ReconnectTimeout = new("R115", "自动重连超时", "请确认与房主在同一联机网络，并用当前小队密钥重新加入。房间已重建时请索取新密钥。");
         public static readonly PracticeFault Refused = new("R113", "房间拒绝了连接", "请确认房间仍开放、有空位且允许加入，再向房主索取当前小队密钥。");
         public static readonly PracticeFault Relay = new("R114", "暂时连不上房间服务", "请检查网络并稍后重试，或请房主在高级选项中使用直连。");
 
@@ -118,7 +119,7 @@ namespace Moniqi.Control.Protocol
         public string Report(DiagnosticSnapshot incident, string? consoleVersion, string? pluginVersion,
             string? framework, string? pluginBuildId)
         {
-            var report = new StringBuilder("塔塔露帮手 · 错误报告").AppendLine().AppendLine(Summary);
+            var report = new StringBuilder(consoleVersion == null ? "一休尼乐队小帮手 · 错误报告" : "塔塔露帮手 · 错误报告").AppendLine().AppendLine(Summary);
             if (incident.utcTicks > 0 && incident.utcTicks <= DateTime.MaxValue.Ticks)
                 report.AppendLine("时间  " + new DateTime(incident.utcTicks, DateTimeKind.Utc).ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture));
             if (Version.TryParse(consoleVersion, out var desktop)) report.AppendLine("控制台  " + desktop);

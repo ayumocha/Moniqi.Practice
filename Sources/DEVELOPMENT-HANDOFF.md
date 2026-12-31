@@ -10,6 +10,54 @@
 
 ## 1. Local CN field review and frozen builds (2026-12-26 JST)
 
+### Isshoni Band Helper 0.2.1.0 (2026-12-31 CST, isshoni-v0.2.1)
+
+The release includes the direct-room, raise, P1 trap and AI continuity changes detailed in the following candidate section. The ACT receiver version matches the plugin. Its protocol is unchanged.
+
+The frozen release under `Builds/Isshoni-021/` was rechecked after testing. Separate TRX files under `verified/<group>/report.trx` contain 1,135 distinct test IDs, 1,135 passed, 0 failed and 0 skipped. The exact seven filters and counts in the 0.2.0.0 local room recovery section below apply unchanged (lan 27, network 671, recovery 131, p1 23, drill 8, protect 65, unfiltered ControlBridgeTests 162). The additional act group used `FullyQualifiedName~IsshoniActTests|FullyQualifiedName~IsshoniTests.` (48 passed). This is a scoped regression. A full encounter core run and a live cross-PC practice session remain outside this evidence.
+
+| Frozen artifact | SHA-256 |
+| --- | --- |
+| source.sha256 | 03050DBC8D6A23555D0255B9B019091B5C5420B7038E1D92640999F9BC9730E1 |
+| binaries.sha256 | 52E625D0ADFF239E1125CABE35FE498DF1505E90D841D6262158518D6092171B |
+| IsshoniBandHelper.dll | 3E53D9BE2AF500C13770D277E2848F18BD87DB4BB8655EFAF3D8B80FC6844A0A |
+| Isshoni.ACT.dll | 205B6E71A7023AA5393D3182BDB286AFB33277DE3B94C923D496D63F0FA200CB |
+| AnoMech.Tests.dll | 195D9022BB40A275347EB85A813B12510553D31E020E1CF7BE5C50DEE20EF6CE |
+| ControlBridgeTests.dll | A681A3AAC8B67BB63A97F7A1E37AC2C12F4D945737D80DE26B449A148781B443 |
+
+The local development plugin was reloaded after the inn transition completed and the old room closed. The running and on-disk MVID matched `8506b7db-8209-4420-bc44-c9ff1bfed81c`. PracticeMarkers skipped native hotbar writes because the indexed hotbar was unavailable or ambiguous. The running ACT instance was left intact.
+
+### Isshoni Band Helper 0.2.0.0 (2026-12-31 CST, local room recovery candidate)
+
+Scope covers managed direct rooms and shared combat recovery. This working tree is separate from the published build. No client load, live input, deployment, GitHub push or release took place. The host-side logs were read from the installed build.
+
+- A lost direct seat suspends the host combat clock while the transport continues. The active seat expires after 20 seconds of silence, sampled on the next heartbeat. A confirmed departure or expiry releases the seat and returns the remaining players to room setup on the same map. Entry abort, stage timeout and excessive backlog use the same in-place reset. This does not migrate a lost host. R112 describes a retry, R115 describes a timeout. The standalone error report uses the Isshoni product name.
+- A nonterminal failure still drives party combat. In the host trace at 21:58:53 CST, early contact with a P1 gravity puddle recorded a failure. Protection prevented the lethal consequences but the old party combat gate suppressed all subsequent AI rotations. Frozen and completed sessions still stop.
+- The 21:44:28 CST accepted raise had a 2.5 second delay. At 21:44:30.852 the old first trap selection applied five seconds of 5078 to the dead MT. The stale-life guard rejected the raise at 21:44:31.291. Initial assignments now prefer the planned living role with a deterministic same-group fallback. Later passes require a qualifying hit and the original holder life. Fallback order is a simulator policy without a retail targeting guarantee. [REMOVED] The speculative black overlay on acceptance. Confirmed rise playback and stale life checks remain.
+- The prior frozen binaries reproduced the same eleven failures in a 15-case comparison. Seven fixture mismatches covered the engine exception subtype, zone cleanup after an observer failure and per-seat practice protection. Four protection checks covered unowned status 418, actual owner checks before shields and explicit bypass. Test fixtures now exercise the room toggle and require a visible cleanup error even when the zone is released. A bypass test also verifies the actual HP delta.
+
+#### Scoped offline evidence
+
+Frozen inputs under `Builds/Isshoni-RoomFix/` at base `fcae788c224bf7ec238e19086666a3eba2399cf8`. The source manifest includes working tree edits. The only later change within its scope was the presentation note in `Sources/Combat/RESURRECTION-BRIDGE.md`. All tested source code and binaries matched the freeze after verification.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| source.sha256 | 2DCDF16825C746BCC6A6C89EC54E1827BAD2702FCB82E1E5884D46FA6F9A23DD |
+| binaries.sha256 | 121514FB010B5623DE48C8F1A0827E02C7589E86735B1D9FDCB8AC8E2AD030B9 |
+| qa/bin/AnoMech.Tests/release/IsshoniBandHelper.dll | 190F7B2A1C38311663E4FF94ADC1A9481DDC6302D868377C435C5FDFD6688B14 |
+| qa/bin/AnoMech.Tests/release/AnoMech.Tests.dll | 855374E5480A4ADFAF760C96F656BB56A63942523BC0C4A58CE50FF7B8090E5E |
+| extra/bin/ControlBridgeTests/release/ControlBridgeTests.dll | CF16AEA35CA73A86631D9BC1105DE31206E7837ABBA271F722BA8B34BDB25B88 |
+
+The previously authorized parallel runs used separate test copies, temporary directories and TRX files with `NUnit.NumberOfTestWorkers=0`. The seven reports under `verified/<group>/report.trx` contain 1,087 distinct test IDs, all passed with zero failures and zero skips. The control bridge ran without a filter. The remaining VSTest filters are reproduced below. This is a scoped regression, without a full encounter core run or a live two-PC field check.
+
+- lan (27 passed)  `FullyQualifiedName~LanSceneTests`
+- network (671 passed)  `(FullyQualifiedName~AnoMech.Tests.LanRoomTests.|FullyQualifiedName~AnoMech.Tests.EightSeatRoomRecoveryTests.|FullyQualifiedName~AnoMech.Tests.RoomClockTests.|FullyQualifiedName~AnoMech.Tests.RunReportWireTests.|FullyQualifiedName~AnoMech.Tests.SessionStreamTests.|FullyQualifiedName~AnoMech.Tests.LobbyPrivacyAndReadiness45Tests.|FullyQualifiedName~AnoMech.Tests.LanKeyTests.|FullyQualifiedName~AnoMech.Tests.LanMotionTests.|FullyQualifiedName~AnoMech.Tests.RoomPrivacyTests.|FullyQualifiedName~PeerShieldOwnershipTests.|FullyQualifiedName~AnoMech.Tests.RoomPortMappingTests.|FullyQualifiedName~AnoMech.Tests.RoomIPv6Tests.|FullyQualifiedName~AnoMech.Tests.ProtocolTests.|FullyQualifiedName~RoomPrivacyTests.)&FullyQualifiedName!~Umad|FullyQualifiedName~HostRoomTests|FullyQualifiedName~DesktopRoomTests|FullyQualifiedName~RoomOverlayTests|FullyQualifiedName~RoomLobbyViewTests|FullyQualifiedName~ProjectRoomDutyTests`
+- recovery (131 passed)  `FullyQualifiedName~Resurrection|FullyQualifiedName~AnoMech.Tests.RoomRecoveryTests.|FullyQualifiedName~EightSeatRoomSyncTests|FullyQualifiedName~IsshoniRoundTests|FullyQualifiedName~PracticeProtectionTests`
+- p1 (23 passed)  `FullyQualifiedName~UmadBirdPfFullTests.P1Trap|FullyQualifiedName~UmadBirdPfFullTests.P1FullBirdPfSurvivesAllMechanics|FullyQualifiedName~UmadP1TeleTrouncingScenarioTests`
+- drill (8 passed)  `FullyQualifiedName~UmadBirdPfFullTests.P1FullBirdPfAiPassesUnderGodMode|FullyQualifiedName~P1DrillSliceCompletesCleanlyAndEmits3DVisuals`
+- protect (65 passed)  `FullyQualifiedName~CombatAutoStopTests|FullyQualifiedName~CombatIncomingBatchTests|FullyQualifiedName~UmadExitTests|FullyQualifiedName~CombatDeathProtectionBridgeTests|FullyQualifiedName~CombatHallowedGroundBridgeTests|FullyQualifiedName~CombatHolmgangBridgeTests`
+- bridge (162 passed)
+
 ### Isshoni Band Helper 0.2.0.0 (2026-12-31 CST, Dancing Mad and multiplayer repair)
 
 #### Release channel (2026-12-31)

@@ -178,7 +178,7 @@ public sealed partial class CombatResolutionService
                     if (targetPlan.DeathProtection?.Immune!=true && targetPlan.Shield != null && transport is ICombatShieldTransport shields &&
                         !shields.ConsumeShield(request.ExecutionId, targetPlan.Shield, out reason))
                     { outcomes[i] = TargetResult(targetPlan, (byte)i, "partial", "Response queued, but exact shield consumption did not confirm: " + reason, true, sequence); continue; }
-                    applied = targetPlan.DeathProtection is{} death?((ICombatDeathProtectionTransport)transport).ApplyDeathDamage(request.Source,request.ActionId,request.ExecutionId,death):transport.ApplyDamage(request.Source, target.Token, targetPlan.Amount, request.ActionId, request.ExecutionId);
+                    applied = targetPlan.DeathProtection is{} death?((ICombatDeathProtectionTransport)transport).ApplyDeathDamage(request.Source,request.ActionId,request.ExecutionId,death):ApplyIncoming(transport, targetPlan.Request, target.Token, targetPlan.Amount);
                     var expectedDelta = target.PracticeProtected ? 0 : targetPlan.DeathProtection?.AppliedDamage ?? target.BoundedDamage(targetPlan.Amount);
                     var expectedHealth = target.Health - expectedDelta;
                     if (!transport.TryRead(target.Token, out var updated, out reason) || updated == null ||

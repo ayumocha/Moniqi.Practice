@@ -610,11 +610,15 @@ public abstract class SimCharacter : ISimObject, IPositioned
     }
 
     public uint ApplyDamage(uint amount, uint actionId, string? explanation = null, SimCharacter? source = null, Guid? executionId = null)
+        => ApplyIncomingDamage(amount, actionId, explanation, source, executionId, bypassRevival: false);
+
+    internal uint ApplyIncomingDamage(uint amount, uint actionId, string? explanation, SimCharacter? source,
+        Guid? executionId, bool bypassRevival)
     {
         var world = Plugin.Game?.World;
         bool Owned(SimCharacter actor) => world != null && (world.Party.AllMembers().Any(a => ReferenceEquals(a, actor)) || world.Children.Any(a => ReferenceEquals(a, actor)));
         if (world?.Map.IsInInstance != true || !Owned(this) || Dead || Proxy is not { Exists: true } chara ||
-            PracticeProtected || ResurrectionActionLocked) return 0;
+            PracticeProtected || !bypassRevival && ResurrectionActionLocked) return 0;
         if (source != null && (!Owned(source) || source.Proxy is not { Exists: true })) return 0;
         var before = chara.Health;
         var floor = this is SimEnemy { HealthFloor: var held } ? Math.Min(before, held) : 0u;
@@ -737,7 +741,6 @@ public abstract class SimCharacter : ISimObject, IPositioned
     internal SimStatus? ResurrectionProtection { get; set; }
     internal double RemoteResurrectionProtectionUntil { get; set; }
     internal bool ResurrectionActionLocked => !Dead && (ResurrectionProtection is { IsActive: true } ||
-        statusList.Exists(static s => s.IsActive && s.StatusId == 418) ||
         RemoteResurrectionProtectionUntil > 0 && Plugin.Game?.World.Events.CombatElapsed < RemoteResurrectionProtectionUntil);
     public bool ActionsLocked => ResurrectionActionLocked || !PracticeProtected && AnyActiveStatusRow(row => row.LockActions || row.LockControl);
 

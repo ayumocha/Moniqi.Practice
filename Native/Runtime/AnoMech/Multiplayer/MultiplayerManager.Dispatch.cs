@@ -130,6 +130,7 @@ public sealed partial class MultiplayerManager
         else
         {
             DiagnosticLog.Info("[Multiplayer] Disconnected (no failure reported -- socket just closed).");
+            if (directRoomGuest || projectRelayRoom || Embedded.IsRunning) ConnectionError = PracticeFault.Disconnect.Message;
         }
         LobbyChanged?.Invoke();
         BeginReconnect();
@@ -217,6 +218,7 @@ public sealed partial class MultiplayerManager
         if (!IsHost && isFromHost)
         {
             lastHostMessageMs = NowMs;
+            if (IsLan) disconnectedSinceMs = null;
             if (!projectRelayRoom && !IsLan) everHeardFromHost = true;
         }
 
@@ -511,6 +513,8 @@ public sealed partial class MultiplayerManager
                 var who = Session.NameOf(abort.PeerId);
                 var reason = $"{who} couldn't start: {NetGuard.Clean(abort.Reason)}";
                 DiagnosticLog.Warn($"[Multiplayer] {reason} -- ending the run for everyone.");
+                if (IsLan && Session.RoleOf(abort.PeerId) == null) break;
+                if (RecoverPracticeRoom("队员未能完成进场，已取消本轮。请核对站位和职业后重新准备。")) break;
                 if (Plugin.Game.World.Map.IsInInstance) Plugin.Game.Leave();
                 BroadcastRunEnded(returnedToInn: true, reason);
                 break;

@@ -41,8 +41,8 @@ public sealed class UmadP1GravenImage2State
     public bool Cleave1EastUnsafe { get; }
     public bool Cleave2EastUnsafe { get; }
 
-    public PartyRole Trap2Support { get; }
-    public PartyRole Trap2Dps { get; }
+    public PartyRole Trap2Support { get; internal set; }
+    public PartyRole Trap2Dps { get; internal set; }
 
     private readonly List<Vector2> r1GravityDrops = [];
     private readonly List<Vector2> r2GravityDrops = [];

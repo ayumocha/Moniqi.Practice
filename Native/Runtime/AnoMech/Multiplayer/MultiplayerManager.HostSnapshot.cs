@@ -297,12 +297,17 @@ public sealed partial class MultiplayerManager
         {
             if (peerId == MyPeerId) continue;
             var stale = IsPeerStale(peerId);
+            if (running && stale && IsLan && Plugin.Game.ManualPulls &&
+                NowMs - peerLastSeenMs[peerId] >= SeatRecoveryMs)
+            {
+                RemovePeer(peerId, timedOut: true);
+                return;
+            }
             if (stale && warnedStalePeers.Add(peerId))
             {
                 DiagnosticLog.Warn($"[Multiplayer] {Session.NameOf(peerId)} ({role}) hasn't reported in over {PeerStaleTimeoutMs / 1000}s -- likely disconnected.");
-                // Ends the run but keeps the role claim: staleness may be a blip, and their
-                // client is already reconnecting.
-                if (running && Plugin.Game.World.Map.IsInInstance)
+                // Direct practice keeps the same pull during the reconnect window.
+                if (running && !(IsLan && Plugin.Game.ManualPulls) && Plugin.Game.World.Map.IsInInstance)
                 {
                     Plugin.BandSession?.MarkDisconnected();
                     DiagnosticLog.Info($"[Multiplayer] Ending the run because {Session.NameOf(peerId)} went stale mid-fight.");
@@ -335,6 +340,7 @@ public sealed partial class MultiplayerManager
             if (peerId == MyPeerId || IsPeerStale(peerId) || PingsBehindMs(peerId) <= MaxBehindMs) continue;
             var reason = $"{Session.NameOf(peerId)} fell more than {MaxBehindMs / 1000} seconds behind";
             DiagnosticLog.Warn($"[Multiplayer] {reason} -- ending the run for everyone.");
+            if (RecoverPracticeRoom("队员同步落后超过 10 秒，本轮结束。请待连接稳定后在场内重新准备。")) return;
             Plugin.Game.Leave();
             BroadcastRunEnded(returnedToInn: true, reason);
             return;

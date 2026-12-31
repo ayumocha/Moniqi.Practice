@@ -60,8 +60,8 @@ public sealed class UmadP1TeleTrouncingState
     // Confetti passes a stack marker across 3 waves starting well before Tele-trouncing; the
     // earlier waves' scenarios don't exist yet, so simplified to one Support and one DPS holder
     // (the far spot), everyone else in that category spreading (the near spot).
-    public PartyRole ConfettiStackSupport { get; }
-    public PartyRole ConfettiStackDps { get; }
+    public PartyRole ConfettiStackSupport { get; internal set; }
+    public PartyRole ConfettiStackDps { get; internal set; }
 
     // Each role's two directions; for a matching role both entries are identical.
     public IReadOnlyDictionary<PartyRole, (TelePortentDirection First, TelePortentDirection Second)> Debuffs { get; }

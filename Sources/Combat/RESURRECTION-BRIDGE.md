@@ -35,7 +35,7 @@ The existing DSR and FRU White Mage and Scholar controllers may offer a raise to
 
 The spell release uses the fallen recipient as the animation target and impact position. The single action packet carries the original marker and target-side status 148 for feedback. This cue does not apply a persistent status to the body. The destination for recovery remains the caster position captured at application. The client release timelines are 454 (WHM), 518 (SCH and SMN), 3866 (AST), 5167 (RDM) and 8301 (SGE).
 
-Only the accepting player sees the plugin fade. It begins one second before scheduled recovery, reaches black over 480 ms and clears over 280 ms once the player is alive. Life cleanup, loss of the room connection or a 4.5 second wall-clock limit removes the overlay. These timings are practice settings pending frame comparison. After restoration succeeds, the authority plays timeline 77 (`normal/revive`) once through the shared actor playback path. The installed client supplies the rise animation, effects and sound cue. Declining or expiring an offer does not trigger the fade or rise.
+**2026-12-31 CST · [REMOVED] Predictive blackout on acceptance.** Local and remote recipients keep their view while the host rechecks the original life. After restoration succeeds, the authority plays timeline 77 (`normal/revive`) once through the shared actor playback path. The installed client supplies the rise animation, effects and sound cue. A decline, expiry or stale offer cannot start the rise. Only the owned status or a confirmed remote protection window can lock actions. An unrelated status row with ID 418 alone cannot lock the user out.
 
 ## Recovery and protection
 

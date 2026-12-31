@@ -263,7 +263,7 @@ public sealed class CombatResurrectionBridgeTests
  {Raise();NpcCombatPresets.TryGet(21,out var p);var projected=owned.ProjectResurrectionAttributes(target,p!.Profile,out var percent);Assert.That(percent,Is.EqualTo(75));Assert.That(projected.MainStat,Is.EqualTo(p.Profile.MainStat*75/100));var normal=DirectCombatCalculator.Calculate(new(DirectFormula.PhysicalDamage,200,p.Profile));var weak=DirectCombatCalculator.Calculate(new(DirectFormula.PhysicalDamage,200,projected));Assert.That(weak.Amount,Is.Not.EqualTo((uint)(normal.Amount*.75m)),"Main attribute penalty is not a flat damage multiplier");Assert.That(Native.MaxHealth,Is.EqualTo(100003));Step(101);Assert.That(Native.Statuses.Keys.Any(k=>k.StatusId is 43 or 44 or 418),Is.False);Assert.That(Native.EffectLease.Active,Is.False);Assert.That(owned.ProjectResurrectionAttributes(target,p.Profile,out percent),Is.EqualTo(p.Profile));}
  [Test]public void RepeatedDeathUsesExplicitBrinkReferenceAndLeaveStillRestoresFullBaseline()
  {Raise();corpse.OnKilled(false);var m=Model(40,caster);Assert.That(m.Press("EGEIRO","again",[target],true,true,[target]),Is.True);m.CompleteInput("again");Step(12);Assert.That(raises.Last().WeaknessStatusId,Is.EqualTo(44));NpcCombatPresets.TryGet(21,out var p);owned.ProjectResurrectionAttributes(target,p!.Profile,out var percent);Assert.That(percent,Is.EqualTo(50));var n=Native;game.Leave();fake.Frame(.1f,game.Tick);Assert.That(game.Zone,Is.Null);Assert.That(n.Health,Is.EqualTo(n.MaxHealth));Assert.That(n.Mana,Is.EqualTo(n.MaxMana));Assert.That(n.Statuses,Is.Empty);Assert.That(n.EffectLease.Active,Is.False);}
- [Test]public void PostConfirmationObserverFailureRetainsMutationOwnershipAndCannotFakeLeave()
+ [Test]public void PostConfirmationObserverFailureReportsUncertainOwnershipButStillRestoresTheZone()
  {
   owned.ResurrectionConfirmed+=_=>throw new InvalidOperationException("Explicit source-resource consumer failure after actual native confirmation");
   AssertDelayedNpcFailure("consumer failure");
@@ -273,7 +273,9 @@ public sealed class CombatResurrectionBridgeTests
   Assert.That(owned.ResurrectionCurrent(raises.Single()),Is.False);
   game.Leave();
   Assert.Throws<InvalidOperationException>(()=>fake.Frame(.1f,game.Tick));
-  Assert.That(game.Zone,Is.Not.Null);
+  // ExitInstance always releases the zone, even if an ownership observer fails.
+  Assert.That(game.Zone,Is.Null);
+  Assert.That(owned.ResurrectionOwnershipPending(target),Is.True);
  }
 
  private void AssertDelayedNpcFailure(string failure)
@@ -339,7 +341,13 @@ public sealed class CombatResurrectionBridgeTests
   hit.ApplyHealth(before,100,Guid.NewGuid(),boss,out var effective);
   Assert.That(effective,Is.Zero);
   Assert.That(Native.Health,Is.EqualTo(before));
-  Assert.That(new ConfirmedEnemyDamage(game.World,boss,corpse,3500,DamageKind.Magic,admitTankProtection:false).Immune,Is.False);
+  var bypass = new ConfirmedEnemyDamage(game.World,boss,corpse,3500,DamageKind.Magic,admitTankProtection:false);
+  Assert.That(bypass.Immune, Is.False);
+  Assert.That(bypass.Prepare(), Is.True);
+  Assert.That(bypass.ApplyHealth(before, 100, Guid.NewGuid(), boss, out var actual), Is.EqualTo(3500));
+  Assert.That(actual, Is.EqualTo(3500));
+  Assert.That(Native.Health, Is.EqualTo(before - 3500));
+  Assert.That(corpse.ResurrectionActionLocked, Is.True);
   Step(5.1);
   Assert.That(new ConfirmedEnemyDamage(game.World,boss,corpse,3500,DamageKind.Magic).Immune,Is.False);
  }

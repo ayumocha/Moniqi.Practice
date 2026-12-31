@@ -3,7 +3,6 @@ using System;
 using AnoMech.Core.Game;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
-using Dalamud.Bindings.ImGui;
 
 namespace AnoMech.Core.Combat;
 
@@ -44,43 +43,5 @@ internal static class ResurrectionPresentation
             });
         }
         catch (Exception e) { DiagnosticLog.Warn($"[Resurrection] Rise playback failed: {e.Message}"); }
-    }
-
-    internal static void BeginFade(SimPlayer player, Func<float> clock, float riseAt, Func<bool>? connected = null)
-    {
-        try
-        {
-            var ui = Plugin.PluginInterface?.UiBuilder;
-            if (ui == null || !player.Dead) return;
-            var death = player.LifeRevision;
-            var deadline = Environment.TickCount64 + 4500;
-            long? reveal = null;
-            var key = new object();
-            void End()
-            {
-                player.UnregisterLifeCleanup(key);
-                ui.Draw -= Draw;
-            }
-            void Draw()
-            {
-                try
-                {
-                    var now = Environment.TickCount64;
-                    if (now >= deadline || !player.IsActive || connected?.Invoke() == false ||
-                        player.LifeRevision != death + (player.Dead ? 0 : 1)) { End(); return; }
-                    // Hold black across relocation only. On peers the actual rise follows host confirmation.
-                    if (!player.Dead) reveal ??= now;
-                    var alpha = reveal is long start ? 1f - (now - start) / 280f : (clock() - riseAt + 1f) / .48f;
-                    if (alpha <= 0f) { if (reveal != null) End(); return; }
-                    var view = ImGui.GetMainViewport();
-                    ImGui.GetForegroundDrawList().AddRectFilled(view.Pos, view.Pos + view.Size, (uint)(255 * MathF.Min(1, alpha)) << 24);
-                }
-                catch (Exception e) { End(); DiagnosticLog.Warn($"[Resurrection] Fade ended: {e.Message}"); }
-            }
-            player.RegisterLifeCleanup(key, End);
-            try { ui.Draw += Draw; }
-            catch { player.UnregisterLifeCleanup(key); throw; }
-        }
-        catch (Exception e) { DiagnosticLog.Warn($"[Resurrection] Fade unavailable: {e.Message}"); }
     }
 }

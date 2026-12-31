@@ -498,7 +498,10 @@ public sealed partial class Game : IDisposable
             PeerClockDelay -= hold;
         }
         Events.Tick(step);
-        if (Status is SessionStatus.Running or SessionStatus.RunningWithMistake) PartyCombat?.Tick();
+        // Failed records a mistake while the encounter is still live. The pause
+        // guard above stops a freeze, and CompletedFailed is the terminal state.
+        if (Status is SessionStatus.Running or SessionStatus.RunningWithMistake or SessionStatus.Failed)
+            PartyCombat?.Tick();
         World.Tick(step);
         run?.Tick(step);
         if (World.SimEvents.Meter.Finished) run?.Settle();
@@ -521,7 +524,7 @@ public sealed partial class Game : IDisposable
         if (target.Dead) return false;
         // Scripted lethal actions can bypass the numerical damage pipeline.
         // A peer still obeys a death that the host already confirmed.
-        if (!confirmed && !requiredSacrifice && target is SimCharacter { ResurrectionActionLocked: true }) return false;
+        if (!confirmed && !requiredSacrifice && target is SimCharacter { ResurrectionActionLocked: true, Health: > 0 }) return false;
         var protectedPractice = !confirmed && target is SimCharacter { PracticeProtected: true };
 
         if (protectedPractice)

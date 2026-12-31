@@ -303,12 +303,6 @@ public sealed partial class MultiplayerManager
         var choice = Volatile.Read(ref local.Choice);
         if (choice == 0 || !ResurrectionLink(m.Pull)) return;
         CloseLocalResurrection();
-        if (choice > 0)
-        {
-            var events = Plugin.Game.World.Events;
-            ResurrectionPresentation.BeginFade(local.Player, () => (float)events.CombatElapsed,
-                (float)events.CombatElapsed + CombatResurrectionRules.Embedded.Data.RiseSeconds, () => ResurrectionLink(m.Pull));
-        }
         _ = Send(new ClaimRoleMessage(MyPeerId, m.Role) { Pull = m.Pull, ResurrectionId = m.Id, AcceptResurrection = choice > 0 });
     }
 

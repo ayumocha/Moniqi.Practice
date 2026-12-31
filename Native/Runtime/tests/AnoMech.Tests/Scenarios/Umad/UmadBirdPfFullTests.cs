@@ -1032,6 +1032,48 @@ public sealed class UmadBirdPfFullTests
         }
     }
 
+    [Test]
+    public void P1TrapKeepsTheSeededMemberOnlyWhenEligible()
+    {
+        Assert.That(UmadP1FullScenario.SelectTrapRecipient(MainTank, _ => true), Is.EqualTo(MainTank));
+        Assert.That(UmadP1FullScenario.SelectTrapRecipient(MainTank, r => r == ShieldHealer || r == MeleeDpsA),
+            Is.EqualTo(ShieldHealer));
+        Assert.That(UmadP1FullScenario.SelectTrapRecipient(MainTank, r => r == MeleeDpsA), Is.Null);
+    }
+
+    [Test]
+    public void P1TrapCannotContaminateADeadTanksRevival()
+    {
+        var director = UmadPracticeDirector.Active;
+        var killed = false;
+        var observed = false;
+        var poisonedCorpse = false;
+        try
+        {
+            director.ResetAll();
+            director.Mode = UmadPracticeSelectionMode.Manual;
+            director.Manual.P1Gi1Trap1 = TriChoice.A;
+            var (_, summary) = ExecuteUmadStage(1, 101, 51, (game, now) =>
+            {
+                if (game.ActiveScenario is not UmadRun { ClockReady: true } run || now - run.StageStart < 45f) return;
+                var target = game.Player!;
+                if (!killed) killed = game.Kill(target, "pre-trap death", requiredSacrifice: true);
+                if (!killed) return;
+                poisonedCorpse |= target.HasStatus(StatusId.DoubleTroubleTrap);
+                observed |= target.Dead && game.World.Party.AllMembers().Any(m =>
+                    m.IsAlive() && m is ISimPartyMember pm && pm.Role is MainTank or OffTank or RegenHealer or ShieldHealer &&
+                    m.HasStatus(StatusId.DoubleTroubleTrap));
+            }, jobId: 19);
+            Assert.That(killed && observed, Is.True, summary);
+            Assert.That(poisonedCorpse, Is.False, summary);
+        }
+        finally
+        {
+            director.ResetAll();
+            director.Mode = UmadPracticeSelectionMode.Random;
+        }
+    }
+
     [TestCase(101)]
     [TestCase(102)]
     [TestCase(103)]

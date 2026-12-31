@@ -46,6 +46,22 @@ public sealed partial class MultiplayerManager
     internal bool AllConfirmed => !PracticeChecks || Session.ClaimedBy.Count > 0 &&
         Session.ClaimedBy.Values.All(Check.Ready.Contains);
     internal bool Missing(Guid peer) => peer != MyPeerId && IsPeerStale(peer);
+    private bool WaitingForSeat(Guid peer) => peer != MyPeerId &&
+        (IsPeerStale(peer) || IsHost && relay is LanRoomConnection lan && !lan.HasLink(peer));
+
+    internal string? RecoveryNotice
+    {
+        get
+        {
+            if (!IsLan || !running) return null;
+            if (!IsHost && disconnectedSinceMs != null) return "与房主的连接中断，正在自动重连，请保持联机网络开启。";
+            if (!Session.ClaimedBy.Values.Any(WaitingForSeat))
+                return Plugin.Game.RoomClockHeld ? "正在恢复队员状态，本轮已暂停，恢复后自动继续。" : null;
+            return Plugin.Game.RoomClockHeld
+                ? "队员掉线，本轮已暂停。重连后自动继续，超时则留在场内重新准备。"
+                : "队员连接中断，正在保留站位。重连超时后可在场内重新准备。";
+        }
+    }
     internal void EnablePracticeFlow() => PracticeChecks = true;
     private void RefreshCheck()
     {

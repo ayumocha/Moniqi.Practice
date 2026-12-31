@@ -12,7 +12,7 @@ public sealed partial class MultiplayerManager
         pendingEntered == null && hostRunParams != null && Plugin.Game.CanPull &&
         (!IsLan || Plugin.Game.World.Party.RoomSeatsPresent) &&
         ReferenceEquals(hostRunParams, Plugin.Game.Opening?.Parameters) &&
-        !Session.ClaimedBy.Values.Any(peer => peer != MyPeerId && IsPeerStale(peer));
+        !Session.ClaimedBy.Values.Any(WaitingForSeat);
 
     internal bool BeginCountdown(int seconds = PullCountdown.Seconds)
     {
@@ -45,14 +45,24 @@ public sealed partial class MultiplayerManager
 
     // Structural changes need a fresh roster and job models. End only the pull,
     // keep this instance and transport, and reuse normal readiness on re-entry.
-    internal bool ReopenSetup()
+    internal bool ReopenSetup() => CanReopenSetup && ResetRoomToSetup(null);
+
+    // A missing seat invalidates this pull, not the host's stay. This also covers
+    // a departure while the entry receipts or the opening countdown are pending.
+    private bool RecoverPracticeRoom(string reason)
     {
-        if (!CanReopenSetup) return false;
+        if (!IsLan || !IsHost || !running || returningToOpening || !Plugin.Game.ManualPulls) return false;
+        Plugin.BandSession?.MarkDisconnected();
+        return ResetRoomToSetup(reason);
+    }
+
+    private bool ResetRoomToSetup(string? reason)
+    {
         returningToOpening = true;
         try
         {
             Plugin.Game.ResetForPreparation();
-            BroadcastRunEnded(returnedToInn: false);
+            BroadcastRunEnded(returnedToInn: false, reason);
         }
         finally { returningToOpening = false; }
         return true;

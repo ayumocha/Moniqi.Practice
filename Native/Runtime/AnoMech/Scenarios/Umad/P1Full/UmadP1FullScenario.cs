@@ -224,8 +224,8 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
                 {
                     colossusProp?.PlayBeat(EObjAnimAppear.State, EObjAnimAppear.Bitmask);
                     var dur = MathF.Max(5f, ShiftedTime(Gi2Offset + 41.49f) - 2.35f);
-                    party.Get(state.Gi2.Trap2Support)?.AddStatus(Constants.StatusId.DoubleTroubleTrap, dur);
-                    party.Get(state.Gi2.Trap2Dps)?.AddStatus(Constants.StatusId.DoubleTroubleTrap, dur);
+                    AssignTrap(state.Gi2.Trap2Support, dur, role => state.Gi2.Trap2Support = role);
+                    AssignTrap(state.Gi2.Trap2Dps, dur, role => state.Gi2.Trap2Dps = role);
                 });
                 break;
             case UmadP1DrillSlice.Gi3All:
@@ -233,8 +233,8 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
                 {
                     colossusProp?.PlayBeat(EObjAnimAppear.State, EObjAnimAppear.Bitmask);
                     var dur = MathF.Max(5f, ShiftedTime(Gi3Offset + 22.78f) - 2.35f);
-                    party.Get(state.Gi3.ConfettiStackSupport)?.AddStatus(Constants.StatusId.DoubleTroubleTrap, dur);
-                    party.Get(state.Gi3.ConfettiStackDps)?.AddStatus(Constants.StatusId.DoubleTroubleTrap, dur);
+                    AssignTrap(state.Gi3.ConfettiStackSupport, dur, role => state.Gi3.ConfettiStackSupport = role);
+                    AssignTrap(state.Gi3.ConfettiStackDps, dur, role => state.Gi3.ConfettiStackDps = role);
                 });
                 break;
         }
@@ -525,8 +525,8 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
         At(44.22f, Gi1SpawnExplosionTowers);
         At(45.73f, () =>
         {
-            party.Get(s.Trap1Support)?.AddStatus(Constants.StatusId.DoubleTroubleTrap, 5.0f);
-            party.Get(s.Trap1Dps)?.AddStatus(Constants.StatusId.DoubleTroubleTrap, 5.0f);
+            AssignTrap(s.Trap1Support, 5.0f, role => s.Trap1Support = role);
+            AssignTrap(s.Trap1Dps, 5.0f, role => s.Trap1Dps = role);
         });
         At(47.20f, Gi1JudgeExplosionTowers);
 
@@ -543,8 +543,8 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
         });
         At(50.85f, () =>
         {
-            ResolveTrapStack(s.Trap1Support, state.Gi2.Trap2Support, 68.6f);
-            ResolveTrapStack(s.Trap1Dps, state.Gi2.Trap2Dps, 68.6f);
+            ResolveTrapStack(s.Trap1Support, state.Gi2.Trap2Support, 68.6f, role => state.Gi2.Trap2Support = role);
+            ResolveTrapStack(s.Trap1Dps, state.Gi2.Trap2Dps, 68.6f, role => state.Gi2.Trap2Dps = role);
         });
 
         At(58.91f, () => kefka?.Cast(UmadActions.LightOfJudgmentP1));
@@ -709,8 +709,8 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
         AtGi2(41.10f, Gi2ActivatePuddles);
         AtGi2(41.49f, () =>
         {
-            ResolveTrapStack(s.Trap2Support, state.Gi3.ConfettiStackSupport, 50.2f);
-            ResolveTrapStack(s.Trap2Dps, state.Gi3.ConfettiStackDps, 50.2f);
+            ResolveTrapStack(s.Trap2Support, state.Gi3.ConfettiStackSupport, 50.2f, role => state.Gi3.ConfettiStackSupport = role);
+            ResolveTrapStack(s.Trap2Dps, state.Gi3.ConfettiStackDps, 50.2f, role => state.Gi3.ConfettiStackDps = role);
         });
         AtGi2(45.80f, () => Gi2ResolveHeavyGravityWave(s.R2GravityDrops, r2Puddles));
         AtGi2(47.10f, () => DespawnPuddles(r2Puddles));
@@ -1310,16 +1310,59 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
         }
     }
 
-    private void ResolveTrapStack(PartyRole holderRole, PartyRole? nextHolderRole, float nextDuration)
+    // The status expires just before the hit. Remember the original life so
+    // raising the same role cannot restore a trap lost on death.
+    private readonly Dictionary<PartyRole, (SimCharacter Actor, long Life)> trapHolders = [];
+
+    internal static PartyRole? SelectTrapRecipient(PartyRole preferred, Func<PartyRole, bool> eligible)
     {
-        if (party.Get(holderRole) is not { } holder || !holder.IsAlive())
+        if (eligible(preferred)) return preferred;
+        var roles = UmadP1TeleTrouncingState.IsDps(preferred)
+            ? UmadP1GravenImage1State.DpsRoles : UmadP1GravenImage1State.SupportRoles;
+        foreach (var role in roles)
+            if (role != preferred && eligible(role)) return role;
+        return null;
+    }
+
+    private void AssignTrap(PartyRole preferred, float duration, Action<PartyRole> assign, EnemyActionContext? stack = null)
+    {
+        bool Eligible(PartyRole role)
+        {
+            if (party.Get(role) is not { } actor || !actor.IsAlive() || trapHolders.ContainsKey(role)) return false;
+            if (stack == null) return true;
+            return actor != stack.Target && !actor.ResurrectionActionLocked && stack.Outcomes.Any(hit => hit.Target == actor &&
+                !hit.Killed && !hit.Dodged && (hit.Damage != null || hit.ConfirmedDamage != null));
+        }
+        if (SelectTrapRecipient(preferred, Eligible) is not { } role || party.Get(role) is not { } member)
         {
             trapFailed = true;
             return;
         }
-        helpers.Cast(kefka, UmadActions.SharedTrap, holder);
-        if (nextHolderRole is { } next && nextDuration > 0f)
-            party.Get(next)?.AddStatus(Constants.StatusId.DoubleTroubleTrap, nextDuration);
+        assign(role);
+        member.AddStatus(Constants.StatusId.DoubleTroubleTrap, duration);
+        trapHolders[role] = (member, member.LifeRevision);
+    }
+
+    private sealed class PassTrap(UmadP1FullScenario phase, PartyRole preferred, float duration,
+        Action<PartyRole> assign) : IEnemyActionEffect
+    {
+        public void Apply(EnemyActionContext ctx, IReadOnlyList<SimCharacter> hits) =>
+            phase.AssignTrap(preferred, duration, assign, ctx);
+    }
+
+    private void ResolveTrapStack(PartyRole holderRole, PartyRole? nextHolderRole, float nextDuration,
+        Action<PartyRole>? assign = null)
+    {
+        if (!trapHolders.Remove(holderRole, out var saved) || party.Get(holderRole) is not { } holder ||
+            !holder.IsAlive() || holder != saved.Actor || holder.LifeRevision != saved.Life)
+        {
+            trapFailed = true;
+            return;
+        }
+        var action = UmadActions.SharedTrap;
+        if (nextHolderRole is { } next && assign != null)
+            action = action with { Effects = [.. action.Effects, new PassTrap(this, next, nextDuration, assign)] };
+        helpers.Cast(kefka, action, holder);
     }
 
     private static float ArrowHeading(TelePortentDirection dir) => dir switch

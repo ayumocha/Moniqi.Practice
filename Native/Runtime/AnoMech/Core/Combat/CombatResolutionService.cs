@@ -60,6 +60,14 @@ public sealed partial class CombatResolutionService(CombatActionCatalog catalog,
     private readonly Dictionary<(Guid World, Guid Source, long Generation, ushort Sequence), Guid> playerSequences = [];
     public const int MaximumExecutions = 16384;
 
+    private static uint ApplyIncoming(ICombatResolutionTransport receiver, CombatResolutionRequest request,
+        CombatActorToken target, uint amount) =>
+        request.Formula == CombatResolutionFormula.IncomingDamage &&
+        request.LethalProtection == CombatLethalProtectionApplicability.Bypass &&
+        receiver is OwnedWorldCombatTransport owned
+            ? owned.ApplyReviewedBypass(request.Source, target, amount, request.ActionId, request.ExecutionId)
+            : receiver.ApplyDamage(request.Source, target, amount, request.ActionId, request.ExecutionId);
+
     public CombatResolutionPlan? Prepare(CombatResolutionRequest request, out CombatResolutionResult result)
     {
         if (TryKnown(request, out result)) return null;
@@ -286,7 +294,7 @@ public sealed partial class CombatResolutionService(CombatActionCatalog catalog,
                 !shieldTransport.ConsumeShield(request.ExecutionId, plan.Shield, out reason))
                 return Finish(Result("partial", "Response emitted but exact shield consumption was not confirmed: " + reason, true, sequence));
             applied = plan.Kind == CombatEffectKind.Damage ? admission!=null?CombatDamageAdmission.Apply(transport,admission,plan.Amount,request.ExecutionId):
-                plan.DeathProtection is{} death?((ICombatDeathProtectionTransport)transport).ApplyDeathDamage(request.Source,request.ActionId,request.ExecutionId,death):transport.ApplyDamage(request.Source, target.Token, plan.Amount, request.ActionId, request.ExecutionId) : transport.ApplyHealing(target.Token, plan.Amount);
+                plan.DeathProtection is{} death?((ICombatDeathProtectionTransport)transport).ApplyDeathDamage(request.Source,request.ActionId,request.ExecutionId,death):ApplyIncoming(transport, request, target.Token, plan.Amount) : transport.ApplyHealing(target.Token, plan.Amount);
             if (!transport.TryRead(target.Token, out var updated, out reason) || updated == null) return Finish(Result("partial", "Response emitted but post-apply actor ownership was lost: " + reason, true, sequence, applied));
             var expectedDelta = plan.Kind == CombatEffectKind.Damage
                 ? target.PracticeProtected ? 0 : plan.DeathProtection?.AppliedDamage ?? target.BoundedDamage(plan.Amount)
@@ -380,8 +388,10 @@ public sealed partial class OwnedWorldCombatTransport(SimWorld world, Guid world
         try
         {
             var b = Get(token); var who = b.Actor; var proxy = b.Proxy;
+            // The owning transport must evaluate Transcendent against the actual incoming
+            // hit. Other bindings only observe its protection and cannot override it.
             actor = new(token, who is SimPlayer, who is ISimPartyMember, who is SimEnemy enemy && enemy.SpawnConfig.IsHostile,
-                !who.Dead && proxy.Health > 0, who is not SimEnemy npc || npc.Targetable, who.PracticeProtected || who.ResurrectionActionLocked,
+                !who.Dead && proxy.Health > 0, who is not SimEnemy npc || npc.Targetable, who.PracticeProtected || who.ResurrectionActionLocked && !ResurrectionImmune(token),
                 proxy.Health, proxy.MaxHealth, proxy.Position, proxy.Rotation, proxy.HitboxRadius)
                 { HealthFloor = who is SimEnemy bounded ? Math.Min(proxy.Health, bounded.HealthFloor) : 0,
                   TimersHeld = who.TimersHeld };
@@ -398,6 +408,14 @@ public sealed partial class OwnedWorldCombatTransport(SimWorld world, Guid world
         if (sequence != 0 && ForwardRoomPetAction != null) ObserveRoomPetAction(source, action);
         return sequence;
     }
+    internal uint ApplyReviewedBypass(CombatActorToken source, CombatActorToken target, uint amount, uint actionId, Guid execution)
+    {
+        var quote = QuoteDamage(source, target, actionId, CombatDamageCategory.Direct);
+        if (quote.Decision.State != CombatDamageAdmissionState.Allowed || !DamageQuoteCurrent(quote))
+            throw new InvalidOperationException("Incoming damage lost its source or recipient.");
+        return Get(target).Actor.ApplyIncomingDamage(amount, actionId, null, Get(source).Actor, execution, ResurrectionImmune(target));
+    }
+
     public uint ApplyDamage(CombatActorToken target, uint amount, uint actionId)
     {
         if(DamageAdmissionPolicy!=null)throw new InvalidOperationException("Encounter damage requires an explicit source-bound admission quote.");

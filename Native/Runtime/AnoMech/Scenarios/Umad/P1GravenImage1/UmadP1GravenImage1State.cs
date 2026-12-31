@@ -37,8 +37,8 @@ public sealed class UmadP1GravenImage1State
     public IReadOnlyList<PartyRole> LaserTargets { get; }
     public IReadOnlyList<PartyRole> TowerSoakers { get; }
 
-    public PartyRole Trap1Support { get; }
-    public PartyRole Trap1Dps { get; }
+    public PartyRole Trap1Support { get; internal set; }
+    public PartyRole Trap1Dps { get; internal set; }
 
     public bool Ice2DiagonalB { get; }
     public bool Ice2IsLie { get; }

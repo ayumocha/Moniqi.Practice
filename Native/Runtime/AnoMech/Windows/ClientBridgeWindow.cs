@@ -252,6 +252,7 @@ public sealed partial class ClientBridgeWindow : Window, IDisposable
             confirm = inRoom && (!owner || game.Zone == null) ? "leaveRoom" : "leave";
         }
         var busy = pending != null || controls.Busy;
+        if (inRoom && mp.RecoveryNotice is { } recoveryNotice) ImGui.TextWrapped(recoveryNotice);
         if (game.Zone == null || inRoom && !mp.IsRunning && mp.IsLan && game.ZoneReady &&
             game.Mode is SessionMode.Host or SessionMode.Peer)
         {

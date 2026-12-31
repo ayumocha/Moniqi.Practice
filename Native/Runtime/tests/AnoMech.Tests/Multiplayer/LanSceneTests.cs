@@ -255,7 +255,11 @@ public sealed class LanSceneTests
     [TestCase("umad.practice.1.1")]
     [TestCase("umad.p5")]
     [TestCase("umad.practice.3.3")]
-    public void RealLanSeatsCountdownThenReturnWithOneCopyPerBoss(string dutyId)
+    [TestCase("umad.practice.1.1", "leave")]
+    [TestCase("umad.practice.1.1", "timeout")]
+    [TestCase("umad.practice.1.1", "resume")]
+    [TestCase("umad.practice.1.1", "mistake")]
+    public void RealLanSeatsCountdownThenReturnWithOneCopyPerBoss(string dutyId, string? interruption = null)
     {
         using var scope = new TestClient.RoomScope();
         var clock = new TestRelay(633, _ => TestRelay.Perfect);
@@ -408,6 +412,69 @@ public sealed class LanSceneTests
             host.Do(() => Assert.That(h.BeginCountdown(5), Is.True));
             Until(() => guest.Game.ActiveScenario != null && guest.Game.Events.Elapsed >= 8 &&
                 (dutyId == "dragonsong.full" || p.PeerOwnsLocalCombat), "pull", 800);
+            if (interruption == "mistake")
+            {
+                var meter = host.Game.World.SimEvents.Meter.Act;
+                int Attacks() => meter.Read(null, 0)?.hits.Count(r =>
+                    r.seat >= 4 && r.action != 7 && r.amount > 0) ?? 0;
+                host.Do(() => host.Game.World.Fail("GI2 gravity puddle", freeze: true));
+                Assert.That(host.Game.Status, Is.EqualTo(SessionStatus.Failed));
+                Until(() => host.Game.Events.Elapsed >= 11, "pending actions settled");
+                var attacks = Attacks();
+                Until(() => Attacks() > attacks, "AI continues after protected mistake", 140);
+                Assert.That(host.Game.Status, Is.EqualTo(SessionStatus.Failed));
+                Assert.That(host.Game.Paused, Is.False);
+                return;
+            }
+            if (interruption != null)
+            {
+                var zone = host.Game.Zone;
+                var code = h.FullInvite;
+                var round = h.Session.PullId;
+                if (interruption == "leave")
+                {
+                    guest.Do(p.LeaveSession);
+                    Until(() => !h.IsRunning, "leave during combat");
+                }
+                else
+                {
+                    Listener(h).ModerateAsync("kick", guest.PeerId).GetAwaiter().GetResult();
+                    void HostOnly(int frames)
+                    {
+                        for (var i = 0; i < frames; i++)
+                        {
+                            clock.AdvanceTo(clock.Now + .05);
+                            host.Frame(.05f);
+                        }
+                    }
+                    HostOnly(190);
+                    Assert.That(h.Session.RoleOf(guest.PeerId), Is.EqualTo(guest.Seat));
+                    Assert.That(host.Game.RoomClockHeld, Is.True);
+                    var pausedAt = host.Game.Events.Elapsed;
+                    HostOnly(20);
+                    Assert.That(host.Game.Events.Elapsed, Is.EqualTo(pausedAt));
+                    host.Do(() => Assert.That(h.RecoveryNotice, Does.Contain("已暂停")));
+                    if (interruption == "resume")
+                    {
+                        Until(() => !host.Game.RoomClockHeld && p.IsConnected && !p.IsReconnecting &&
+                            guest.Game.ActiveScenario != null && host.Game.Events.Elapsed > pausedAt, "resume combat");
+                        Assert.That(h.Session.PullId, Is.EqualTo(round));
+                        Assert.That(p.Session.PullId, Is.EqualTo(round));
+                        Assert.That(h.Session.RoleOf(guest.PeerId), Is.EqualTo(guest.Seat));
+                        return;
+                    }
+                    HostOnly(250);
+                    Assert.That(h.RunEndReason, Does.Contain("重连超时"));
+                }
+                Assert.That(h.IsRunning || h.LobbyLocked || host.Game.RoomClockHeld, Is.False);
+                Assert.That(h.IsConnected && host.Game.ZoneReady && host.Game.World.Map.IsInInstance, Is.True);
+                Assert.That(host.Game.Zone, Is.SameAs(zone));
+                Assert.That(h.FullInvite, Is.EqualTo(code));
+                Assert.That(h.Session.RoleOf(guest.PeerId), Is.Null);
+                Assert.That(h.Session.RoleOf(host.PeerId), Is.EqualTo(host.Seat));
+                Assert.That(h.RunEndReason, Does.Contain("留在场内"));
+                return;
+            }
             if (dutyId.StartsWith("umad."))
             {
                 var live = (AnoMech.Scenarios.Umad.UmadRun)host.Game.ActiveScenario!;
@@ -604,6 +671,7 @@ public sealed class LanSceneTests
             }
             if (dutyId == "fru.full")
             {
+                host.Do(() => host.Game.World.Fail("nonterminal mistake before AI raise"));
                 var patient = host.Game.World.Party.Get(guest.Seat)!;
                 host.Do(() =>
                 {
@@ -1156,6 +1224,18 @@ public sealed class LanSceneTests
         }
     }
 
+    [Test]
+    public void RoomFaultReportSeparatesRetryFromTimeoutAndNamesStandalonePlugin()
+    {
+        var retry = Moniqi.Control.Protocol.PracticeFault.Disconnect;
+        var expired = Moniqi.Control.Protocol.PracticeFault.ReconnectTimeout;
+        var report = retry.Report(retry.Stamp(), null, "0.2.0.0", "soil", null);
+        Assert.That(report, Does.StartWith("一休尼乐队小帮手 · 错误报告"));
+        Assert.That(report, Does.Contain("正在自动重连"));
+        Assert.That(expired.Message, Does.Contain("重连超时"));
+        Assert.That(Moniqi.Control.Protocol.PracticeFault.Prefix(expired.Message), Is.SameAs(expired));
+    }
+
     [TestCase("leave")]
     [TestCase("kick")]
     [TestCase("crash")]
@@ -1313,6 +1393,19 @@ public sealed class LanSceneTests
                 Assert.That(Bosses(c).Select(b => b.BNpcBaseId), Is.EquivalentTo(Bosses(host).Select(b => b.BNpcBaseId)));
                 Assert.That(Bosses(c).All(b => c.Fake.BattleCharas.Find(b.EntityId)?.IsDrawObjectVisible == true), Is.True);
             }
+
+            var remaining = clients.Take(7).ToArray();
+            var key = h.FullInvite;
+            guests[^1].Do(guests[^1].Multiplayer.LeaveSession);
+            Until(() => remaining.All(c => !c.Multiplayer.IsRunning && !c.Multiplayer.LobbyLocked &&
+                c.Multiplayer.Session.ClaimedBy.Count == 7), "seven seats return to setup");
+            foreach (var c in remaining)
+            {
+                Assert.That(c.Multiplayer.IsConnected && c.Game.ZoneReady && c.Game.World.Map.IsInInstance, Is.True);
+                Assert.That(c.Multiplayer.MyClaimedRole, Is.EqualTo(c.Seat));
+                Assert.That(c.Multiplayer.RunEndReason, Does.Contain("留在场内"));
+            }
+            Assert.That(h.FullInvite, Is.EqualTo(key));
         }
         finally
         {

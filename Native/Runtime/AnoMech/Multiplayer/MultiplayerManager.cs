@@ -111,6 +111,7 @@ public sealed partial class MultiplayerManager : IDisposable
     // ---- Connection-quality tracking (runs in the lobby too) ---------------
     private const float PingIntervalSeconds = 2f;
     private const long PeerStaleTimeoutMs = 8000;
+    internal const long SeatRecoveryMs = 20_000;
     // Catches a mistyped/nonexistent code; the relay has no "session not found" at the
     // transport level. Counted from our first Hello: connecting can take longer, e.g. a bare
     // address dials wss:// before falling back to ws://.
@@ -813,7 +814,8 @@ public sealed partial class MultiplayerManager : IDisposable
         relay = client;
         reconnecting = false;
         ReconnectAttempt = 0;
-        disconnectedSinceMs = null;
+        // A socket alone does not prove the host can reply. Bound repeated half-open retries.
+        if (!IsLan || IsHost) disconnectedSinceMs = null;
         DiagnosticLog.Info("[Multiplayer] Reconnected to session.");
         lastHostMessageMs = NowMs;
         ConnectionError = null;
@@ -1051,7 +1053,7 @@ public sealed partial class MultiplayerManager : IDisposable
     }
 
     // Drops the peer from the roster entirely, unlike ApplyRelease.
-    private void RemovePeer(Guid peerId)
+    private void RemovePeer(Guid peerId, bool timedOut = false)
     {
         DropResurrectionOffer(peerId);
         var participated = Session.RoleOf(peerId) != null;
@@ -1078,8 +1080,9 @@ public sealed partial class MultiplayerManager : IDisposable
         peerStatuses.Remove(peerId);
         warnedStalePeers.Remove(peerId);
         CancelChangedLobbyCheck();
-        // A missing party member usually dooms the mechanic; Tick() broadcasts the end once
-        // ActiveScenario clears.
+        if (participated && RecoverPracticeRoom(timedOut
+                ? "队员重连超时，已释放站位。队伍留在场内，请确认阵容后重新准备。"
+                : "队员已离开，本轮结束。队伍留在场内，可等待补位或重新准备。")) return;
         if (running && (!IsLan || participated) && Plugin.Game.World.Map.IsInInstance)
         {
             Plugin.BandSession?.MarkDisconnected();

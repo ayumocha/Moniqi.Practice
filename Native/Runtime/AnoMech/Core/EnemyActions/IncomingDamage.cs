@@ -123,8 +123,8 @@ public static class IncomingDamage
         float seconds, IDutyNumbers numbers)
     {
         var active = target.ActiveStatusSnapshot.Where(s => s.RemainingTime > seconds).Select(s => s.StatusId).ToArray();
-        if (!hit.PiercesTankProtection && active.Any(id => Invulnerable.Contains(id) || GivesHpFloor(id)) ||
-            target.ResurrectionProtection is { IsActive: true } protection && protection.RemainingTime > seconds) return 0;
+        if (!hit.PiercesTankProtection && (active.Any(id => Invulnerable.Contains(id) || GivesHpFloor(id)) ||
+            target.ResurrectionProtection is { IsActive: true } protection && protection.RemainingTime > seconds)) return 0;
         var debuffs = caster.ActiveStatusSnapshot.Where(s => s.RemainingTime > seconds).Select(s => s.StatusId);
         var amount = hit.BeforeMitigation(target, 1, seconds);
         return MathF.Round(Through(target, active.Concat(debuffs), amount * numbers.HpScale(target) * (1 + Variance), kind, false, numbers));
@@ -166,7 +166,7 @@ public static class IncomingDamage
         beforeMitigation = null;
         var variance = (1f + (rng.NextSingle() * 2f - 1f) * Variance) * scale;
         var statuses = target.ActiveStatusSnapshot.Select(s => s.StatusId).ToList();
-        if (target.ResurrectionActionLocked || !hit.PiercesTankProtection && statuses.Any(id => Invulnerable.Contains(id))) return 0;
+        if (!hit.PiercesTankProtection && (target.ResurrectionActionLocked || statuses.Any(id => Invulnerable.Contains(id)))) return 0;
         var baseDamage = hit.BeforeMitigation(target, variance);
         // Use this roll, including shared damage and vulnerability. A legacy loss
         // sample cannot establish a pre-mitigation amount.

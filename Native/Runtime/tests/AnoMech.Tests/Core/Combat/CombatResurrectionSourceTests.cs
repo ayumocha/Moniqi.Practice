@@ -28,7 +28,8 @@ public sealed class CombatResurrectionSourceTests
  {
   using var engine=new EmbeddedJobEngine();
   engine.Dispatch(new{op="create",id="legacy",job="PLD",level,ownedParty=true,ownedResurrection=true});
-  Assert.Throws<InvalidOperationException>(()=>engine.Dispatch(new{op="sourceDeath",id="legacy",target="actor",revision=1}));
+  var error = Assert.Throws<EmbeddedJobEngine.RequestFailure>(() => engine.Dispatch(new { op = "sourceDeath", id = "legacy", target = "actor", revision = 1 }));
+  Assert.That(error!.Message, Does.Contain("Invalid owned source life transition"));
  }
  [TestCase("WHM","RAISE",125)][TestCase("SCH","RESURRECTION",173)][TestCase("AST","ASCEND",3603)][TestCase("SGE","EGEIRO",24287)][TestCase("SMN","RESURRECTION",173)][TestCase("RDM","VERRAISE",7523)]
  public void OwnedPayloadRetainsOriginalCastCostCooldownAndDistinctApplicationTiming(string job,string action,int nativeId)

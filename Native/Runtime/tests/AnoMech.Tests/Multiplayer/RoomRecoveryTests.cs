@@ -68,13 +68,14 @@ public sealed class RoomRecoveryTests
                 foreach (var bot in c.Game.World.Party.ActiveMembers().OfType<SimPartyNpc>()
                     .Where(b => b.Role != PartyRole.RegenHealer && PartyHealerRaise.RaiseId(b) != 0))
                     bot.AiEnabled = false;
-            c.Game.GodMode = false;
+            var protectedSeat = c.Multiplayer.MySeatProtected;
+            Assert.That(c.Multiplayer.SetMyProtection(false), Is.True);
             try
             {
                 var enemy = c.Game.World.Children.OfType<SimEnemy>().First(b => b.IsAlive() && b.Targetable);
                 Assert.That(target.ApplyDamage(target.Health * 8 / 10, 40000, source: enemy), Is.Positive);
             }
-            finally { c.Game.GodMode = true; }
+            finally { Assert.That(c.Multiplayer.SetMyProtection(protectedSeat), Is.True); }
             injury = target.Health;
         }));
         inputs.Add((25.05, 0, c =>
@@ -87,7 +88,8 @@ public sealed class RoomRecoveryTests
             if (guestHealer)
                 Assert.That(c.StreamTaken.Select(t => t.Message).OfType<PeerCombatResultMessage>()
                     .Any(m => m.Results.Any(r => r.Healing && r.AppliedDelta > 0)), Is.True, trace);
-            c.Game.GodMode = false;
+            var protectedSeat = c.Multiplayer.MySeatProtected;
+            Assert.That(c.Multiplayer.SetMyProtection(false), Is.True);
             try
             {
                 if (simultaneous)
@@ -107,7 +109,7 @@ public sealed class RoomRecoveryTests
                 }
                 Assert.That(c.Game.Kill((ISimPartyMember)target, "room recovery"), Is.True);
             }
-            finally { c.Game.GodMode = true; }
+            finally { Assert.That(c.Multiplayer.SetMyProtection(protectedSeat), Is.True); }
             death = target.LifeRevision;
         }));
         if (simultaneous)
