@@ -3,7 +3,7 @@
     "Author": "ayumocha, Anomek and Moniqi contributors",
     "Name": "一休尼乐队小帮手",
     "InternalName": "IsshoniBandHelper",
-    "AssemblyVersion": "0.2.3.0",
+    "AssemblyVersion": "0.2.4.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "Punchline": "在旅馆开启单人或联机副本练习。",
@@ -12,9 +12,9 @@
       "practice",
       "umad"
     ],
-    "DownloadLinkInstall": "https://github.com/ayumocha/Moniqi.Practice/releases/download/isshoni-v0.2.3/IsshoniBandHelper.zip",
-    "DownloadLinkUpdate": "https://github.com/ayumocha/Moniqi.Practice/releases/download/isshoni-v0.2.3/IsshoniBandHelper.zip",
-    "RepoUrl": "https://github.com/ayumocha/Moniqi.Practice/releases/tag/isshoni-v0.2.3",
-    "LastUpdate": "1798775483"
+    "DownloadLinkInstall": "https://github.com/ayumocha/Moniqi.Practice/releases/download/isshoni-v0.2.4/IsshoniBandHelper.zip",
+    "DownloadLinkUpdate": "https://github.com/ayumocha/Moniqi.Practice/releases/download/isshoni-v0.2.4/IsshoniBandHelper.zip",
+    "RepoUrl": "https://github.com/ayumocha/Moniqi.Practice/releases/tag/isshoni-v0.2.4",
+    "LastUpdate": "1798803369"
   }
 ]
