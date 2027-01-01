@@ -1,5 +1,7 @@
 using System;
+using System.Linq;
 using System.Numerics;
+using AnoMech.Scenarios.Umad.P2Full;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
@@ -12,6 +14,50 @@ namespace AnoMech.Scenarios.Umad;
 internal sealed partial class UmadRun
 {
     internal event Action<PartyRole, Vector3, string, Vector2?>? Penalty;
+
+    private void ReviewAttendance(ActionResolved action)
+    {
+        if (Penalty == null) return;
+        var count = action.Hits.Count;
+        var origin = action.Origin.Position;
+        var center = new Vector2(origin.X, origin.Z);
+        if (action.Action.ActionId == ActionId.FlagrantFireStack && count < 4 &&
+            phase is UmadP1FullScenario { FireHolders: { } holders })
+        {
+            // A merged pair of markers cannot reliably identify a missing group.
+            var support = action.Hits.Contains(world.Party.Get(holders.Support));
+            var dps = action.Hits.Contains(world.Party.Get(holders.Dps));
+            if (support == dps) return;
+            var group = support ? "TN" : "DPS";
+            var holder = support ? holders.Support : holders.Dps;
+            if (count == 1)
+            {
+                Penalty.Invoke(holder, origin, $"{group} 火分摊 1/4 · {Seat(action.Hits[0])} 携带分摊，判定范围内没有队友", null);
+                return;
+            }
+            if (count == 2)
+            {
+                Penalty.Invoke((PartyRole)(-1), default, $"{group} 火分摊 2/4 · 小组未集合", null);
+                return;
+            }
+            var start = support ? 0 : 4;
+            for (var i = start; i < start + 4; i++)
+                Missing(i, center, $"{group} 火分摊 {count}/4");
+        }
+        else if (action.Action.ActionId == ActionId.ThePathOfLight && count < 2 &&
+                 phase is UmadP2FullScenario { CurrentTowerPlan: { } plan })
+        {
+            for (var i = 0; i < 8; i++)
+                if (plan[i] is { } spot && Vector2.DistanceSquared(spot, center) <= 4f * 4f)
+                    Missing(i, spot, $"光之波动 · 双人塔 {count}/2");
+        }
+
+        void Missing(int slot, Vector2 reference, string mechanic)
+        {
+            if (world.Party.Get(slot) is not { } actor || !actor.IsAlive() || action.Hits.Contains(actor)) return;
+            Penalty?.Invoke((PartyRole)slot, actor.Position, $"{mechanic} · {Seat(actor)} 未进入判定范围", reference);
+        }
+    }
 
     public void OnStatusAdded(StatusAdded added)
     {

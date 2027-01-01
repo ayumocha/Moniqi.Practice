@@ -62,6 +62,8 @@ internal partial class CombatParty100 : IDisposable
         string? receiptVersion = null)
     {
         this.arena = arena;
+        // Only live encounters distinguish a rejected press from an unknown native response.
+        if (arena is ILiveCombatEncounter100) declinedPlayer = [];
         this.world = world;
         this.current = current;
         var gear = arena.GearContract;
@@ -374,7 +376,7 @@ internal partial class CombatParty100 : IDisposable
         foreach (var (sequence, cast) in pendingPlayer.ToArray())
             if (cast.Target is ISimPartyMember seat && ReferenceEquals(world.Party.Get(seat.Role), cast.Target))
                 pendingPlayer[sequence] = cast with { Context = world.DamageContext };
-            else InterruptPlayer(cast.Action);
+            else RetirePlayerCast(cast.Action);
     }
 
     internal void Tick()

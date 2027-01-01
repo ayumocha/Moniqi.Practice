@@ -159,11 +159,15 @@ internal static class PracticeGlass
 
     private static readonly int[] Sides = [-1, 1];
 
+    internal const float IconSide = 1.85f;
+    internal static float TitleToolsWidth(int count, float em, float gap) =>
+        count * IconSide * em + Math.Max(0, count - 1) * gap;
+
     internal static bool Icon(FontAwesomeIcon icon, string hint)
     {
         var em = Unit;
         ImGui.PushStyleColor(ImGuiCol.Button, Vector4.Zero);
-        var pressed = ImGui.Button("##" + icon + hint, new Vector2(em * 1.85f, em * 1.65f));
+        var pressed = ImGui.Button("##" + icon + hint, new Vector2(em * IconSide));
         ImGui.PopStyleColor();
         var d = ImGui.GetWindowDrawList();
         var c = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
@@ -216,9 +220,10 @@ internal static class PracticeGlass
                 var sign = icon == FontAwesomeIcon.Expand ? 1 : -1;
                 foreach (var side in Sides)
                 {
-                    var edge = side * sign * .43f;
-                    L(-.36f, edge - .32f * side, 0, edge);
-                    L(0, edge, .36f, edge - .32f * side);
+                    var edge = side * (sign > 0 ? .43f : .14f);
+                    var tail = edge - .29f * sign * side;
+                    L(-.36f, tail, 0, edge);
+                    L(0, edge, .36f, tail);
                 }
                 break;
             case FontAwesomeIcon.ChevronDown:

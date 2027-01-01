@@ -25,6 +25,17 @@ public sealed class UserActionResponseOwnershipTests
         Assert.That(order, Is.EqualTo(disposition == PlayerActionResponseDisposition.Fallback
             ? new[] { "job", "gauge", "commit", "fallback", "after" } : new[] { "job", "gauge", "commit", "after" }));
     }
+    [TestCase(PlayerActionResponseDisposition.Declined, 0)]
+    [TestCase(PlayerActionResponseDisposition.Uncertain, 1)]
+    public void OwnedButtonNeverReplaysAndOnlyUnknownOutcomesWarn(PlayerActionResponseDisposition result, int warnings)
+    {
+        var uncertain = 0;
+        UserActions.DispatchResponseHandlers(new(PlayerActionStep.Resolved, ActionType.Action, 24290, 100, SourceSequence: 76),
+            [new ComboHandler()], _ => true, new Prepared(() => result),
+            (_, _) => Assert.Fail("Unexpected fallback"), _ => uncertain++, exclusiveJobState: true);
+        Assert.That(uncertain, Is.EqualTo(warnings));
+    }
+
     [Test]
     public void MissingPlanKeepsCapturedSequenceAndExistingHandlers()
     {

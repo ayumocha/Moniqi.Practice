@@ -18,6 +18,7 @@ internal partial class CombatParty100
     protected sealed record PlayerInput(PlayerAction Action, SimPlayer Source, SimCharacter Target, string Key, uint ResolvedAction, DamageEventContext Context);
     protected readonly Dictionary<ushort, PlayerInput> pendingPlayer = [];
     private readonly ManualActionSeat manualQueue = new();
+    private readonly HashSet<ushort>? declinedPlayer;
     internal Action<PlayerAction>? PlayerReleased { get; set; }
     internal bool PlayerSequenceReserved(ushort sequence) => manualQueue.Reserved(sequence) || pendingPlayer.ContainsKey(sequence);
     internal bool HasQueuedPlayerInput => manualQueue.HasPending;
@@ -74,9 +75,14 @@ internal partial class CombatParty100
 
     private void AcceptPlayer(PlayerAction action, ManualActionQueue.Retry? retry)
     {
-        if (world.Party.Player is not { } player || disposed || !current() ||
-            retry == null && (!OwnsPlayerAction(action) || pendingPlayer.ContainsKey(action.SourceSequence) ||
-                !manualQueue.Observe(action, out _)) || Model(player) is not { } model) return;
+        if (world.Party.Player is not { } player || disposed || !current()) return;
+        if (retry == null)
+        {
+            if (!OwnsPlayerAction(action) || pendingPlayer.ContainsKey(action.SourceSequence) ||
+                !manualQueue.Observe(action, out var expired)) return;
+            declinedPlayer?.Remove(expired);
+        }
+        if (Model(player) is not { } model) return;
         AdvancePlayerInput(player, model);
         SimEnemy? Opener(CombatJobModelAction skill) => arena.CountdownTarget is { } opener &&
             action.TargetId == opener.GameObjectId.Id && action.Step == PlayerActionStep.CastStarted &&
@@ -99,7 +105,11 @@ internal partial class CombatParty100
                 if (release != null) ReleasePlayer(release);
             }, out var failure) is not { } selected)
         {
-            if (failure != null) RestoreDeclinedInput(player, model);
+            if (failure != null)
+            {
+                declinedPlayer?.Add(action.SourceSequence);
+                RestoreDeclinedInput(player, model);
+            }
             return;
         }
         var skill = selected.Skill;
@@ -111,6 +121,7 @@ internal partial class CombatParty100
             else
             {
                 Core.DiagnosticLog.Info($"[PartyCast] input={action.SourceSequence} button={action.ActionId} action={skill.ActionId} key={skill.Key} declined={model.UnsupportedActionReason ?? "admission"}");
+                declinedPlayer?.Add(action.SourceSequence);
                 RestoreDeclinedInput(player, model);
             }
         }
@@ -216,6 +227,9 @@ internal partial class CombatParty100
             InterruptPlayer(action);
             return PlayerActionResponseDisposition.Owned;
         }
+        // A native response can follow a rejected press. It cannot release a skill or run a fallback.
+        if (action.Step == PlayerActionStep.Resolved && declinedPlayer?.Contains(action.SourceSequence) == true &&
+            manualQueue.MatchesIssued(action)) return PlayerActionResponseDisposition.Declined;
         if (manualQueue.TryCommit(action)) return PlayerActionResponseDisposition.Owned;
         // A foreign response must not consume the pending cast that owns this sequence.
         if (action.Step != PlayerActionStep.Resolved || !pendingPlayer.TryGetValue(action.SourceSequence, out var input) ||
@@ -234,8 +248,15 @@ internal partial class CombatParty100
                 TargetId = input.ResolvedAction is 7538 or 7551 or 3561 or 7568 or 7385 ? input.Target.GameObjectId.Id : input.Action.TargetId });
             return PlayerActionResponseDisposition.Owned;
         }
+        var invalidated = declinedPlayer != null && !disposed && current() && !model.Faulted;
         Withdraw(model, input.Key);
-        return PlayerActionResponseDisposition.Uncertain;
+        return invalidated ? PlayerActionResponseDisposition.Declined : PlayerActionResponseDisposition.Uncertain;
+    }
+
+    protected void RetirePlayerCast(PlayerAction action)
+    {
+        declinedPlayer?.Add(action.SourceSequence);
+        InterruptPlayer(action);
     }
 
     internal void InterruptPlayer(PlayerAction action)
@@ -251,6 +272,7 @@ internal partial class CombatParty100
     private void CancelPlayerCast()
     {
         manualQueue.Clear();
+        declinedPlayer?.Clear();
         foreach (var input in pendingPlayer.Values.ToArray()) InterruptPlayer(input.Action);
     }
 

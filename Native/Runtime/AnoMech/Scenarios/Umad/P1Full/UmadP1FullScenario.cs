@@ -634,11 +634,14 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
         }
     }
 
+    internal (PartyRole Support, PartyRole Dps)? FireHolders { get; private set; }
+
     private void Gi1ResolveFire1()
     {
         var s = state.Gi1;
         if (s.Fire1IsStack)
         {
+            FireHolders = (s.Fire1StackSupport, s.Fire1StackDps);
             if (party.Get(s.Fire1StackSupport) is { } sup && sup.IsAlive())
                 helpers.Cast(kefka, UmadActions.FlagrantFireStack, sup);
             if (party.Get(s.Fire1StackDps) is { } dps && dps.IsAlive())
@@ -1296,6 +1299,7 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
         var s = state.Gi3;
         if (s.FireIsStack)
         {
+            FireHolders = (s.FireStackSupport, s.FireStackDps);
             if (party.Get(s.FireStackSupport) is { } sup && sup.IsAlive())
                 helpers.Cast(kefka, UmadActions.FlagrantFireStack, sup);
             if (party.Get(s.FireStackDps) is { } dps && dps.IsAlive())

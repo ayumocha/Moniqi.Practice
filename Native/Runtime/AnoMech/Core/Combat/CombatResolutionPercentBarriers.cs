@@ -58,13 +58,20 @@ public sealed partial class OwnedWorldCombatTransport:ICombatPercentBarrierTrans
             shieldOwners.TryGetValue(target, out var pending) &&
             ReviewedDsrHealerShields(pending, exactShields.Snapshot(ShieldActor(target))))
             current = ExactShieldHp(target);
-        if (UsesPartyBarrierOrder100 && level == 100 && (job, action) is (32, 7393) or (30, 2241) or (39, 24404) or (38, 25789) &&
-            CombatPercentBarrierRules.Embedded.Find(job, action, level) is { } rule &&
-            shieldOwners.TryGetValue(target, out var existing) &&
-            (CombatPartyBarrierOrder100.Find(existing.Select(s => s.Key.StatusId).Append((uint)rule.Status).ToArray()) != null ||
-             rule.Status == 2697 && CombatPartyBarrierOrder100.HasScholarPartyOrder(existing.Select(s => s.Key.StatusId).Append((uint)rule.Status).ToArray())))
+        if (level == 100 && CanLayerPersonalBarrier100(target, job, action))
             current = ExactShieldHp(target);
         return PreparePercentBarrierCore(source,target,job,action,level,remaining,current,out reason,executionId);
+    }
+
+    internal bool CanLayerPersonalBarrier100(CombatActorToken target, uint job, uint action)
+    {
+        if (!shieldOwners.TryGetValue(target, out var existing)) return false;
+        if (existing.All(s => IsTankSupplement(s.Key))) return true;
+        if (!UsesPartyBarrierOrder100 || (job, action) is not ((32, 7393) or (30, 2241) or (39, 24404) or (38, 25789)) ||
+            CombatPercentBarrierRules.Embedded.Find(job, action, 100) is not { } rule) return false;
+        var layers = existing.Select(s => s.Key.StatusId).Append((uint)rule.Status).ToArray();
+        return CombatPartyBarrierOrder100.Find(layers) != null ||
+            rule.Status == 2697 && CombatPartyBarrierOrder100.HasScholarPartyOrder(layers);
     }
     public CombatNativePercentBarrierPlan? PrepareDsrShake(CombatActorToken source,CombatActorToken target,string profile,int level,int percent,double remaining,Guid execution,out string reason)
     {

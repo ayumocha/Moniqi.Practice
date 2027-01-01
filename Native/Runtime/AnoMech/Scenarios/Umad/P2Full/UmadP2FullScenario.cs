@@ -93,6 +93,8 @@ internal sealed class UmadP2FullScenario(int drillSliceIndex = 0) : IUmadStage, 
     private SimEnemy? kefkaHuman;
     private IReadOnlyList<SimCharacter> endAttackTargets = [];
     private int towerRound;
+    private readonly UmadP2FullAi movement = new();
+    internal IAiMove? CurrentTowerPlan => movement.TowerPlans[towerRound];
 
     private readonly List<SimEventObject> trineWave1Props = [];
     private readonly List<SimEventObject> trineWave2Props = [];
@@ -131,7 +133,7 @@ internal sealed class UmadP2FullScenario(int drillSliceIndex = 0) : IUmadStage, 
         trinePropsPlaced = 0;
         ClearTrineProps();
 
-        new UmadP2FullAi().Run(state, world, DrillShift, DrillEndFightTime);
+        movement.Run(state, world, DrillShift, DrillEndFightTime);
         UmadTeaching.AttachP2(state, world, DrillShift, DrillEndFightTime);
 
         SpawnActors();

@@ -585,7 +585,7 @@ public sealed unsafe class UserActions : IUserActions
                 disposition = prepared?.Commit() ?? PlayerActionResponseDisposition.Fallback;
             }
             catch (Exception error) { uncertain(error); return; }
-            if (disposition != PlayerActionResponseDisposition.Owned)
+            if (disposition is not (PlayerActionResponseDisposition.Owned or PlayerActionResponseDisposition.Declined))
                 uncertain(new InvalidOperationException($"Owned action {action.ActionId} input {action.SourceSequence} returned {disposition}. No replay."));
             return;
         }

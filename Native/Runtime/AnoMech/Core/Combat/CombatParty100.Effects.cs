@@ -127,6 +127,8 @@ internal partial class CombatParty100
     {
         countdownCasts.Remove(key);
         inputWindows.Remove(key);
-        if (!model.Faulted) model.CancelInput(key);
+        // Disposal releases the whole model. Cancelling through the engine here
+        // would publish summon state into a transport that has already retired.
+        if (!disposed && !model.Faulted) model.CancelInput(key);
     }
 }

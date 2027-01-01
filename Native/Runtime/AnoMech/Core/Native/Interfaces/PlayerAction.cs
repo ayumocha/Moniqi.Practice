@@ -7,7 +7,7 @@ namespace AnoMech.Core.Native.Interfaces;
 public sealed record PlayerAction(PlayerActionStep Step, ActionType ActionType, uint ActionId, ulong TargetId, float CastSeconds = 0f,
     ushort SourceSequence = 0, System.Numerics.Vector3? GroundPosition = null);
 
-public enum PlayerActionResponseDisposition { Fallback, Owned, Uncertain }
+public enum PlayerActionResponseDisposition { Fallback, Owned, Uncertain, Declined }
 public interface IPreparedPlayerActionResponse { PlayerActionResponseDisposition Commit(); }
 public interface IPlayerActionResponseResolver
 {

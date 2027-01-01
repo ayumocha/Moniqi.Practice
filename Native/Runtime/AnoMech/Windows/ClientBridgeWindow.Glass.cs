@@ -181,7 +181,10 @@ public sealed partial class ClientBridgeWindow
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(caption);
         var buttons = (book ? 1 : 0) + (mini || fold ? 1 : 0) + (page != GlassPage.Settings ? 1 : 0) + 1;
-        Right(buttons * (Em * 1.85f + Gap) - Gap);
+        var spacing = ImGui.GetStyle().ItemSpacing;
+        spacing.X = MathF.Max(spacing.X, .55f * Em);
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, spacing);
+        Right(TitleToolsWidth(buttons, Em, spacing.X));
         if (book)
         {
             if (Icon(FontAwesomeIcon.BookOpen, "攻略手册")) OpenGuide();
@@ -211,6 +214,7 @@ public sealed partial class ClientBridgeWindow
             if (back) GoBack();
             else IsOpen = false;
         }
+        ImGui.PopStyleVar();
         ImGui.PopID();
     }
 
@@ -488,19 +492,26 @@ public sealed partial class ClientBridgeWindow
             ImGui.EndDisabled();
             return;
         }
-        ImGui.TextColored(Quiet, PracticeEntry.Umad[practiceStage - 1].Label);
-        ImGui.SameLine();
-        ImGui.BeginDisabled(busy);
-        if (ImGui.SmallButton("切换场地")) changingArena = true;
-        ImGui.EndDisabled();
-        if (Plugin.BandSession?.Reviews.Count > 0)
-        {
-            ImGui.SameLine();
-            if (ImGui.SmallButton("战后复盘")) OpenBand(6);
-        }
-        Right(5.8f * Em);
-        if (ImGui.SmallButton(showPracticeTools ? "收起设置" : "更多设置")) showPracticeTools = !showPracticeTools;
         ImGui.Separator();
+        var hasReview = Plugin.BandSession?.Reviews.Count > 0;
+        var toolSize = new Vector2(5.4f * Em, 1.6f * Em);
+        var toolsWidth = (toolSize.X + Gap) * (hasReview ? 3 : 2) - Gap;
+        var label = PracticeEntry.Umad[practiceStage - 1].Label;
+        var fits = ImGui.CalcTextSize(label).X + Gap + toolsWidth <= Width;
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextColored(Quiet, label);
+        if (fits) Right(toolsWidth);
+        ImGui.BeginDisabled(busy);
+        if (ImGui.Button("切换场地", toolSize)) changingArena = true;
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        if (hasReview)
+        {
+            if (ImGui.Button("战后复盘", toolSize)) OpenBand(6);
+            ImGui.SameLine();
+        }
+        if (ImGui.Button(showPracticeTools ? "收起设置" : "更多设置", toolSize)) showPracticeTools = !showPracticeTools;
+        ImGui.Spacing();
         ImGui.BeginDisabled(busy);
         var player = Plugin.ObjectTable.LocalPlayer;
         var drills = UmadPracticeDirector.GetSlicesForStage(practiceStage);

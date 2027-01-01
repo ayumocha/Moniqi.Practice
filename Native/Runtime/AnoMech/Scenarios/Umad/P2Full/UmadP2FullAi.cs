@@ -157,8 +157,11 @@ public sealed class UmadP2FullAi : IScenarioAi<UmadP2FullState>
         return array[order];
     }
 
+    // Preserve the actual assignment before tower hits change the next round's lockons.
+    internal IAiMove?[] TowerPlans { get; } = new IAiMove?[UmadP2ForsakenState.TowerRounds];
+
     private Func<IAiMove> TowerPositions(int i)
-        => () => i % 2 == 1 ? EvenTower(i) : OddTower(i);
+        => () => TowerPlans[i] = i % 2 == 1 ? EvenTower(i) : OddTower(i);
 
     private IAiMove OddTower(int i)
     {

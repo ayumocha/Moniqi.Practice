@@ -21,6 +21,15 @@ public sealed class PracticeGlassTests
     public void FoldedPreparationKeepsTheSelectedSeatAndReadyState(int stage, int seat, bool room, bool ready, string expected)
         => Assert.That(ClientBridgeWindow.PreparationLabel(stage, seat, room, ready), Is.EqualTo(expected));
 
+    [TestCase(2, 16f, 9f)]
+    [TestCase(4, 24f, 14f)]
+    public void HeaderReservesSquareTargetsAndOnlyTheGapsBetweenThem(int count, float em, float gap)
+    {
+        var side = PracticeGlass.IconSide * em;
+        Assert.That(PracticeGlass.TitleToolsWidth(count, em, gap), Is.EqualTo(count * side + (count - 1) * gap).Within(.01f));
+        Assert.That(side, Is.GreaterThan(1.5f * em));
+    }
+
     [Test]
     public void AppearanceResetKeepsPracticeChoices()
     {

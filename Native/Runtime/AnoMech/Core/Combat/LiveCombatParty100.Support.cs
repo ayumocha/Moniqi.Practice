@@ -103,6 +103,9 @@ internal sealed partial class LiveCombatParty100
                 !PartyRecovery.Critical(target)) return null;
             if (actor is ISimPartyMember member && encounter.SaveSupport(now, member.Role, id)) return null;
             if (plan.HoldRampart && id == 7531) return null;
+            if (id is 157 or 7393 && target.ConfirmedShieldHp > 0 &&
+                (!transport.TryBind(target, out var owner) || owner == null ||
+                 !transport.CanLayerPersonalBarrier100(owner, job.JobId, id))) return null;
             if (plan.HoldDebuff && id is 7535 or 7549 or 7560 || plan.HoldVeil && id is 3540 or 7388) return null;
             if (left <= 0 || defenses.TryGetValue(SharedCooldown(id), out var claim) && claim.Until > now &&
                 claim.Source.IsAlive() && claim.Life == claim.Source.LifeRevision ||
@@ -217,7 +220,7 @@ internal sealed partial class LiveCombatParty100
                 actor != ally && ally.IsAlive() && !IncomingDamage.SelfProtectionLasts(ally, left))
             {
                 CombatJobModelAction? Assist(uint id, ushort status) =>
-                    ally.HasStatus(status) ? null : Ready(id, ally, left);
+                    ally.HasStatusFromAnySource(status) ? null : Ready(id, ally, left);
                 var support = job.JobId switch
                 {
                     24 => Assist(25861, 2708) ?? Assist(7432, 1218),

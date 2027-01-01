@@ -564,7 +564,11 @@ internal sealed partial class UmadRun(int startingStage = 1, int roomSlice = 0, 
 
     public void OnActionResolved(ActionResolved action)
     {
-        if (PartyEngaged && !finishingTwins) scope?.Run(() => phase?.OnActionResolved(action));
+        if (PartyEngaged && !finishingTwins) scope?.Run(() =>
+        {
+            ReviewAttendance(action);
+            phase?.OnActionResolved(action);
+        });
     }
     public void OnDamageApplied(DamageApplied damage)
     {

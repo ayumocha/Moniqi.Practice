@@ -108,7 +108,7 @@ internal sealed partial class LiveCombatParty100 : CombatParty100
             CancelNpcCasts();
             CancelPeerCasts(false);
             foreach (var cast in pendingPlayer.Values.ToArray())
-                if (cast.Context != context) InterruptPlayer(cast.Action);
+                if (cast.Context != context) RetirePlayerCast(cast.Action);
             foreach (var model in models.Values) model.SetAutoTarget(null);
             submittedTankAt = null;
             ClearSupport();

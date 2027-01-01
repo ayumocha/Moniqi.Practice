@@ -197,8 +197,17 @@ internal sealed class BandSession : IDisposable
         catch { return skill.ToString(); }
     }
     private void Failure(string reason) => Record(-1, reason);
-    private void Protected(PartyRole role, string cause) => Record((int)role, "无敌保护 · " + cause);
-    private void Killed(PartyRole role, string reason, uint? action, ushort? status) => Record((int)role, reason);
+    private void Protected(PartyRole role, string cause) => Record((int)role, "无敌保护 · " + ImpactReason(cause));
+    private void Killed(PartyRole role, string reason, uint? action, ushort? status) => Record((int)role, ImpactReason(reason));
+
+    internal static string ImpactReason(string cause)
+    {
+        if (cause.Contains(" players in stack", StringComparison.Ordinal))
+            return "分摊人数不足，被波及 · " + cause.Replace(" players in stack", " 人");
+        if (cause.Contains("a tower taken by fewer than two", StringComparison.Ordinal))
+            return cause.Replace("a tower taken by fewer than two", "双人塔人数不足，全队受到伤害");
+        return cause;
+    }
     private void StopObserving()
     {
         if (observed != null) observed.Penalty -= OnPenalty;

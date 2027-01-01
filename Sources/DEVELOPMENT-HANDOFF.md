@@ -12,9 +12,42 @@
 
 ### Isshoni field status
 
-2027-01-01 CST · **Awaiting the group's 0.2.2 multiplayer feedback.** The [published build](https://github.com/ayumocha/Moniqi.Practice/releases/tag/isshoni-v0.2.2) at commit `c154a30` was loaded in the inn. The 1,740 offline passes below cover the recorded candidate. Remote play by the group remains unverified. Keep implementation paused until feedback arrives or the user requests a change.
+2027-01-01 CST · **The 0.2.3 patch has passed local release checks.** The [published build](https://github.com/ayumocha/Moniqi.Practice/releases/tag/isshoni-v0.2.2) at commit `c154a30` was loaded in the inn. The 1,740 offline passes below cover the recorded candidate. Remote play by the group remains unverified. The group’s next field check should use 0.2.3 on all seats.
 
 Use the [field checklist and roadmap](ACTIVE-DEVELOPMENT-PLAN.md#isshoni-roadmap) to triage reports. Record the observed symptom, host and guest evidence, reproduction status and next decision here. Keep this field status separate from the frozen test results. The existing indexed marker hotbar warning predates 0.2.2. Check its impact if a player reports a marker problem.
+
+#### Isshoni 0.2.3.0 release candidate (2027-01-01 CST)
+
+The release packages the four field fixes and toolbar adjustment described below. The ACT companion has a version-only change. The earlier 18 non-Umad failures remain open and are outside this release smoke run.
+
+- The 24-file source manifest under `Builds/Isshoni-023/source.sha256` has SHA-256 `3CEBC8F4D14AF1A1F6F52697C10649124CF4C30ECEE461870B9E2E7064BF4926`. `IsshoniBandHelper.dll` is `42347150E69243A6135C25B1061C9361CFA3D886DDDC78DC64D52457E893BCB1`, `AnoMech.Tests.dll` is `29BD25A1CFCD3C8A2E8388CB830CC003AB2A7661D72BCF54F7C9A3A6F155A084`, and `Isshoni.ACT.dll` is `1CA0B326E5D0E87E3010CEDF7085809A316AA773FA9E48EAE6AC4E0C0E37DB09`.
+- The three isolated NUnit runs under `verified/` passed 1 continuous pull, 175 field checks and 12 room checks, 188 distinct tests with zero failures, skips or inconclusive results. The seed 101 normal-HP configuration below cleared P1–P5 in 1,033.40 simulated seconds with zero deaths. The DLL hashes match the staged package. Full-name filters in the same order follow.
+
+```text
+UmadEnmityTests[.]NormalHealthPull[(]0[)]$
+UmadEnmityTests[.](AttendanceUses|DeclinedSageButton|RestartWhileNpc|ImpactKeeps)|PracticeGlassTests[.]|UserActionResponseOwnershipTests[.]|(IsshoniTests|IsshoniRoundTests|IsshoniActTests|UmadAssignmentTests|RoomAiBonusTests)[.]|(CombatHealerBarrierTests|CombatLayeredBarrierTests)[.]|ManualRecastTests[.](InvalidOrRepeated|ManualRecast_.*_SGE)|ManualSeatReplayTests[.](ReplayMatches|SameStayReentry|(ManualGuest|LiveGuest)_100_SGE)
+(RoomRecoveryTests|EightSeatRoomSyncTests)[.]
+```
+
+- A guarded hot reload in inn territory 1205 confirmed the on-disk and loaded MVID `12db8248-ecc4-4a43-a5ae-11706a6f021d` at 11:50 CST. Initialization completed with the existing indexed marker hotbar warning and two slow snapshot warnings. No arena entry or live multiplayer test was performed.
+
+#### Pre-version field checks on the 0.2.2 working tree (2027-01-01 CST)
+
+The local H2 log showed repeated Divine Benison, incompatible personal barriers, NPC cast cancellation during disposal, unclear attribution for missed stacks and towers, and rejected inputs logged as uncertain. The patch checks sourced shields and layering before AI casts, retires pending inputs during teardown, and distinguishes matching rejected or invalidated casts in live Umad. Unknown responses still warn. P1 fire and P2 two-person tower reviews use snapshot hits and the existing assignments. The preparation toolbar separates icons from actions. Movement, timings, assignment rules and practice bonuses are unchanged.
+
+- Offline Release build in `Builds/Isshoni-023-field/final`. 238 distinct tests, 220 passed, 18 failed, zero skipped or inconclusive. The same 18 cases failed on the frozen 0.2.2 binaries below. They include 4 DelegatedManualTests, 2 ManualSeatReplayTests and 12 PeerCombatFeedbackTests involving non-Umad job selection, guest actions, presentation, mitigation and recovery. These remain open. Two additional training regressions for early and insufficient-MP inputs passed after scoping the new result to live encounters.
+- Normal HP, seed 101, SGE and seven AI, +50% AI damage, +80% AI healing, 60% party reduction and protection off. P1–P5 cleared at 1,033.40 simulated seconds with zero deaths and no shield readback or balance warning. P1 and P2 passed five Bird PF seeds each. No live rendering, remote session, deployment or publication was performed. Recheck the toolbar at player scale and compare the same cast boundary and missed mechanic on both clients during the next field session.
+- SHA-256 for `sources.sha256` (19 changed source and test files) is `D983C958CBB998BB4E03F3AB64A990FE35671E58D5EC8CAC4FBF73F300EB7679`. `IsshoniBandHelper.dll` is `55B2CC563B06020A813B14463DCB7BA1E0FDA5C5CD8C70426CB542246BCBA6DE`. `AnoMech.Tests.dll` is `9B8A26229C81C4B04D195F8F4432A8CE477A916057972422095EA1A3045261B9`.
+- NUnit full-name filters in shard order (full, p1, p2, field, room, peer). The sibling `baseline` directory holds the 0.2.2 comparison filters and XML reports.
+
+```text
+UmadEnmityTests[.]NormalHealthPull[(]0[)]$
+UmadBirdPfFullTests[.]P1FullBirdPfSurvivesAllMechanics
+UmadBirdPfFullTests[.]P2FullBirdPfSurvivesAllMechanics
+UmadEnmityTests[.](AttendanceUses|DeclinedSageButton|RestartWhileNpc|ImpactKeeps)|PracticeGlassTests[.]|UserActionResponseOwnershipTests[.]|(IsshoniTests|IsshoniRoundTests|IsshoniActTests|UmadAssignmentTests|RoomAiBonusTests)[.]|(CombatHealerBarrierTests|CombatLayeredBarrierTests|DelegatedManualTests)[.]|ManualRecastTests[.](InvalidOrRepeated|ManualRecast_.*_SGE)|ManualSeatReplayTests[.](ReplayMatches|SameStayReentry|GuestMachinistCan|DragonsongBroadcasts|(ManualGuest|LiveGuest)_100_SGE)
+(RoomRecoveryTests|EightSeatRoomSyncTests)[.]
+PeerCombatFeedbackTests[.]
+```
 
 ### Isshoni Band Helper 0.2.2.0 (2027-01-01 CST, Umad party support and survival)
 

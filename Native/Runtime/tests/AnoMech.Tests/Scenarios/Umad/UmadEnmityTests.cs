@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json;
 using AnoMech.Band;
 using AnoMech.Control;
@@ -324,6 +325,85 @@ public class UmadEnmityTests
         Assert.That(UmadPracticeDirector.Active.LastPullSummary, Does.Contain(expected));
     }
 
+    [TestCase("呼啦啦爆炎 (3/4 players in stack)", "分摊人数不足，被波及 · 呼啦啦爆炎 (3/4 人)")]
+    [TestCase("a tower taken by fewer than two", "双人塔人数不足，全队受到伤害")]
+    [TestCase("扩大大冰封", "扩大大冰封")]
+    public void ImpactKeepsConsequencesSeparateFromAttendance(string cause, string expected)
+        => Assert.That(BandSession.ImpactReason(cause), Is.EqualTo(expected));
+
+    [Test]
+    public void RestartWhileNpcIsCastingDoesNotFeedARetiredModel()
+    {
+        game.GodMode = true;
+        run = new UmadRun();
+        game.StartScenario(new RunScenarioParams(run, NpcControlService.For(game).CreateEncounterParty(), 0, UmadControlDuty.Waymark, 101));
+        for (var n = 0; n < 440; n++) frame();
+        game.Reset();
+        frame();
+        Assert.That(game.ActiveScenario, Is.Null);
+        Assert.That(log.Warnings.Where(s => s.Contains("cleanup failed") ||
+            s.Contains("Potency shield failed") || s.Contains("Expected exact shield")), Is.Empty);
+        Start();
+        Assert.That(run.PartyEngaged, Is.True);
+    }
+
+    [Test]
+    public void DeclinedSageButtonOnlyConsumesItsOwnResponse()
+    {
+        Start();
+        var driver = game.PartyCombat!;
+        var press = new PlayerAction(PlayerActionStep.CastStarted, ActionType.Action, 24312, Mt.GameObjectId.Id, 1.5f, 73);
+        driver.AcceptPlayer(press);
+        var response = press with { Step = PlayerActionStep.Resolved };
+        Assert.That(driver.ReleasePlayer(response with { TargetId = Boss.GameObjectId.Id }), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
+        Assert.That(driver.ReleasePlayer(response), Is.EqualTo(PlayerActionResponseDisposition.Declined));
+        Assert.That(driver.ReleasePlayer(response with { SourceSequence = 74 }), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
+    }
+
+    [TestCase(1, ShieldHealer)]
+    [TestCase(1, RegenHealer)]
+    [TestCase(2, ShieldHealer)]
+    public void AttendanceUsesTheSnapshotAndTheAssignedGroup(int phase, PartyRole away)
+    {
+        var picks = new UmadAssignments { Mode = UmadPracticeSelectionMode.Manual };
+        picks.Set(UmadPick.Fire, MainTank, 1);
+        Plugin.Config.PracticeUi!.SoloPicks = picks.Encode();
+        game.GodMode = true;
+        Start(phase);
+        var misses = new List<(PartyRole Seat, Vector3 At, string Cause, Vector2? Spot)>();
+        run.Penalty += (role, at, cause, spot) =>
+        {
+            if (cause.StartsWith("TN 火分摊 ", StringComparison.Ordinal) || cause.Contains("双人塔 ")) misses.Add((role, at, cause, spot));
+        };
+        var outside = new Vector3(-17.6f, 0, -2.6f);
+        for (var n = 0; n < 1260 && misses.Count == 0; n++)
+        {
+            foreach (var actor in game.World.Party.ActiveMembers())
+            {
+                var role = ((ISimPartyMember)actor).Role;
+                actor.SetPosition(phase == 2 ? Vector3.Zero : role == away ? outside :
+                    (int)role < 4 ? new Vector3(-5.2f, 0, 2.5f) : new Vector3(5.5f, 0, -2.5f));
+            }
+            frame();
+        }
+        if (phase == 1)
+        {
+            Assert.That(misses, Has.Count.EqualTo(1), string.Join(" / ", misses));
+            Assert.That(misses[0].Seat, Is.EqualTo(away), string.Join(" / ", misses));
+            Assert.That(Vector3.Distance(misses[0].At, outside), Is.LessThan(.001f));
+            var alone = away == ShieldHealer;
+            Assert.That(misses[0].Cause, Does.Contain(alone ? "TN 火分摊 1/4" : "TN 火分摊 3/4"));
+            if (alone) Assert.That(misses[0].Spot, Is.Null);
+            else Assert.That(Vector2.Distance(misses[0].Spot!.Value, new Vector2(-5.2f, 2.5f)), Is.LessThan(.001f));
+        }
+        else
+        {
+            Assert.That(misses.Select(m => m.Seat).Distinct().Count(), Is.EqualTo(4));
+            Assert.That(misses, Has.Count.EqualTo(4));
+            Assert.That(misses.All(m => m.Cause.Contains("双人塔 0/2") && m.Spot != null), Is.True);
+        }
+    }
+
     [Category("UmadNormalHealth")]
     [TestCase(0)]
     [TestCase(1)]
@@ -380,7 +460,8 @@ public class UmadEnmityTests
         foreach (var death in deaths.Take(12)) TestContext.Out.WriteLine(death);
         Assert.That(game.GodMode, Is.False);
         Assert.That(sequence, Is.Positive);
-        Assert.That(log.Warnings.Where(s => s.Contains("Source event stopped without replay")), Is.Empty);
+        Assert.That(log.Warnings.Where(s => s.Contains("Source event stopped without replay") ||
+            s.Contains("Potency shield failed") || s.Contains("Expected exact shield")), Is.Empty);
         Assert.That(run.Cleared || phase is >= 1 and < 5 && run.DrillCompleted, Is.True, run.TerminalReason);
         Assert.That(deaths, Is.Empty);
     }
