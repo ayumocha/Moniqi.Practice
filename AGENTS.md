@@ -2,6 +2,16 @@
 
 Read `README.md`, `Sources/DEVELOPMENT.md`, `Sources/DEVELOPMENT-HANDOFF.md`, and `Sources/ACTIVE-DEVELOPMENT-PLAN.md` before implementation. For native runtime and scenario authoring conventions, also read `Native/Runtime/AGENTS.md`.
 
+## Isshoni development principles
+
+2027-01-01 CST · Keep solo and small-group practice focused on learning mechanics. Check the [Isshoni roadmap](Sources/ACTIVE-DEVELOPMENT-PLAN.md#isshoni-roadmap) and [current handoff](Sources/DEVELOPMENT-HANDOFF.md#isshoni-field-status) before choosing work. The roadmap governs Isshoni priorities alongside the permanent contracts below.
+
+- Optimize for friends entering together, practicing the MMW Bird PF strategy with AI filling empty seats, retrying quickly and returning safely to the inn. Preserve manual control and actual mechanic consequences.
+- Start from a reported problem or an explicit request. Name the player-visible outcome and how to verify it. Prefer existing controls and the smallest change at the responsible module. Stop once the outcome and affected regressions pass.
+- Use the existing AI damage, AI healing and party reduction controls for practice difficulty. Keep authentic timings and assignments where players rely on them. Never hide incorrect mechanics, lost input or desynchronization by increasing bonuses.
+- Defer speculative rewrites, additional realism and unrelated fixes. If diagnosis materially expands scope or runtime, tell the user what changed, why it matters and what remains. Follow the [change-specific checks](Sources/DEVELOPMENT.md#isshoni-change-workflow) and retain the release and safety requirements below.
+- The current milestone is player testing of 0.2.2. Wait for the group's feedback or a new explicit request before resuming implementation. A roadmap entry alone does not authorize implementation, game interaction, deployment or publication.
+
 ## 1. Encounter Core & Acceptance Contract
 
 For new or changed encounters, follow the permanent **Shared encounter core and acceptance** section at §1 of `Sources/ACTIVE-DEVELOPMENT-PLAN.md`:

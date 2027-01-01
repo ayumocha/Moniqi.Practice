@@ -10,6 +10,39 @@ The 2026-12-24 JST shared job contract uses one CN 7.x job definition for Lv.100
 
 Use successful positional potency for the actual level, combo and job state. Preserve reach, targetability and mechanic facing. Keep automatic True North out of rotations. Verify proc grant, visible status, eligible spend, one application and status removal. Preserve earned resources and cooldowns across transitions. Check protection and healing on the intended recipients at the relevant snapshot.
 
+## Isshoni roadmap
+
+2027-01-01 CST · The independent Isshoni plugin follows the milestones below. The 1.0 work order remains background for the original project. The shared encounter contract above and verification stages below remain in force.
+
+### 0.2.2 — Player testing in progress
+
+Hold feature work while the group tests the released build. The goal is a small group practicing Dancing Mad Ultimate (Umad) with AI filling the remaining seats. Use the MMW Bird PF strategy as the reference. Keep the inn for duty selection and choose the phase and mechanic inside the arena. Check the following during ordinary play as opportunities arise.
+
+| Player action | What to compare on the host and guest |
+| --- | --- |
+| Enter and start | Correct human seats, remaining AI seats, manual control, chosen phase, target assignments and shared practice settings. |
+| Play a mechanic | Matching targets, boss facing and outcomes. Check a human MT alongside an AI ST, stance changes, Provoke and Shirk. Watch for unexpected AI inactivity or unexplained deaths. |
+| Use optional ACT triggers | Each user who enables ACT sees the correct local roster and hears the expected callouts once. Other players can practice without ACT. |
+| Make a mistake or wipe | A recoverable mistake is logged without interrupting play. A stop has an immediate reason and a clear next action. Compare the time, role, location and cause in review. |
+| Retry or change phase | The host can repeat the selected drill without reconfiguring the party. Everyone starts the same pull. Check fixed and randomized assignments separately. |
+| Recover or leave | If a disconnect occurs, check the pause, seat restoration, timeout and the remaining party's state. Check revival and safe return to the inn with normal controls restored. |
+
+Offline passes establish a baseline. Track unresolved live observations in the [handoff](DEVELOPMENT-HANDOFF.md#isshoni-field-status). Unobserved cases stay open.
+
+### 0.2.3 — Multiplayer stability
+
+Use field reports to choose fixes. Prioritize unsafe exits, stuck sessions, lost control and divergent outcomes, then problems that interrupt retries, feedback or callouts. Reproduce each issue, fix its cause and replay the affected flow. Retain pause and reconnect unless evidence shows that this prevents useful practice. No automatic AI takeover is planned.
+
+### 0.3.0 — Practice tools
+
+After the group can enter, play, retry and leave reliably, concentrate on three outcomes.
+
+1. Import FFLogs healing and mitigation timelines, align them to phase and drill starts, and let players save, share and optionally display personal reminders.
+2. Make post-pull review explain who failed, when, where and why. Show an expected position only when the mechanic and assignment support it. Keep live play free of forced coaching.
+3. Reduce repeated setup and improve UI layout where player reports show friction. Maintain the detailed Bird PF guide and the existing update path.
+
+**Deferred.** Perfect AI rotations, exact retail damage and enmity simulation, exhaustive mitigation optimization, scoring and mastery dashboards, new live routing overlays, another UI rewrite, broad expansion to other duties and speculative architecture changes. Preserve working features. Revisit an item when a concrete practice problem or a new request warrants it.
+
 ## 1.0 work order
 
 1. **Manual combat.** Keep the Lv.90 Scholar uninterrupted cast sequence and the late-response tests as regressions. Retain the 21-job samples for Lv.90 presets, Lv.90 equipment fixtures and Lv.100. Prioritize remaining action replacements, timed grants, recast recovery, area recipients and live gear capture. Check Bunshin single-target and area behavior together before enabling separate shadow hits. Verify native hotbar and gauge timing on the same manual sequences. Track input, recipient effects, numerical results and visible feedback separately for each job and level. Preserve existing supported AI behavior.

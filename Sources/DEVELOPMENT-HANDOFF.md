@@ -10,6 +10,12 @@
 
 ## 1. Local CN field review and frozen builds (2026-12-26 JST)
 
+### Isshoni field status
+
+2027-01-01 CST · **Awaiting the group's 0.2.2 multiplayer feedback.** The [published build](https://github.com/ayumocha/Moniqi.Practice/releases/tag/isshoni-v0.2.2) at commit `c154a30` was loaded in the inn. The 1,740 offline passes below cover the recorded candidate. Remote play by the group remains unverified. Keep implementation paused until feedback arrives or the user requests a change.
+
+Use the [field checklist and roadmap](ACTIVE-DEVELOPMENT-PLAN.md#isshoni-roadmap) to triage reports. Record the observed symptom, host and guest evidence, reproduction status and next decision here. Keep this field status separate from the frozen test results. The existing indexed marker hotbar warning predates 0.2.2. Check its impact if a player reports a marker problem.
+
 ### Isshoni Band Helper 0.2.2.0 (2027-01-01 CST, Umad party support and survival)
 
 #### Current offline candidate

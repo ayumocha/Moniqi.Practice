@@ -1,5 +1,7 @@
 # Moniqi Architecture, Module Boundaries & Developer Onboarding Guide
 
+For the standalone Isshoni plugin, start with the [active roadmap](ACTIVE-DEVELOPMENT-PLAN.md#isshoni-roadmap), [field status](DEVELOPMENT-HANDOFF.md#isshoni-field-status) and [change workflow](#isshoni-change-workflow).
+
 2026-12-24 JST · Updated the 1.0.5.0 release procedure, the Christmas theme and Orange resume checks across storage locations. Use [current state](CURRENT-STATE.md) for open issues and [product requirements](PRODUCT-REQUIREMENTS.md) for 1.0 scope. Historical implementation details below are useful for tracing a path. Verify the active owner in the selected build.
 
 The desktop retains theme indices 0 through 3. Until the first normal preference save records `christmasThemeApplied`, `ConsoleWindow` selects `圣诞` (4). After that it restores the saved index. `ChristmasArt.xaml` supplies the decorations, including a separate hat over the unchanged portrait. `ChristmasPattern` and `ConsoleCard` paint the static stars on the window and cards. `ChristmasSnow` draws a translucent, input-transparent foreground across both columns at up to 20 Hz, below modal dialogs. Flakes cross controls continuously and wrap only after fully clearing the bottom edge. The timer respects Windows client-area animation settings and stops when hidden, minimized or unloaded.
@@ -502,6 +504,26 @@ Every duty uses integer FFXIV combat formulas (`CombatHitSettlement`, `CombatHea
 ## 5. Developer Cookbook: Common Engineering Tasks
 
 Follow the [workspace cache rules](../AGENTS.md) before invoking build tools. 2026-12-17 JST · For manual defects select the affected [owner map](CHANGE-MAP.md) row and trace §3.3. Use the [runtime reference](RUNTIME-GUIDE.md) for detailed local conventions. Only change rotation policy when the defect concerns automatic decisions.
+
+### Isshoni change workflow
+
+2027-01-01 CST · Match the implementation and verification effort to the practice problem.
+
+1. Capture the shortest useful reproduction. Record the build, solo or room role, party composition, phase, drill, relevant settings, expected result and actual behavior. For a disagreement, compare timestamps from both clients. Omit credentials, room keys and identifying player data.
+2. Decide what would count as fixed before editing. For example, a human MT and AI ST must be able to swap targets and finish the mechanic. Exact retail threat totals are unnecessary for that check. For pressure alone, try existing practice settings first. A missed assignment or a stuck AI needs diagnosis even if the party survives.
+3. Trace the issue to its owner using the [change map](CHANGE-MAP.md). Start with a focused reproduction and one nearby regression. Expand for shared consumers, demonstrated failures or the requested release scope. Keep unrelated ideas out of the patch.
+4. Report the result and remaining uncertainty. Separate time spent diagnosing, building and running tests when work takes longer than expected. Explain a material increase in scope before pursuing it. Stop once the agreed behavior is verified.
+
+| Change | First useful verification |
+| --- | --- |
+| Documentation | Review decisions, links and consistency. No build or game session. |
+| Copy, layout or buttons | Build the affected UI and check the changed interaction in compact and expanded modes where applicable. |
+| One mechanic | Replay the affected seed, role and phase plus a neighboring case. Preserve Bird PF assignments and failure conditions. |
+| Room behavior | Exercise host and guest, including retry, recovery and cleanup where affected. Compare the same pull on both sides. |
+| Shared combat or numerical rules | Check affected consumers and levels, then run normal-HP continuous Umad combat for changes affecting survival or progression. Record party, bonuses, seed, protection and phase transitions. |
+| Release or formal acceptance | Follow the [verification stages](ACTIVE-DEVELOPMENT-PLAN.md#verification-by-change-and-stage), including the frozen candidate, required suites and applicable field evidence. |
+
+For planning, small UI tasks may take 1–5 minutes, a mechanic 5–15, room changes 10–20 and shared combat changes 15–30. These are rough estimates. Reproduction difficulties and release checks can add time. Do not drop failed cases, loosen assertions or skip required checks to meet an estimate.
 
 ### 5.1 Modifying a Job Rotation or Level Rule
 1. **Shared C# Rotation Policy**: Edit `Native/Runtime/AnoMech/Core/Combat/CombatJobActionPolicy.cs` (Lv.100 & shared helpers), `CombatRedMageActionPolicy.cs`, `CombatDragonsong90ActionPolicy.cs`, or `CombatDragonsongP1Offense.cs` (Lv.90 DSR).
