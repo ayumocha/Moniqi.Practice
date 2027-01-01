@@ -41,6 +41,7 @@ public class UmadEnmityTests
     private SimCharacter Healer => game.World.Party.Get(ShieldHealer)!;
     private Action frame = null!;
     private Action useCaster = null!;
+    private Action<byte> setJob = null!;
     private bool priorBot;
 
     [SetUp]
@@ -49,7 +50,8 @@ public class UmadEnmityTests
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.Level = 100;
         fake.BattleCharas.Player.ClassJob = 40;
-        useCaster = () => fake.BattleCharas.Player.ClassJob = 25;
+        setJob = job => fake.BattleCharas.Player.ClassJob = job;
+        useCaster = () => setJob(25);
         game = new Game();
         log = TraceLog.Create(() => game.Events.Elapsed);
         DalamudServices.Install(nameof(Plugin.Log), log);
@@ -140,6 +142,93 @@ public class UmadEnmityTests
         Assert.That(run.SupportPlan(at + 144, RegenHealer, 24).PrioritizeCleanse, Is.True);
     }
 
+    private sealed class SoloMt : IPartyProvider
+    {
+        public IReadOnlyList<PartySlot?> Roster(uint job)
+        {
+            var roster = PartyPresets.Standard.Select(p => (PartySlot?)new BotSlot(p)).ToArray();
+            roster[0] = new PlayerSlot();
+            return roster;
+        }
+    }
+
+    [TestCase(19, 28u, 9u, 15u, 3539u)]
+    [TestCase(21, 48u, 31u, 37u, 42u)]
+    [TestCase(32, 3629u, 3617u, 3623u, 3632u)]
+    [TestCase(37, 16142u, 16137u, 16139u, 16145u)]
+    public void ManualMtComboWithoutProvoke(byte job, uint stance, uint first, uint second, uint third)
+    {
+        setJob(job);
+        Plugin.Config.UmadDamagePercent = Plugin.Config.UmadHealingPercent = 100;
+        run = new UmadRun(1);
+        game.StartScenario(new RunScenarioParams(run, new SoloMt(), 0, UmadControlDuty.Waymark, 101));
+        frame();
+        Assert.That(Mt, Is.SameAs(game.Player));
+        Assert.That(game.World.Party.IsBotDriven(Mt), Is.False);
+        // Bird PF: aim the first cleave north, away from the ST and the party.
+        Mt.SetPosition(Boss.Position + new Vector3(0, 0, -6));
+        var driver = game.PartyCombat!;
+        ushort sequence = 0;
+        void Use(uint action, SimCharacter target)
+        {
+            var press = new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, action, target.GameObjectId.Id, 0, ++sequence);
+            driver.AcceptPlayer(press);
+            Assert.That(driver.ReleasePlayer(press), Is.EqualTo(PlayerActionResponseDisposition.Owned), $"action {action}");
+        }
+        Use(stance, Mt);
+        for (var i = 0; i < 30; i++) frame();
+        Assert.That(Threat.EnmityHolder(Boss), Is.Null);
+        foreach (var action in new[] { first, second, third, first, second, third })
+        {
+            var before = Threat.Amount(Boss, Mt);
+            Use(action, Boss);
+            for (var i = 0; i < 80; i++)
+            {
+                frame();
+                if (Threat.EnmityHolder(Boss) is { } lead && lead != Mt)
+                    Assert.Fail(string.Join("\n", run.ThreatReview));
+            }
+            Assert.That(Threat.Amount(Boss, Mt), Is.GreaterThan(before), $"action {action}");
+            Assert.That(Threat.EnmityHolder(Boss), Is.SameAs(Mt));
+        }
+        Assert.That(game.World.SimEvents.Meter.DamageForSeat((int)MeleeDpsA), Is.Positive);
+        Assert.That(string.Join("\n", run.ThreatReview), Does.Not.Contain("挑衅"));
+        for (var i = 0; i < 100; ++i) frame();
+        var trace = string.Join("\n", run.ThreatReview);
+        Assert.That(St.IsAlive(), Is.True, trace);
+        Assert.That(trace, Does.Contain("ST 挑衅").And.Contain("首刀 MT，二刀 MT"), trace);
+    }
+
+    [Test]
+    public void ManualMtIdleDoesNotHoldBackPartyIndefinitely()
+    {
+        Start(aiSt: true);
+        Assert.That(run.HoldInput(St), Is.True);
+        Assert.That(run.HoldInput(Healer), Is.False);
+        for (var i = 0; i < 120; i++) frame();
+        Assert.That(run.HoldInput(St), Is.False);
+        Assert.That(Threat.Amount(Boss, Mt), Is.Zero);
+        Assert.That(Threat.Amount(Boss, St), Is.Positive);
+    }
+
+    [Test]
+    public void PracticeBoostAndOverhealDoNotBuyThreat()
+    {
+        Start(aiSt: true);
+        Threat.Damage(Boss, Mt, 1000, 7);
+        Threat.Damage(Boss, St, 151, 7);
+        Assert.That(Threat.Amount(Boss, St), Is.EqualTo(101));
+        Threat.Heal(St, 0, 1800);
+        Threat.Heal(St, 180, 180);
+        Threat.Heal(St, 20, 180);
+        Assert.That(Threat.Amount(Boss, St), Is.EqualTo(161));
+        Threat.Heal(Healer, 10, 10000);
+        Assert.That(Threat.Amount(Boss, Healer), Is.Zero);
+        game.Kill((ISimPartyMember)Mt, "test");
+        game.Kill((ISimPartyMember)St, "test");
+        Assert.That(Threat.Amount(Boss, Healer), Is.EqualTo(5));
+    }
+
     [Test]
     public void TwoHumanTanksCannotInheritFirstPlaceAndDamageDoesNotRequireStance()
     {
@@ -147,14 +236,15 @@ public class UmadEnmityTests
         Assert.That(Threat.EnmityHolder(Boss), Is.Null);
         Boss.ApplyDamage(1000, 7, source: Dps);
         Boss.ApplyDamage(100, 7, source: Mt);
-        Assert.That(Threat.EnmityHolder(Boss), Is.SameAs(Dps));
+        Boss.ApplyDamage(200, 7, source: St);
+        Assert.That(Threat.EnmityHolder(Boss), Is.SameAs(St));
         Mt.AddStatus(743, sourceObject: Mt.GameObjectId);
         Boss.ApplyDamage(100, 7, source: Mt);
         Assert.That(Threat.Amount(Boss, Mt), Is.EqualTo(1100));
         Mt.RemoveStatus(743, Mt.GameObjectId);
         Boss.ApplyDamage(100, 7, source: Mt);
         Assert.That(Threat.Amount(Boss, Mt), Is.EqualTo(1200));
-        Assert.That(PartyEnmity.Seats(game.World, Boss).Take(2), Is.EqualTo(new byte[] { 0, 4 }));
+        Assert.That(PartyEnmity.Seats(game.World, Boss).Take(2), Is.EqualTo(new byte[] { 0, 1 }));
     }
 
     [Test]
@@ -209,26 +299,28 @@ public class UmadEnmityTests
     {
         Start(3);
         var other = run.DamageTargets[1];
-        Threat.Heal(Healer, 100);
+        Threat.Heal(Healer, 100, 100);
         Assert.That(Threat.Amount(Boss, Healer), Is.Zero);
         Threat.Damage(Boss, Mt, 900, 7);
         Threat.Damage(other, St, 800, 7);
-        Threat.Heal(Healer, 100);
-        Assert.That(Threat.Amount(Boss, Healer), Is.EqualTo(25));
-        Assert.That(Threat.Amount(other, Healer), Is.EqualTo(25));
+        Threat.Heal(Healer, 100, 100);
         Assert.That(Threat.EnmityHolder(Boss), Is.SameAs(Mt));
         Assert.That(Threat.EnmityHolder(other), Is.SameAs(St));
         Assert.That(Threat.Amount(other, Mt), Is.Zero);
+        game.Kill((ISimPartyMember)Mt, "test");
+        game.Kill((ISimPartyMember)St, "test");
+        Assert.That(Threat.Amount(Boss, Healer), Is.EqualTo(25));
+        Assert.That(Threat.Amount(other, Healer), Is.EqualTo(25));
     }
 
     [Test]
-    public void FailedSwapRecordsTheRealSecondInsteadOfPickingTheOtherTank()
+    public void FailedSwapSelectsSecondTankEvenWhenDpsHasMoreDamage()
     {
         Start();
         Threat.Damage(Boss, Mt, 900, 7);
         Threat.Damage(Boss, Dps, 800, 7);
         Threat.Damage(Boss, St, 700, 7);
-        Assert.That(run.SecondBuster(Boss, Mt), Is.SameAs(Dps));
+        Assert.That(run.SecondBuster(Boss, Mt), Is.SameAs(St));
         Assert.That(run.ThreatReview.Last(), Does.Contain("换仇未按预期完成"));
         var result = new RoundResult(Guid.NewGuid(), RoundEnd.Stopped, 1, 1, 0, 20, 0, true, "")
             { Enmity = string.Join('\n', run.ThreatReview) };
@@ -236,6 +328,29 @@ public class UmadEnmityTests
         Assert.That(JsonSerializer.Deserialize<RoundResult>(JsonSerializer.Serialize(result)), Is.EqualTo(result));
         Assert.That((result with { Enmity = new string('\n', 80) }).Valid, Is.False);
         Assert.That((result with { Enmity = new string('x', 129) }).Valid, Is.False);
+    }
+
+    [Test]
+    public void OnlyDoubleTankDeathReleasesBossToPartyAndProvokeIgnoresNonTanks()
+    {
+        Start();
+        Threat.Damage(Boss, Mt, 500, 7);
+        Threat.Damage(Boss, Dps, 9000000, 7);
+        Threat.Heal(Healer, 19000000, 19000000);
+        Provoke(St, Boss);
+        Assert.That(Threat.Amount(Boss, St), Is.EqualTo(500 + UmadRun.ProvokeBonus(19, false)));
+        Assert.That(PartyEnmity.Seats(game.World, Boss), Is.EqualTo(new byte[] { 1, 0 }));
+        game.Kill((ISimPartyMember)St, "test");
+        Assert.That(run.Ranked(Boss), Is.SameAs(Mt));
+        Assert.That(run.Ranked(Boss, 2), Is.Null);
+        Assert.That(run.SecondBuster(Boss, Mt), Is.SameAs(Mt));
+        Assert.That(run.ThreatReview.Last(), Does.Contain("换仇未按预期完成"));
+        game.Kill((ISimPartyMember)Mt, "test");
+        Assert.That(run.Ranked(Boss), Is.SameAs(Healer));
+        Assert.That(run.Ranked(Boss, 2), Is.SameAs(Dps));
+        Mt.ReviveFromLimitBreak();
+        Threat.Damage(Boss, Mt, 1, 7);
+        Assert.That(run.Ranked(Boss), Is.SameAs(Mt));
     }
 
     [Test]

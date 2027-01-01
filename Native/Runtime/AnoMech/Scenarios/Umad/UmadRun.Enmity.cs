@@ -60,6 +60,16 @@ internal sealed partial class UmadRun : ILiveEnmity
         (!boss.HasStatus(StatusId.EpicVillain) || actor.HasStatus(StatusId.EpicHero)) &&
         (!boss.HasStatus(StatusId.FatedVillain) || actor.HasStatus(StatusId.FatedHero));
 
+    // Keep the rest of the party's balances for a double KO. Never let
+    // those balances affect a living tank's position, second hit or Provoke.
+    private bool CanLead(SimEnemy boss, SimCharacter actor)
+    {
+        if (!Eligible(boss, actor)) return false;
+        if (actor is ISimPartyMember seat && seat.Role.IsTank()) return true;
+        bool Available(PartyRole role) => world.Party.Get(role) is { } tank && Eligible(boss, tank);
+        return !Available(PartyRole.MainTank) && !Available(PartyRole.OffTank);
+    }
+
     private bool Stance(SimCharacter actor)
     {
         if (actor is not ISimPartyMember seat || !seat.Role.IsTank()) return false;
@@ -84,7 +94,7 @@ internal sealed partial class UmadRun : ILiveEnmity
         {
             var opener = stage is UmadP3FullScenario twins ? twins.AssignedTank(boss) :
                 (stage as IUmadTankTarget)?.Lead ?? PartyRole.MainTank;
-            var entry = threat[boss] = new(a => Eligible(boss, a)) { Planned = opener };
+            var entry = threat[boss] = new(a => CanLead(boss, a)) { Planned = opener };
             foreach (var role in new[] { PartyRole.MainTank, PartyRole.OffTank })
             {
                 if (world.Party.Get(role) is not { } tank || !tank.IsAlive()) continue;
@@ -103,10 +113,10 @@ internal sealed partial class UmadRun : ILiveEnmity
 
     SimCharacter? IPartyEnmitySource.EnmityHolder(SimEnemy enemy)
         => PartyEngaged && threat.TryGetValue(enemy, out var state) && state.Table.Leader is { } lead &&
-           state.Table.Read(lead) > 0 && Eligible(enemy, lead) ? lead : null;
+           state.Table.Read(lead) > 0 && state.CanTarget(lead) ? lead : null;
 
     decimal ILiveEnmity.Amount(SimEnemy enemy, SimCharacter actor) =>
-        threat.TryGetValue(enemy, out var state) && Eligible(enemy, actor) ? state.Table.Read(actor) : 0;
+        threat.TryGetValue(enemy, out var state) && state.CanTarget(actor) ? state.Table.Read(actor) : 0;
 
     private void Refresh(SimEnemy boss, BossThreat entry, string reason)
     {
@@ -124,18 +134,35 @@ internal sealed partial class UmadRun : ILiveEnmity
         Note(boss, $"{reason} · 一仇 {Seat(previous)} → {Seat(lead)}");
     }
 
+    // The owning client has already applied the practice multiplier. A room
+    // settles peer hits on its host with the same settings as the sender.
+    private CombatAiBonus ThreatBonus(SimCharacter source)
+    {
+        if (!world.Party.IsBotDriven(source) || Plugin.Game is not { } game || game.World != world) return default;
+        if (game.Mode == SessionMode.Local) return new(Plugin.Config.UmadDamage, Plugin.Config.UmadHealing);
+        return Plugin.Multiplayer is { InSession: true } room && room.Session.AiBonuses is { } shared
+            ? new(shared.damagePercent, shared.healingPercent) : default;
+    }
+
+    // Invert the integer truncation in CombatAiBonus.Scale without changing HP or rolls.
+    private static decimal BaseAmount(uint amount, int percent) =>
+        percent > 0 ? Math.Ceiling(amount * 100m / (100 + percent)) : amount;
+
     void ILiveEnmity.Damage(SimEnemy enemy, SimCharacter source, uint amount, uint action)
     {
         if (!PartyEngaged || amount == 0 || !threat.TryGetValue(enemy, out var entry) || !Eligible(enemy, source)) return;
         entry.Engaged = true;
         var bonus = action is 24 or 46 or 3624 or 16143 ? 5m : 1m;
-        entry.Table.Add(source, amount * bonus * (Stance(source) ? 10m : 1m));
+        var damage = BaseAmount(amount, ThreatBonus(source).DamagePercent);
+        entry.Table.Add(source, damage * bonus * (Stance(source) ? 10m : 1m));
         Refresh(enemy, entry, Stance(source) ? "盾姿攻击" : "攻击");
     }
 
-    void ILiveEnmity.Heal(SimCharacter source, uint amount)
+    void ILiveEnmity.Heal(SimCharacter source, uint effective, uint nominal)
     {
-        if (!PartyEngaged || amount == 0 || !Owned(source)) return;
+        if (!PartyEngaged || effective == 0 || !Owned(source)) return;
+        // Clamp after removing the bonus. A small HP deficit must not be discounted twice.
+        var amount = Math.Min(effective, BaseAmount(nominal, ThreatBonus(source).HealingPercent));
         var count = 0;
         foreach (var (boss, entry) in threat)
             if (entry.Engaged && boss.IsAlive() && Eligible(boss, source)) count++;
@@ -188,7 +215,7 @@ internal sealed partial class UmadRun : ILiveEnmity
         entry.Planned = seat.Role;
         entry.UnsafeSince = null;
         Toggle(actor, true);
-        entry.Table.Provoke(actor, ProvokeBonus(actor.Proxy.ClassJob, Stance(actor)));
+        entry.Table.Provoke(actor, ProvokeBonus(actor.Proxy.ClassJob, Stance(actor)), entry.CanTarget);
         Note(boss, $"{Seat(actor)} 挑衅 · 盾姿{(Stance(actor) ? "开" : "关")}");
         Refresh(boss, entry, "挑衅");
         if (previous != null && previous != actor && Owned(previous) && world.Party.IsBotDriven(previous) &&
@@ -215,9 +242,11 @@ internal sealed partial class UmadRun : ILiveEnmity
 
     internal SimCharacter? SecondBuster(SimEnemy boss, SimCharacter? first)
     {
-        var second = Ranked(boss, 2);
+        // A missing second tank should not cancel the hit or count as a successful swap.
+        var ranked = Ranked(boss, 2);
+        var second = ranked ?? Ranked(boss);
         Note(boss, $"毁荡 · 首刀 {Seat(first)}，二刀 {Seat(second)}" +
-            (first == second && second != null ? "" : " · 换仇未按预期完成，请核对挑衅、退避和存活情况"));
+            (first == ranked && ranked != null ? "" : " · 换仇未按预期完成，请核对挑衅、退避和存活情况"));
         return second;
     }
 
@@ -236,11 +265,14 @@ internal sealed partial class UmadRun : ILiveEnmity
                 var other = world.Party.Get(seat.Role == PartyRole.MainTank ? PartyRole.OffTank : PartyRole.MainTank);
                 if (other == null || !other.IsAlive() || !world.Party.IsBotDriven(other)) continue;
                 var ratio = entry.Table.Read(other) / entry.Table.Read(leader);
-                if (ratio > 0.80m) Toggle(other, false);
+                // The next burst can cross the entire margin in a single hit.
+                // Behind a manual tank, stay out of stance until the scripted
+                // swap or emergency takeover instead of racing their opener.
+                if (!world.Party.IsBotDriven(leader) || ratio > 0.80m) Toggle(other, false);
                 else if (ratio < 0.50m && Clock - phaseStart > 6 && Stance(leader)) Toggle(other, true);
                 continue;
             }
-            if (!entry.Engaged) continue;
+            if (!entry.Engaged || Stage == 1 && PracticeSlice == 0 && Clock - phaseStart < 1f) continue;
             entry.UnsafeSince ??= Clock;
             if (Clock - entry.UnsafeSince < 1.5f) continue;
             var tank = world.Party.Get(entry.Planned);

@@ -54,6 +54,14 @@ public sealed class CnBuildBindingTests
     {
         var builds = Build.SoilBuilds.ToArray();
         var patch = builds.Single(b => b.Release == "26-12-30-02");
+        var current = Build.Soil!;
+        Assert.That(current.Release, Is.EqualTo("27-01-01-01"));
+        Assert.That(current.DalamudSha256, Is.EqualTo("6E78B7454ABC96B8C534C14AD764B97565295D4ACF2B7CD53791E3D15734084E"));
+        Assert.That(current.FfcsSha256, Is.EqualTo("53BCF2E4D8109ADDA8BD131C7B4610D174B59E9DC333B058BDD7489E5DC31785"));
+        Assert.Throws<InvalidOperationException>(() => CnBuildBinding.Validate("ffxiv_dx11.exe",
+            Build.ExecutableSha256, patch.FfcsSha256, current.DalamudSha256));
+        Assert.Throws<InvalidOperationException>(() => CnBuildBinding.Validate("ffxiv_dx11.exe",
+            Build.ExecutableSha256, current.FfcsSha256, patch.DalamudSha256));
         var previousPatch = builds.Single(b => b.Release == "26-12-30-01");
         Assert.That(patch.DalamudVersion, Is.EqualTo(previousPatch.DalamudVersion));
         Assert.That(patch.FfcsSha256, Is.EqualTo(previousPatch.FfcsSha256));

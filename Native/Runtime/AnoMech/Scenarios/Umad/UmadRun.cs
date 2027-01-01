@@ -172,7 +172,16 @@ internal sealed partial class UmadRun(int startingStage = 1, int roomSlice = 0, 
         Taunt(boss, actor);
     }
     public bool NeedsFullHealth => Stage == 3 && UmadNumbers.WhiteHolePending(DamageTargets);
+    // Give a manual MT one short pull window, including network transit. Never
+    // reserve first place or delay manual actions, recovery pulls or drills.
+    internal bool WaitForManualTank(SimWorld arena, SimCharacter actor) =>
+        Stage == 1 && PracticeSlice == 0 && arena.Events.Elapsed - phaseStart < 2.5f &&
+        actor is ISimPartyMember { Role: PartyRole.OffTank } && arena.Party.IsBotDriven(actor) &&
+        arena.Party.Get(PartyRole.MainTank) is { } mt &&
+        mt.IsAlive() && !arena.Party.IsBotDriven(mt);
+
     public bool HoldInput(SimCharacter actor) => UmadNumbers.HoldInput(actor) ||
+        PartyEngaged && WaitForManualTank(world, actor) ||
         phase is UmadP4FullScenario p4 && p4.PrepareForStillness(actor);
     public int ReceivedHealingPercent(SimCharacter target) => UmadNumbers.HealingPercent(target);
     public (bool Ordered, SimCharacter? Target) RecoveryOrder =>

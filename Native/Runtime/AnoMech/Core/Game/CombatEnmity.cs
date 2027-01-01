@@ -7,7 +7,7 @@ namespace AnoMech.Core.Game;
 internal interface ILiveEnmity : IPartyEnmitySource
 {
     void Damage(SimEnemy enemy, SimCharacter source, uint amount, uint action);
-    void Heal(SimCharacter source, uint amount);
+    void Heal(SimCharacter source, uint effective, uint nominal);
     void Shirk(SimCharacter source, SimCharacter target);
     decimal Amount(SimEnemy enemy, SimCharacter actor);
 }
@@ -31,10 +31,11 @@ internal sealed class CombatEnmity
             rows[(int)member.Role] = (actor, actor.LifeRevision, Read(actor) + amount);
     }
 
-    internal void Provoke(SimCharacter actor, decimal bonus)
+    internal void Provoke(SimCharacter actor, decimal bonus, Func<SimCharacter, bool> eligible)
     {
         var highest = 0m;
-        foreach (var row in rows) highest = Math.Max(highest, Read(row.Owner));
+        foreach (var row in rows)
+            if (row.Owner != null && eligible(row.Owner)) highest = Math.Max(highest, Read(row.Owner));
         Add(actor, highest - Read(actor) + bonus);
     }
 

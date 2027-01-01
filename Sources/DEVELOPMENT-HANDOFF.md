@@ -12,9 +12,41 @@
 
 ### Isshoni field status
 
-2027-01-01 CST · **The 0.2.3 patch has passed local release checks.** The [published build](https://github.com/ayumocha/Moniqi.Practice/releases/tag/isshoni-v0.2.2) at commit `c154a30` was loaded in the inn. The 1,740 offline passes below cover the recorded candidate. Remote play by the group remains unverified. The group’s next field check should use 0.2.3 on all seats.
+2027-01-01 CST · **Isshoni 0.2.4.0 passed local release checks and inn initialization.** Use the same [release](https://github.com/ayumocha/Moniqi.Practice/releases/tag/isshoni-v0.2.4) for the next group check. Live multiplayer behavior is pending field verification.
 
 Use the [field checklist and roadmap](ACTIVE-DEVELOPMENT-PLAN.md#isshoni-roadmap) to triage reports. Record the observed symptom, host and guest evidence, reproduction status and next decision here. Keep this field status separate from the frozen test results. The existing indexed marker hotbar warning predates 0.2.2. Check its impact if a player reports a marker problem.
+
+#### Isshoni 0.2.4.0 release verification (2027-01-01 CST)
+
+- Rebuilt the main plugin and the version-only ACT companion under `Builds/Isshoni-024`. SHA-256 for the 15-file `source.sha256` manifest is `9B484D668D653644764209EEA59A354EC712060A522D1C1A0882B8F838D444E2`. The hashes for `IsshoniBandHelper.dll`, `AnoMech.Tests.dll` and `Isshoni.ACT.dll` are `A225641C6E31B4BB01243DC57CFB1560AC57AAB0693EB5749A6BBB1430F5A2B5`, `88DD0C05A23F5931D86E2549B082C014821A432D9914EE972302475CD5F880CE` and `ADB827567D2C2681ECF30D226167F7DD6B5CE8CE39CC01E62D6F89C2EA9E117B`.
+- Reran all ten exact filters in the tank-priority section below under `verified/` against the same release binaries. 128 distinct tests passed with zero failures, skips or inconclusive results. The normal-HP run cleared P5 at 1033.40 s with zero deaths. The earlier unrelated failures remain outside this scoped run.
+- Confirmed idle inn territory 1205 before file replacement and again before reload. At 19:34 CST the disk and loaded MVID both matched `e72a5b88-0acb-471a-93a5-db6a1da9c4c6`. Initialization and heartbeat succeeded on Orange 27-01-01-01. The existing indexed marker hotbar warning and two slow snapshot warnings appeared. No practice entry was performed.
+
+#### Local tank priority and Orange update (2027-01-01 CST)
+
+**Scope.** Pre-release verification on top of 0.2.3.0. The solo report described an MT needing Provoke to open. A manual combo reproduced AI ST takeovers at 6.60 s (PLD) and 8.00 s (DRK) after the AI reopened stance. In Umad, an eligible living tank now takes priority for targeting, second place, Provoke and the party display. Healer and DPS balances remain available if neither tank can take the boss. Per-boss restrictions still apply to the twins. The second buster falls back to the sole holder if necessary and records a missed swap. A manual MT has a 2.5 s window before the AI ST attacks in the full P1 opener. AI stance waits for the planned handoff or recovery when following a manual tank. Threat discounts practice multipliers and credits confirmed HP gain, including host-clamped peer heals. No changes to Bird PF assignments, combat damage, or swap timestamps.
+
+**Compatibility.** Verified [Orange 27-01-01-01](https://github.com/Dalamud-DailyRoutines/Dalamud/releases/tag/27-01-01-01) assets 983234090 and 983234095 against the published SHA-256 digests pinned in the client contract. Verified all 91 listed files against the hash list and compared their extracted SHA-256 values with the installed SDK. Dalamud remains 15.0.5.0 and FFXIVClientStructs moved to 7.58.1.9871. Retained 26-12-30-02 and tested rejection of mixed pairs. No live loading, deployment or publication.
+
+**Offline evidence.** Release build under `Builds/Isshoni-024-threat`. The same `IsshoniBandHelper.dll` SHA-256 `F8261244C6FAFD1DF07CC1BDD68FA65FA725D6E47B9542B9ADA7FF62E58C4EE0` was verified in every counted shard. 128 distinct passes, 0 failures, 0 skipped, 0 inconclusive. The continuous 30 Hz seed 101 run used normal HP, invulnerability off, +50% AI damage, +80% AI healing and 60% practice reduction. P5 cleared at 1033.40 s with zero deaths and 597 simulated inputs. The separate manual MT fixtures use maximum AI bonuses, actual stance and two melee combos for each of PLD, WAR, DRK and GNB through the first swap. The room fixtures use a manual WAR as host and guest. Live network and game validation remain pending.
+
+- `check` counts only full, room and bird1–bird5 (71 passes). Source manifest SHA-256 `D2D8A3564C15D1BAB83FBD36D5D2A8F313EF37417CE61FF985D18486545B53A3`, test DLL `CF1E5CB431968E062A79CFCE49C9DEC9651B8D433646C6E770F53183E8650159`.
+- `north` replaces mt, threat and lan (57 passes). The initial four extended MT tests pointed the lethal cleave south through the party. Corrected the solo and room fixtures to stand north and checked ST survival. Only these two test sources changed. Final ten-file `sources.sha256` SHA-256 `2EBA7E37923B62DD00B00E823A6BCFF60A5ADC588E33443867F7FEC74714CA95`, test DLL `3253D491FD72667ED5EEB8D54894E97DB44305F076C9899A4B957B35A85C083B`.
+
+Exact isolated NUnit full-name filters, in order full, room, bird1–bird5, mt, threat and lan.
+
+```text
+UmadEnmityTests[.]NormalHealthPull[(]0[)]$
+(RoomRecoveryTests|EightSeatRoomRecoveryTests|EightSeatRoomSyncTests|RoomAiBonusTests|UmadAssignmentTests|CnBuildBindingTests)[.]
+UmadBirdPfFullTests[.]P1FullBirdPfSurvivesAllMechanics
+UmadBirdPfFullTests[.]P2FullBirdPfSurvivesAllMechanics
+UmadBirdPfFullTests[.]P3FullBirdPfSurvivesAllMechanics
+UmadBirdPfFullTests[.]P4FullBirdPfSurvivesAllMechanics
+UmadBirdPfFullTests[.](P5FullBirdPfSurvivesAllMechanics|BirdReviewBothTankSwaps)
+UmadEnmityTests[.](ManualMt|PracticeBoost|OnlyDoubleTank)
+UmadEnmityTests[.](?!NormalHealthPull|ContinuousWithPlayerInput|ManualMt|PracticeBoost|OnlyDoubleTank)
+LanSceneTests[.].*umad|PeerShieldOwnershipTests[.]Umad
+```
 
 #### Isshoni 0.2.3.0 release candidate (2027-01-01 CST)
 

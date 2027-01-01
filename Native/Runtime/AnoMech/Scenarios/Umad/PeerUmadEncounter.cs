@@ -39,7 +39,8 @@ internal sealed class PeerUmadEncounter(SimWorld world, UmadRun run) : ILiveComb
     public bool CanPrecast(SimCharacter source, SimEnemy target, uint action, float castSeconds) =>
         UmadRun.CanOpen(world, source, target, CountdownTarget, action, castSeconds, CountdownRemaining);
     public bool NeedsFullHealth => run.Stage == 3 && UmadNumbers.WhiteHolePending(DamageTargets);
-    public bool HoldInput(SimCharacter actor) => UmadNumbers.HoldInput(actor);
+    public bool HoldInput(SimCharacter actor) => UmadNumbers.HoldInput(actor) ||
+        PartyEngaged && run.WaitForManualTank(world, actor);
     public int ReceivedHealingPercent(SimCharacter target) => UmadNumbers.HealingPercent(target);
     public (bool Ordered, SimCharacter? Target) RecoveryOrder =>
         UmadNumbers.RecoveryOrder(world, run.Stage, run.Mirror(world)?.NextHealing ?? 0);

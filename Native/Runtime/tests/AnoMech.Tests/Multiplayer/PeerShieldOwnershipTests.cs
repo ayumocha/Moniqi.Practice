@@ -5,6 +5,7 @@ using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Multiplayer;
+using AnoMech.Scenarios.Umad;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
 namespace AnoMech.Tests;
@@ -32,6 +33,66 @@ public sealed class PeerShieldOwnershipTests
             impact.Confirm(execution);
         }
         finally { Assert.That(client.Multiplayer.SetMyProtection(prior), Is.True); }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void UmadManualMainTankOpensWithoutProvoke(bool guestTank)
+    {
+        const PartyRole tank = PartyRole.MainTank, sage = PartyRole.ShieldHealer;
+        var duty = ProjectRoomDuty.All.Single(entry => entry.Id == "umad.full");
+        ClientCombatRuntime? runtime = null;
+        var inputs = new List<(double At, int Client, Action<TestClient> Input)>();
+        int owner = guestTank ? 1 : 0;
+        void Use(TestClient c, PlayerAction action)
+        {
+            if (c.IsHost)
+            {
+                runtime!.ObserveAccepted(action);
+                Assert.That(runtime.Prepare(action)?.Commit(), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+            }
+            c.Fake.UserActions.Act(action);
+        }
+        for (var i = 0; i < 120; i++) inputs.Add((.1 + i * .1, owner, _ => runtime!.Tick()));
+        inputs.Add((.3, owner, c =>
+        {
+            var actor = c.Game.Player!;
+            Use(c, new(PlayerActionStep.Resolved, ActionType.Action, 48, actor.GameObjectId.Id, 0, 110));
+        }));
+        void Attack(double at, uint action, ushort sequence) => inputs.Add((at, owner, c =>
+        {
+            var run = (UmadRun)c.Game.ActiveScenario!;
+            var boss = c.IsHost ? run.DamageTargets.Single() : new PeerUmadEncounter(c.Game.World, run).DamageTargets.Single();
+            c.Game.Player!.SetPosition(boss.Position + new System.Numerics.Vector3(0, 0, -6));
+            Use(c, new(PlayerActionStep.Resolved, ActionType.Action, action, boss.GameObjectId.Id, 0, sequence));
+        }));
+        Attack(1.1, 31, 111);
+        Attack(3.8, 37, 112);
+        Attack(6.5, 42, 113);
+        foreach (var at in new[] { 2.8, 5.5, 9.0 })
+            inputs.Add((at, 0, c =>
+            {
+                var run = (global::AnoMech.Scenarios.Umad.UmadRun)c.Game.ActiveScenario!;
+                var trace = string.Join("\n", run.ThreatReview);
+                Assert.That(run.Ranked(run.DamageTargets.Single()), Is.SameAs(c.Game.World.Party.Get(tank)), trace);
+                Assert.That(trace, Does.Contain("盾姿攻击").And.Not.Contain("挑衅"));
+            }));
+        inputs.Add((12.5, 0, c => c.Game.Reset()));
+        try
+        {
+            var run = MultiplayerRun.Play(duty.Create().GetType(), 0, 2026,
+                new PlayerSeat(guestTank ? sage : tank, false), [new PlayerSeat(guestTank ? tank : sage, false)],
+                roomDuty: duty, publishDuty: true, configure: c =>
+                {
+                    c.Fake.BattleCharas.Player.Level = 100;
+                    c.Fake.BattleCharas.Player.ClassJob = c.IsHost != guestTank ? (byte)21 : (byte)40;
+                    c.Multiplayer.PrepareCombatJob = (job, ready) => { c.Fake.BattleCharas.Player.ClassJob = job; ready(null); };
+                    if (c.IsHost != guestTank) c.Do(() => runtime = new ClientCombatRuntime(c.Game));
+                }, inputs: inputs);
+            Assert.That(run.Failure, Is.Null);
+            Assert.That(run.InputsLeft, Is.Zero);
+        }
+        finally { runtime?.Dispose(); }
     }
 
     [Test]
