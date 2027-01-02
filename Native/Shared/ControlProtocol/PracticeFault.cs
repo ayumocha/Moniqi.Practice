@@ -29,7 +29,7 @@ namespace Moniqi.Control.Protocol
         public static readonly PracticeFault Compatibility = new("P102", "练习环境未通过兼容检查", "核对游戏版本与登录入口，在「环境设置」检查更新。没有匹配版本时请等待适配。");
         public static readonly PracticeFault Initialize = new("P103", "插件初始化失败", "检查游戏与卫月版本，更新对应环境后重启练习客户端。");
         public static readonly PracticeFault GameBuild = new("P104", "国服游戏文件与练习版本不匹配", "请核对游戏版本和安装路径，更新对应练习组件后重启游戏。");
-        public static readonly PracticeFault FrameworkBuild = new("P105", "卫月核心文件未通过版本校验", "请从帮手的蓝月或橙月登录入口更新对应环境并重启游戏。");
+        public static readonly PracticeFault FrameworkBuild = new("P105", "当前卫月版本尚未通过兼容校验", "请在卫月插件安装器中检查插件更新。若已是最新版，请等待适配。");
         public static readonly PracticeFault StructsBuild = new("P106", "FFXIVClientStructs.dll 与卫月不配套", "请通过对应登录入口更新整套卫月组件并重启游戏。");
         public static readonly PracticeFault PluginTarget = new("P107", "插件与当前卫月渠道不配套", "请从实际使用的蓝月或橙月登录入口重新安装对应插件并重启游戏。");
         public static readonly PracticeFault FrameworkDependency = new("P108", "卫月依赖文件缺失或接口不兼容", "请从原登录入口修复卫月组件并重启游戏。仍失败时请检查帮手更新。");

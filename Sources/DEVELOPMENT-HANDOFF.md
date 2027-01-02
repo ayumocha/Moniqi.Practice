@@ -14,6 +14,26 @@
 
 #### Published baseline
 
+2027-01-03 CST · [Isshoni 0.2.10.0](https://github.com/ayumocha/Moniqi.Practice/releases/tag/isshoni-v0.2.10) accepts the reviewed [Orange 27-01-02-01](https://github.com/Dalamud-DailyRoutines/Dalamud/releases/tag/27-01-02-01) set and retains 27-01-01-01. The host changed while the assembly version and native structures stayed the same. Verified archive 989212046 and list 989212039 against the publisher SHA-256 digests recorded in the client contract. All 91 listed files matched the archive and installed SDK. MQ-P105 now directs users to plugin updates in both the window and copied report. The ACT receiver change is version-only. No trigger changes, game entry or hot reload.
+
+Nine inputs were frozen before verification. The distribution and test copies of the plugin matched. Offline FrameworkLoaderCheck `host-soil` resolved 6,254 types on both January builds using the release DLL (MVID `29c6d9cb-07c4-488b-adf0-3dbcf945e306`). Both completed suites below had zero failures and zero skips.
+
+- `compat.trx` — 18 passed. VSTest filter `FullyQualifiedName~CnBuildBindingTests|FullyQualifiedName~CnTerritorySyncTests`.
+- `bridge.trx` — 163 passed, unfiltered ControlBridgeTests.
+- Release-specific exception authorized for this compatibility patch only. The shared encounter run was stopped on request and is excluded. No combat or multiplayer qualification is claimed for this build.
+
+| Frozen artifact | SHA-256 |
+| --- | --- |
+| source.sha256 | `573A1643C3154D8B78E035BB8D60002D7170768098C6FC874F7A36AEC2541682` |
+| IsshoniBandHelper.dll | `AD20788E3215A52257988E87D9AA5515299521A6205CAA91014302B4FB13C931` |
+| AnoMech.Tests.dll | `F3F5EF7B36DFA12873A439940B42E4FA182E736830FF677A92EB673B10E1D1E1` |
+| Isshoni.ACT.dll | `07B1FB5D12C88BFBDDC25B54B9894A517730182C5CD3EC954A87A74D477FAF0B` |
+| ControlBridgeTests.dll | `D1AEB3C10482B8D4CAE5142534E15068EE08E0F04D468EC8B244F82B87E1F874` |
+| FrameworkLoaderCheck.dll | `B05D99687D139243464BFDF0774A18BFFB235CE913560A69EF7AC60E907B838D` |
+| test-encounter-core.ps1 | `D67D420E5B338DBDD73C5564E0D54773C9E7008B0F81DA384637A8C0C5A8550E` |
+
+#### Previous release (0.2.9.0)
+
 2027-01-03 CST · [Isshoni 0.2.9.0](https://github.com/ayumocha/Moniqi.Practice/releases/tag/isshoni-v0.2.9) updates P2 Forsaken tower assignments, review references and the [Bird PF guide v1.6](../UMAD-BIRD-PF-SPEC.md). See the field evidence and reproduction below. Both host and guests should update. Only the ACT receiver version changed. No ACT trigger changes, game launch, deployment to a running client or live party verification.
 
 The release freeze covers 12 changed inputs before this ledger entry. SHA-256 checks matched before and after the tests, including the plugin staged for distribution and the copy next to the test assembly. All three suites had zero failures and zero skips.

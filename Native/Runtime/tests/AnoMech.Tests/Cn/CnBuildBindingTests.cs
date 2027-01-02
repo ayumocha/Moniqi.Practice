@@ -55,8 +55,15 @@ public sealed class CnBuildBindingTests
         var builds = Build.SoilBuilds.ToArray();
         var patch = builds.Single(b => b.Release == "26-12-30-02");
         var current = Build.Soil!;
-        Assert.That(current.Release, Is.EqualTo("27-01-01-01"));
-        Assert.That(current.DalamudSha256, Is.EqualTo("6E78B7454ABC96B8C534C14AD764B97565295D4ACF2B7CD53791E3D15734084E"));
+        var januaryFirst = builds.Single(b => b.Release == "27-01-01-01");
+        Assert.That(januaryFirst.DalamudSha256, Is.EqualTo("6E78B7454ABC96B8C534C14AD764B97565295D4ACF2B7CD53791E3D15734084E"));
+        Assert.That(current.Release, Is.EqualTo("27-01-02-01"));
+        Assert.That(current.ArchiveAssetId, Is.EqualTo(989212046));
+        Assert.That(current.ArchiveSha256, Is.EqualTo("230090E26D239697F7FB70AD9145A77762A4AA4679A045778F627D409F521D59"));
+        Assert.That(current.HashListSha256, Is.EqualTo("B507FC1194CBF95210121DD6498D6C70BEB7080C9575889D6975E1FEED533021"));
+        Assert.That(current.DalamudSha256, Is.EqualTo("BAEC57860461925E4C5894B949540A71E923AB108030FEB9844420DC55C8FDDC"));
+        Assert.That(current.FfcsSha256, Is.EqualTo(januaryFirst.FfcsSha256));
+        Assert.That(current.DalamudVersion, Is.EqualTo(januaryFirst.DalamudVersion));
         Assert.That(current.FfcsSha256, Is.EqualTo("53BCF2E4D8109ADDA8BD131C7B4610D174B59E9DC333B058BDD7489E5DC31785"));
         Assert.Throws<InvalidOperationException>(() => CnBuildBinding.Validate("ffxiv_dx11.exe",
             Build.ExecutableSha256, patch.FfcsSha256, current.DalamudSha256));
@@ -150,6 +157,20 @@ public sealed class CnBuildBindingTests
             Build.ExecutableSha256, structs, new string('0', 64), target, new Version(7, 58, 1, 9792)));
         Assert.That(failure!.Message, Does.Contain($"已加载 Dalamud {target}").And.Contain("文件校验")
             .And.Contain(isSoil ? Build.Soil.Release : "蓝月"));
+    }
+
+    [Test]
+    public void UnverifiedHostDirectsPlayersToPluginUpdatesInBothMessages()
+    {
+        var failure = Assert.Throws<InvalidOperationException>(() => CnBuildBinding.ValidatePatch("soil",
+            Build.ExecutableSha256, Build.Soil!.FfcsSha256, new string('0', 64),
+            typeof(Dalamud.Plugin.Services.IClientState).Assembly,
+            typeof(FFXIVClientStructs.FFXIV.Client.Game.Character.Character).Assembly));
+        Assert.That(CnBuildBinding.FailureOf(failure!), Is.EqualTo(CnBuildBinding.Mismatch.Framework));
+        var fault = Moniqi.Control.Protocol.PracticeFault.FrameworkBuild;
+        foreach (var message in new[] { fault.WithDetail(failure!.Message), fault.Message })
+            Assert.That(message, Does.StartWith("[MQ-P105]").And.Contain("卫月插件安装器")
+                .And.Contain("等待适配").And.Not.Contain("登录入口"));
     }
 
     [Test]

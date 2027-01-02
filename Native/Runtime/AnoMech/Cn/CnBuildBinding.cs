@@ -55,7 +55,7 @@ internal static class CnBuildBinding
             ? $"橙月 {string.Join("、", build.SoilBuilds.Select(b => b.Release))}（Dalamud {target}，FFXIVClientStructs {orange.FfcsVersion}）"
             : $"蓝月（Dalamud {target}，FFXIVClientStructs {build.FfcsVersion}）";
         throw Rejected(knownFramework ? Mismatch.Structs : Mismatch.Framework,
-            $"{mismatch}。已加载 Dalamud {hostVersion}，FFXIVClientStructs {structsVersion}。此插件适配{expected}。请在帮手选择对应登录入口更新，重启游戏。");
+            $"{mismatch}。已加载 Dalamud {hostVersion}，FFXIVClientStructs {structsVersion}。此插件适配{expected}。请检查卫月和插件更新。");
     }
 
     internal static string VerifyCurrentProcess()
@@ -153,7 +153,7 @@ internal static class CnBuildBinding
         var root = Path.GetDirectoryName(framework.Location)!;
         var patch = CnFrameworkPatch.Read(root, channel, advertised: framework.GetName().Version);
         if (patch == null || patch.Game != gameHash || patch.Dalamud != hostHash)
-            throw Rejected(Mismatch.Framework, "尚未核对本次卫月更新。请在帮手中选择对应登录入口，完成官方组件校验后重启游戏。");
+            throw Rejected(Mismatch.Framework, "当前卫月版本尚未通过兼容校验。请在卫月插件安装器中更新「一休尼乐队小帮手」。若已是最新版，请等待适配。");
         if (patch.Structs != structsHash || !string.Equals(root, Path.GetDirectoryName(structs.Location), StringComparison.OrdinalIgnoreCase))
             throw Rejected(Mismatch.Structs, "已加载的游戏结构库与核对过的卫月组件不一致，请从对应登录入口修复。");
         CheckReferences(typeof(CnBuildBinding).Assembly);
