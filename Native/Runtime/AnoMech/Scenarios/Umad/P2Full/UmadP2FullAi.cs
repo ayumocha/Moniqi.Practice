@@ -89,7 +89,11 @@ public sealed class UmadP2FullAi : IScenarioAi<UmadP2FullState>
         Move(134.5f, PostEmbraceResetSpots, jitter: 0.2f);
         Move(148.4f, () => FirstWingsSafeSpots(state), jitter: 0.15f);
         Move(152.4f, TrineCenterWaitSpots, jitter: 0.15f);
-        Move(158.05f, () => TrineAndDoubleWingsSpots(state), jitter: 0.1f, sprint: true);
+        var spots = TrineSpots(state.TrineWave1Indices, state.TrineWave2Index, state.TrineCenterIsRight);
+        Move(158.05f, () => AiMove.Create(spots.Entry, spots.Far, spots.Party, spots.Party,
+            spots.Party, spots.Party, spots.Party, spots.Party).NaturalOrder(), sprint: true, precise: true);
+        if (spots.Entry != spots.Near)
+            Move(TrineAdjustTime, () => AiMove.Single(PartyRole.MainTank, spots.Near), precise: true);
         Move(163.0f, () => UltimateEmbraceSpots(state.SecondUltimateEmbrace), jitter: 0.15f);
         Move(174.0f, StormRaidwideStackSpots, jitter: 0.2f);
     }
@@ -341,33 +345,24 @@ public sealed class UmadP2FullAi : IScenarioAi<UmadP2FullState>
         return AiMove.Create(coords).NaturalOrder();
     }
 
-    private static IAiMove TrineAndDoubleWingsSpots(UmadP2FullState state)
+    internal const float TrineAdjustTime = 160.10f;
+
+    internal static (Vector2 Entry, Vector2 Near, Vector2 Far, Vector2 Party) TrineSpots(
+        int[] first, int second, bool centerRight)
     {
-        var (partyIdx, tankIdx) = state.PickTrineSafePair();
-        var partyDir = Vector2.Normalize(UmadP2FullState.OuterTrines[partyIdx].Center);
-        var tankDir = Vector2.Normalize(UmadP2FullState.OuterTrines[tankIdx].Center);
+        var (party, tank) = UmadP2FullState.PickTrineSafePair(first);
+        var side = centerRight == (tank % 2 == 0) ? 1 : -1;
+        var adjacent = (tank + side + 6) % 6;
+        var openAfterSecond = adjacent == second || first.Contains(adjacent) && adjacent != party;
+        var inner = Spot(tank, side * 19, 9.2f);
+        var near = openAfterSecond ? Spot(tank, side * 30, 9.2f) : inner;
+        return (adjacent == second ? inner : near, near, Spot(tank, 6, 18.9f), Spot(party, 5, 14f));
 
-        var partySpot = partyDir * 14.6f;
-        var mtSpot = Rotate(tankDir, -15f * MathF.PI / 180f) * 11.8f;
-        var stSpot = Rotate(tankDir, 15f * MathF.PI / 180f) * 19.2f;
-
-        var coords = new Vector2?[8];
-        coords[(int)PartyRole.MainTank] = mtSpot;
-        coords[(int)PartyRole.OffTank] = stSpot;
-        coords[(int)PartyRole.RegenHealer] = partySpot;
-        coords[(int)PartyRole.ShieldHealer] = partySpot;
-        coords[(int)PartyRole.MeleeDpsA] = partySpot;
-        coords[(int)PartyRole.MeleeDpsB] = partySpot;
-        coords[(int)PartyRole.PhysRangedDps] = partySpot;
-        coords[(int)PartyRole.CasterDps] = partySpot;
-        return AiMove.Create(coords).NaturalOrder();
-    }
-
-    private static Vector2 Rotate(Vector2 v, float radians)
-    {
-        var c = MathF.Cos(radians);
-        var s = MathF.Sin(radians);
-        return new Vector2(v.X * c - v.Y * s, v.X * s + v.Y * c);
+        static Vector2 Spot(int sector, int offset, float radius)
+        {
+            var angle = (sector * 60 + offset) * MathF.PI / 180f;
+            return new Vector2(MathF.Sin(angle), -MathF.Cos(angle)) * radius;
+        }
     }
 
     private static IAiMove StormRaidwideStackSpots()

@@ -1,6 +1,6 @@
 ---
 title: Dancing Mad Ultimate (绝妖星乱舞 / Umad / U7b) — CN PF Bird Strategy Specification (鸟野一套)
-spec_version: 1.4
+spec_version: 1.5
 reviewed: 2027-01-02
 branch: my-cn-adapt
 duty_id: Umad / U7b
@@ -15,6 +15,8 @@ codebase_root: Native/Runtime/AnoMech/Scenarios/Umad/
 ---
 
 # 绝妖星乱舞（Umad / U7b）国服鸟野一套 — AI 可解析机制与站位规范
+
+> **2027-01-02 · v1.5** — Updated P2 Trine positioning and double Wings guidance with MMW and CN clear examples.
 
 > **2027-01-02 · v1.4** — Clarified P3 role grouping and P4 eye-holder facing using [CN FFLogs observations](Sources/DEVELOPMENT-HANDOFF.md#bird-pf-firewall-and-gaze-evidence). [REMOVED] Unrestricted nearest-four wording for a full party and the instruction for true-eye holders to turn their backs to each other. No simulation change.
 
@@ -194,10 +196,10 @@ codebase_root: Native/Runtime/AnoMech/Scenarios/Umad/
 - **双翼（最近 + 最远死刑）+ 穿入第 1 轮空位**：
   - **选角规则（`PickTrineSafePair`）**：
     - **双 T 三角**：从 `A` 起**逆时针（含 A）**找第 1 个第 1 轮三角角。
-      - `MT`：向逆时针偏 15°、半径 `11.8m`（全场**最近**）。
-      - `ST`：向顺时针偏 15°、半径 `19.2m`（全场**最远**，贴死场边）。
-    - **6 人群三角**：从 `A` 起**顺时针（不含 A）**找第 1 个第 1 轮三角角。
-      - 全员 6 人站半径 `14.6m`（由外向内第 1 环，严格满足 `11.8 < 14.6 < 19.2`）。
+      - `MT`：首轮炸完进空位，避开场中三角的钢铁，尽量靠内引导最近。邻位若是第二轮，等它炸完再靠过去。不要每次都站死正西。
+      - `ST`：在双 T 区贴边引导最远，拉开两次圆形死刑，各自开减伤。
+    - **六人组**：从 A 顺时针（不含 A）找首个第一轮三角，由场边往内一环集合。比 MT 远，比 ST 近，等双翼锁定后再回中。
+    - [MMW 站位细节](https://mmw-ffxiv.feishu.cn/wiki/QcTowwlWxihWg9kNE3hcy6Qnnvg#MoQOdwllEo1T4WxOR0DcFNYEnzf)给出的是相对位置。[国服样本一](https://www.fflogs.com/reports/dFmjTQkgRf1rvnpz#fight=4)和[样本二](https://www.fflogs.com/reports/4cNF3YHTm7ZGRXBg#fight=5)中，近 T、六人组中心和远 T 距场中约为 8–9、14、18–19 米。练习按相对距离引导，不用卡米数。
 
 ---
 

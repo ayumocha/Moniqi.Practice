@@ -6,7 +6,7 @@
     <AssemblyName>Isshoni.ACT</AssemblyName>
     <RootNamespace>Moniqi.PracticeAct</RootNamespace>
     <AssemblyTitle>一休尼乐队小帮手 · ACT</AssemblyTitle>
-    <Version>0.2.6.0</Version>
+    <Version>0.2.7.0</Version>
     <DebugType>none</DebugType>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ActApi Condition="'$(ActApi)' == '' and Exists('$(ActDirectory)\DLibs\Advanced Combat Tracker.dll')">$(ActDirectory)\DLibs\Advanced Combat Tracker.dll</ActApi>

@@ -1105,6 +1105,52 @@ public sealed class UmadBirdPfFullTests
         }
     }
 
+    [TestCase(260, -9.25f, 0f, -13.8f, -13.6f, 12.4f, -6.5f)]
+    [TestCase(69, -6.35f, -7.04f, -13.89f, -12.05f, 10.91f, 9.28f)]
+    [TestCase(152, -4.62f, -7f, .57f, -18.62f, 12.45f, -6.51f)]
+    [TestCase(39, 2.95f, -7.56f, -.07f, -18.44f, -13.41f, 4.48f)]
+    public void TrineDrillReachesBirdPositionsBeforeDoubleWings(int seed,
+        float mx, float mz, float sx, float sz, float px, float pz)
+    {
+        var director = UmadPracticeDirector.Active;
+        director.ResetAll();
+        try
+        {
+            director.SetSelectedSlice(2, 2);
+            var sampled = false;
+            var (passed, summary) = ExecuteUmadStage(2, seed, 25.5f, (game, elapsed) =>
+            {
+                if (sampled || elapsed < 24.35f) return;
+                sampled = true;
+                var teaching = game.World.Teaching;
+                teaching.Mode = TeachingMode.FullGuide;
+                var cue = teaching.ReadOverlay(inCombat: true)!;
+                Assert.That(cue.Title, Does.Contain("双翼"));
+                Assert.That(cue.Callouts.Count, Is.EqualTo(3));
+                foreach (var role in Enum.GetValues<PartyRole>())
+                {
+                    var actual = game.World.Party.Get(role)!.Position;
+                    var (x, z, label) = role switch
+                    {
+                        MainTank => (mx, mz, "MT 近"),
+                        OffTank => (sx, sz, "ST 远"),
+                        _ => (px, pz, "六人内一环")
+                    };
+                    var marker = cue.Callouts.Single(c => c.Label == label);
+                    Assert.That(Vector3.Distance(actual, new(x, 0, z)), Is.LessThan(role == MainTank ? 2f : 3.5f),
+                        $"{role} actual={actual}");
+                    Assert.That(Vector3.Distance(actual, marker.Position), Is.LessThan(.45f), role.ToString());
+                    Assert.That(cue.Visuals.OfType<TeachingVisual.Circle>().Any(c => c.Label == label && c.Center == marker.Position), Is.True);
+                }
+            }, enableTeaching: true);
+            Assert.That(passed && sampled, Is.True, summary);
+        }
+        finally
+        {
+            director.ResetAll();
+        }
+    }
+
     [TestCase(201)]
     [TestCase(202)]
     [TestCase(203)]

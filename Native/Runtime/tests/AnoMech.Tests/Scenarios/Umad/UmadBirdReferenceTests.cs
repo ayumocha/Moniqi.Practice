@@ -69,6 +69,60 @@ internal class UmadBirdReferenceTests
     }
 
     [Test]
+    public void TrineNearBaitFollowsTheCenterAndWaitsForTheSecondBlast()
+    {
+        var west = UmadP2FullAi.TrineSpots([1,3,5], 4, true);
+        Assert.That(Vector2.Distance(west.Near, new(-9.25f, 0)), Is.LessThan(.6f));
+        Assert.That(Vector2.Distance(west.Far, new(-13.8f, -13.6f)), Is.LessThan(3f));
+        Assert.That(west.Entry.Y, Is.LessThan(-1.6f));
+        Assert.That(west.Party.X, Is.GreaterThan(11f));
+        Assert.That(west.Party.Y, Is.InRange(-8f, -4f));
+        var flipped = UmadP2FullAi.TrineSpots([1,3,5], 4, false);
+        Assert.That(Vector2.Distance(flipped.Near, new(-5.93f, -7.19f)), Is.LessThan(1f));
+        Assert.That(flipped.Entry, Is.EqualTo(flipped.Near));
+        Assert.That(flipped.Far, Is.EqualTo(west.Far));
+        Assert.That(flipped.Party, Is.EqualTo(west.Party));
+        var southWest = UmadP2FullAi.TrineSpots([1,3,4], 5, true);
+        Assert.That(Vector2.Distance(southWest.Near, new(-9.07f, 1.67f)), Is.LessThan(2f));
+        Assert.That(Vector2.Distance(southWest.Far, new(-15.32f, 10.19f)), Is.LessThan(3.5f));
+        Assert.That(Vector2.Distance(southWest.Party, new(12.44f, -6.27f)), Is.LessThan(1f));
+    }
+
+    [Test]
+    public void TrineAllWaveOrdersKeepTheInnerBaitClearOfLaterVertices()
+    {
+        var count = 0;
+        for (var a = 0; a < 4; a++)
+        for (var b = a + 1; b < 5; b++)
+        for (var c = b + 1; c < 6; c++)
+        {
+            int[] first = [a,b,c];
+            var remaining = Enumerable.Range(0, 6).Except(first).ToArray();
+            foreach (var second in remaining)
+            foreach (var right in new[] { true, false })
+            {
+                var (entry, mt, st, group) = UmadP2FullAi.TrineSpots(first, second, right);
+                var label = $"{a}{b}{c}/{second}, centerRight={right}";
+                var last = remaining.Where(i => i != second).ToArray();
+                foreach (var v in UmadP2FullState.GetWaveVertices([second], false, right))
+                foreach (var pos in new[] { entry, st, group })
+                    Assert.That(Vector2.Distance(pos, v), Is.GreaterThan(6.3f), label);
+                foreach (var v in UmadP2FullState.GetWaveVertices(last, true, right))
+                foreach (var pos in new[] { mt, st, group })
+                    Assert.That(Vector2.Distance(pos, v), Is.GreaterThan(6.3f), label);
+                Assert.That(mt.Length(), Is.InRange(8f, 10f), label);
+                Assert.That(st.Length(), Is.InRange(18f, 19.7f), label);
+                Assert.That(group.Length(), Is.InRange(13f, 15f), label);
+                Assert.That(Vector2.Distance(mt, st), Is.GreaterThan(7f), label);
+                Assert.That(Vector2.Distance(mt, group), Is.GreaterThan(7f), label);
+                Assert.That(Vector2.Distance(st, group), Is.GreaterThan(7f), label);
+                count++;
+            }
+        }
+        Assert.That(count, Is.EqualTo(120));
+    }
+
+    [Test]
     public void TrueEyesFaceBossAndFalseEyesFaceEachOther()
     {
         foreach (var dir in new[] { Vector3.UnitZ, Vector3.Normalize(new Vector3(1,0,1)), Vector3.Normalize(new Vector3(-1,0,1)) })
@@ -119,7 +173,8 @@ internal class UmadBirdReferenceTests
         static string Guide(int stage) => string.Join(" ", UmadTeaching.OverviewForStage(stage).Chapters!
             .Select(x => $"{x.Title} {x.Principle} {x.WatchFor} {x.BirdPfSolution}"));
         Assert.That(Guide(1), Does.Not.Contain("上火下冰").And.Contain("H2 认 D").And.Contain("反方向"));
-        Assert.That(Guide(2), Does.Contain("同图标").And.Contain("扇形左位"));
+        Assert.That(Guide(2), Does.Contain("同图标").And.Contain("扇形左位")
+            .And.Contain("相邻位置若是第二轮").And.Contain("ST 在同一区域贴边").And.Contain("由场边往内一环"));
         Assert.That(Guide(3), Does.Contain("锁1、攻2、攻3").And.Contain("禁2 单独").And.Not.Contain("同时击杀"));
         Assert.That(Guide(3), Does.Contain("全员存活").And.Contain("按职能").And.Contain("同侧").And.Contain("不同组")
             .And.Contain("α 打卡奥斯").And.Contain("β 打艾克斯迪斯"));

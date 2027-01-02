@@ -221,17 +221,18 @@ internal static class UmadTeaching
             "破坏之翼·单翼 & 3-1-3 异三角",
             "【制裁之光】之后进入P2压轴连招：\n" +
             "• 先出【破坏之翼·单翼】：BOSS左翼或右翼发光，劈掉对应的整半个场地。\n" +
-            "• 同时场边分3轮落下金色三角地火【异三角】，落点数量固定为【第1轮3个 → 第2轮1个 → 第3轮3个】！由于第1轮炸过的位置在第2、3轮绝不会再落，所以躲地火的唯一正解就是“第1轮一炸立刻穿进第1轮空位”！",
+            "• 同时场边分3轮落下金色三角地火【异三角】，落点数量固定为【第1轮3个 → 第2轮1个 → 第3轮3个】！等首轮钢铁炸完再进首轮空位，边缘仍要避开后续的钢铁。",
             "① 看BOSS哪边翅膀发光（东翼亮打东→去西躲；西翼亮打西→去东躲）；\n" +
             "② 躲单翼的同时用余光盯牢场边【最先亮起的3个第1轮三角】位置！",
             "先去不发光侧躲单翼半场刀，躲完立刻回场中开疾跑，眼睛盯紧第1轮的3个三角位置，等第1轮爆炸特效一闪瞬间穿进去！"),
         new(
             "破坏之翼·双翼（远近死刑）与压血",
-            "第1轮三角炸完的瞬间，BOSS双翅同时发光释放【破坏之翼·双翼】：锁定全场离BOSS【最近1人】和【最远1人】各劈一发超大死刑（与第3轮三角同判）！如果非T贴太近或贴死场边，就会抢吃双T死刑直接暴毙！",
-            "双翅发光时，T看自己该去最近还是最远；非T时刻注意不要贴死场边（抢ST最远）也不要贴BOSS脚下（抢MT最近）！",
-            "鸟野固定口诀：【双T从A逆时针(含A)，人群从A顺时针(不含A)】！\n" +
-            "• 双T去以A为起点逆时针找到的第一个第1轮三角角：【MT站最内靠BOSS(最近)，ST紧贴最外场边(最远)】！\n" +
-            "• 6名人群去以A为起点顺时针(不含A)找到的第一个第1轮三角角：站在【由外向内第1环】，稳稳夹在MT与ST距离之间！\n" +
+            "双翼锁定离凯夫卡最近和最远的两人，各自承受一次圆形死刑。第三轮钢铁和双翼连着判定，等双翼锁定后再集合。",
+            "以 A 为 12 点，记住首轮三个三角。躲完单翼回场中，等第一轮钢铁炸完再进空位。注意场中三角的尖端和两侧还没炸的顶点。",
+            "双T从A逆时针(含A)，人群从A顺时针(不含A)，各取首个第一轮三角。\n" +
+            "• MT 在双 T 区靠内引导最近，避开场中三角的钢铁。相邻位置若是第二轮，等它炸完再靠过去。\n" +
+            "• ST 在同一区域贴边引导最远，和 MT 拉开，各自开减伤。\n" +
+            "• 六人去人群区，由场边往内一环集合。比 MT 远、比 ST 近，不跟 ST 贴边。\n" +
             "• 随后处理最后一次【终末双腕】，把神凯夫卡压至 1 HP 且P1解谜全成即进入真 P3！"),
     ];
 
@@ -1804,7 +1805,7 @@ internal static class UmadTeaching
                 return list;
             },
             alternateNote: _ => "记住单翼看翅口诀：哪边翅膀亮就砍哪半场，直接跑去对面半场躲，同时记住第1轮3个三角位置！",
-            principle: "【破坏之翼·单翼】劈掉发光侧整半场；同时落下的【异三角】按 3→1→3 顺序连炸3轮，只有第1轮炸完的空位在第2、3轮绝对安全！",
+            principle: "【破坏之翼·单翼】劈掉发光侧整半场；同时落下的【异三角】按 3→1→3 顺序连炸3轮，先记首轮空位，再避开后续钢铁的边缘。",
             visuals: (_, _, _) =>
             {
                 var dangerHeading = state.FirstWingsEastUnsafe ? MathF.PI / 2f : -MathF.PI / 2f;
@@ -1821,41 +1822,47 @@ internal static class UmadTeaching
             });
 
         // Trine Resolve + Double Wings
-        var (partyTrineIdx, tankTrineIdx) = state.PickTrineSafePair();
-        var partyCorner = UmadP2FullState.OuterTrines[partyTrineIdx].Center;
-        var tankCorner = UmadP2FullState.OuterTrines[tankTrineIdx].Center;
+        var trine = UmadP2FullAi.TrineSpots(state.TrineWave1Indices, state.TrineWave2Index, state.TrineCenterIsRight);
+        var phaseStart = world.Events.Elapsed - timeShift;
+        Vector3 NearPoint() => Ground(world.Events.Elapsed - phaseStart < UmadP2FullAi.TrineAdjustTime ? trine.Entry : trine.Near);
+        static Vector3 Ground(Vector2 v) => new(v.X, 0, v.Y);
+        var farPoint = Ground(trine.Far);
+        var partyPoint = Ground(trine.Party);
 
         ExplainP2(
             152.4f, 10.5f,
             "异三角穿炸 + 破坏之翼·双翼（远近死刑）",
             watchGuide: new TeachingWatchGuide(
-                "盯第1轮3个金三角爆炸瞬间穿入 + BOSS双翅亮起(最近/最远死刑)",
-                "双T从A逆时针(含A)：MT最近/ST贴边最远 ｜ 人群从A顺时针(不含A)站靠内第1环",
-                WatchAnchorKind.ArenaEdge, AnchorTag: "盯①轮金三角爆炸瞬间穿入"),
-            watchFor: "第1轮3个金三角刚一爆炸立刻开疾跑穿入！同时BOSS双翅发光点名全场【最近+最远】双死刑！",
-            rule: "口诀【双T从A逆时针(含A)，人群从A顺时针(不含A)】：MT靠内(最近)、ST贴死场边(最远)，非T人群站靠内第1环绝不抢最远！",
+                "记首轮三个三角，等第一轮钢铁炸完再进",
+                "双T从A逆时针(含A)，人群从A顺时针(不含A)。MT靠内避钢铁，ST贴边，六人往内一环。",
+                WatchAnchorKind.ArenaEdge, AnchorTag: "首轮三角"),
+            watchFor: "单翼后回场中，首轮钢铁炸完再进。看清场中三角和相邻钢铁。",
+            rule: "双T从A逆时针(含A)，人群从A顺时针(不含A)。从近到远依次为 MT、六人、ST。",
             instruction: role => role switch
             {
-                PartyRole.MainTank => "推导：你是MT（吃近死刑）→ 第1轮三角一炸立刻穿进【双T安全角】最靠内侧(最近)，开减伤单吃近死刑！",
-                PartyRole.OffTank => "推导：你是ST（吃远死刑）→ 第1轮三角一炸立刻开疾跑穿进【双T安全角】紧贴场边(最远)，开减伤单吃远死刑！",
-                _ => $"推导：{Seat(role)}是非T人群→ 先在场中开疾跑，第1轮三角一炸立刻穿进【人群安全角】靠内第1环（切忌贴死场边抢ST最远死刑）！",
+                PartyRole.MainTank => "MT 进双 T 区靠内引导最近，避开场中三角，开减伤。" +
+                    (trine.Entry != trine.Near ? "先停在首轮空位，等相邻第二轮炸完再向空档补位。" : "别往还没炸的顶点靠。"),
+                PartyRole.OffTank => "ST 进双 T 区贴边引导最远，远离 MT，开减伤。",
+                _ => $"{Seat(role)}跟六人组从场边往内一环集合，比 MT 远、比 ST 近。等双翼锁定再回中。",
             },
             destinationLabel: role => role switch
             {
                 PartyRole.MainTank => "MT近死刑位",
                 PartyRole.OffTank => "ST最远贴边位",
-                _ => "人群安全角(勿贴边)",
+                _ => "人群内一环",
             },
             callouts: role =>
             [
-                new TeachingCallout(new Vector3(partyCorner.X, 0f, partyCorner.Y), "人群安全角", IsTank(role) ? ColorCyan : ColorGreen, 1.4f, IsAnswer: true),
-                new TeachingCallout(new Vector3(tankCorner.X, 0f, tankCorner.Y), "双T安全角", IsTank(role) ? ColorGreen : ColorCyan, 1.4f, IsAnswer: true),
+                new TeachingCallout(NearPoint(), "MT 近", role == PartyRole.MainTank ? ColorGreen : ColorCyan, IsAnswer: true),
+                new TeachingCallout(farPoint, "ST 远", role == PartyRole.OffTank ? ColorGreen : ColorCyan, IsAnswer: true),
+                new TeachingCallout(partyPoint, "六人内一环", IsTank(role) ? ColorCyan : ColorGreen, IsAnswer: true),
             ],
-            principle: "第1轮三角炸完的空位是躲第2、3轮三角的唯一安全角；同时【双翼】会对全场离BOSS最近1人与最远1人各劈超大死刑，所以非T必须卡在中间距离！",
+            principle: "按到凯夫卡的距离选最近和最远两人，和仇恨无关。两次死刑各自有范围，双 T 要分开。",
             visuals: (role, _, _) =>
             [
-                new TeachingVisual.Circle(new Vector3(partyCorner.X, 0f, partyCorner.Y), 3.6f, IsTank(role) ? FillCyan : FillSafe, IsTank(role) ? BorderCyan : BorderSafe, "人群安全角"),
-                new TeachingVisual.Circle(new Vector3(tankCorner.X, 0f, tankCorner.Y), 3.6f, IsTank(role) ? FillSafe : FillCyan, IsTank(role) ? BorderSafe : BorderCyan, "双T安全角"),
+                new TeachingVisual.Circle(NearPoint(), 0.7f, role == PartyRole.MainTank ? FillSafe : FillCyan, role == PartyRole.MainTank ? BorderSafe : BorderCyan, "MT 近"),
+                new TeachingVisual.Circle(farPoint, 0.7f, role == PartyRole.OffTank ? FillSafe : FillCyan, role == PartyRole.OffTank ? BorderSafe : BorderCyan, "ST 远"),
+                new TeachingVisual.Circle(partyPoint, 1.2f, IsTank(role) ? FillCyan : FillSafe, IsTank(role) ? BorderCyan : BorderSafe, "六人内一环"),
             ]);
 
         // Second Embrace + Enrage Burn

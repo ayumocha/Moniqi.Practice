@@ -12,7 +12,39 @@
 
 ### Isshoni field status
 
-2027-01-02 CST · **Isshoni 0.2.6.0 is a teaching-only update to 0.2.5.0.** See the [release](https://github.com/ayumocha/Moniqi.Practice/releases/tag/isshoni-v0.2.6), [Bird PF guide v1.4](../UMAD-BIRD-PF-SPEC.md) and [CN evidence](#bird-pf-firewall-and-gaze-evidence). The ACT companion has a version-only rebuild. Offline verification only. No local deployment, hot reload, live party or in-game verification. The previous 0.2.5.0 [release](https://github.com/ayumocha/Moniqi.Practice/releases/tag/isshoni-v0.2.5) also has offline evidence only. On the next live check, verify the selected ice diagonal on both screens and compare phase and clock on a reconnect.
+2027-01-02 CST · **Isshoni 0.2.7.0** corrects P2 Trine movement and teaching. See the [release](https://github.com/ayumocha/Moniqi.Practice/releases/tag/isshoni-v0.2.7) and [Bird PF guide v1.5](../UMAD-BIRD-PF-SPEC.md). Offline only. On the next live check compare an MT and a non-tank view of first-wave entry, the near and far baits and the following return. No hot reload or live party verification.
+
+#### P2 Trine and double Wings evidence (2027-01-02 CST)
+
+[MMW, P2 Trine](https://mmw-ffxiv.feishu.cn/wiki/QcTowwlWxihWg9kNE3hcy6Qnnvg#MoQOdwllEo1T4WxOR0DcFNYEnzf) places MT as close as the blasts permit, ST on the rim and the other six inside the rim. Bird PF uses A at north, tanks counterclockwise including A and group clockwise excluding A. The player's third-wave diagram shows near west, far northwest and group east-northeast. A final diagram alone does not identify the first wave. Drill seed 260 reproduces a compatible sequence (135/4, center east). [REMOVED] The fixed 11.8 m MT bait and the shared tank marker. The old triplet check covered sector choice only.
+
+CN FFLogs MCP review, encounter 1085 kills. Selected distinct reports showing P1 supports west and DPS east (47778/47779), complete first-wave vertices (47840), two tank targets (47823) and six player snapshots in the Bird group sector. These checks establish compatible branches only. Sectors 0–5 run clockwise from north. The digit after the slash marks wave two. X east and Z south, relative to (100,100). Group coordinates are component medians of the closest available player samples within −1,000 to +500 ms. Tank coordinates are sampled at the cast. Meter values describe examples, not exact retail requirements.
+
+| CN report and elapsed time | Waves, center tip | Near | Far | Six | Drill |
+| --- | --- | --- | --- | --- | --- |
+| [4, 06:11.482](https://www.fflogs.com/reports/dFmjTQkgRf1rvnpz#fight=4) | 134/5 east | −9.07, 1.67 | −15.32, 10.19 | 12.44, −6.27 | Geometry |
+| [5, 06:11.640](https://www.fflogs.com/reports/4cNF3YHTm7ZGRXBg#fight=5) | 015/3 west | −4.62, −7.00 | 0.57, −18.62 | 12.45, −6.51 | 152 |
+| [6, 06:11.241](https://www.fflogs.com/reports/JXBW8VAQPKqDwtjZ#fight=6) | 045/3 east | 2.95, −7.56 | −0.07, −18.44 | −13.41, 4.48 | 39 |
+| [5, 06:11.038](https://www.fflogs.com/reports/ZDWtY7QzMRL1C4xw#fight=5) | 235/1 west | −6.35, −7.04 | −13.89, −12.05 | 10.91, 9.28 | 69 |
+
+The AI offsets are practice targets. MT stays short of an adjacent pending blast and can move into the gap after wave two. The central triangle controls the safe side. The six use about 14 m and ST about 19 m. Target selection, damage and timing are unchanged. Geometry checks exercise 20 × 3 × 2 layouts. Separate offline drill tests sample all eight actual positions just before double Wings and check teaching markers on four seeds. They use the mechanic harness with chip healing, not a full-HP continuous clear. No local AI tank bonus changes or MCP tools are included.
+
+#### Isshoni 0.2.7.0 release verification (2027-01-02 CST)
+
+The frozen manifest covers ten changed inputs before the ledger update, built from 0.2.6.0 in a clean worktree. Verified every input and binary before and after testing. The packaged plugin matches the copy next to the test assembly. The ACT receiver has a version-only rebuild. The following counts are per suite. All had zero failures and zero skipped.
+
+- `trine.trx` — 24 passed, VSTest filter `FullyQualifiedName~UmadBirdReferenceTests|FullyQualifiedName~TrineDrillReachesBirdPositionsBeforeDoubleWings|FullyQualifiedName~P2FullBirdPfSurvivesAllMechanics|FullyQualifiedName~UmadTeachingCoversAllFiveStagesWithModesAndMistakeReview`.
+- `bridge.trx` — 163 passed, unfiltered ControlBridgeTests.
+- `core/encounter-core.trx` — 1,003 passed, installed CN sheets, unmodified selection in [test-encounter-core.ps1](../Tools/encounter-validation/test-encounter-core.ps1) at this tag. Generated `filter.txt` SHA-256 `90A350B9686E34799331C657EFE7EDCBAA6E725BB7FDB42F483B9AE1E8E8F342`.
+
+| Frozen artifact | SHA-256 |
+| --- | --- |
+| source.sha256 | `A9AC8275A81F75EA13AA83F7CDAD1A886A88DF4E2353D5828C32708F4CA222BE` |
+| IsshoniBandHelper.dll | `FCD861E5F302D9CF62D3EF9BA3FE6F96C2C1208730EB872AD01026DBF0D9631B` |
+| AnoMech.Tests.dll | `2A4287898CB47FE00A182D4FA7EF1EE02CA6FF87A55B13DB22A6F130819C652E` |
+| Isshoni.ACT.dll | `1A5E748129C7FFE4D91D0DBD4CB7866D93F67191A188E298D3D2AB90635C0626` |
+| ControlBridgeTests.dll | `8EB5D1B21AC2DA2C75F8512077938B5CFF0C709F075130A465FAE19E17ECCF60` |
+| test-encounter-core.ps1 | `7133B049CDF7394E6C60040C811634BB9459C185D15625533581991C70F49042` |
 
 Use the [field checklist and roadmap](ACTIVE-DEVELOPMENT-PLAN.md#isshoni-roadmap) to triage reports. Record the observed symptom, host and guest evidence, reproduction status and next decision here. Keep this field status separate from the frozen test results. The existing indexed marker hotbar warning predates 0.2.2. Check its impact if a player reports a marker problem.
 
