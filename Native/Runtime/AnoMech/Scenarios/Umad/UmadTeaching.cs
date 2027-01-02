@@ -207,7 +207,7 @@ internal static class UmadTeaching
             "口诀：【A组踩 1、2、3、8 轮，B组踩 4、5、6、7 轮】！\n" +
             "全程以【BOSS为12点、亮起的双塔为6点】：\n" +
             "• 奇数轮(1/3/5/7)：左塔固定【分摊+扇形】、右塔固定【钢铁+分摊】；闲人T/H站左塔外帮分摊并引走扇形，闲人近/远站右塔外帮分摊并避开钢铁！\n" +
-            "• 偶数轮左塔双扇形、右塔双钢铁。闲人 TN 左、DPS 右。\n• 第 1 轮两个分摊中，与扇形同属 TN 或同属 DPS 的去左塔，另一个去右塔。\n• 第 2 轮同塔内，T 和近战站扇形左位或钢铁右位，治疗和远程相反。\n• 后续同图标按 MT、ST、H1、H2、D1、D2、D3、D4 排序，靠前者取左位。左右均按本轮双塔方向判断。"),
+            "• 偶数轮左塔双扇形、右塔双钢铁。闲人 TN 左、DPS 右。\n• 第 1 轮两个分摊中，与扇形同属 TN 或同属 DPS 的去左塔，另一个去右塔。\n• 偶数轮同图标进塔后左右错开。面向 BOSS，记住踩塔结算瞬间自己在哪座塔、在同伴哪一侧。\n• 第 2→3、4→5、6→7 轮换分摊：来自不同塔，原左去新左、原右去新右；来自同塔，左扇或左钢去新左，右扇或右钢去新右。引导分身后不重新排位。"),
         new(
             "过去/未来终结 & 消灭之脚",
             "每逢【偶数轮(第2、4、6、8轮)】踩塔时，BOSS与3个分身会读条【过去终结】或【未来终结】，紧接着冲向人群位置劈出 180° 半场刀【消灭之脚】！\n" +
@@ -1661,6 +1661,9 @@ internal static class UmadTeaching
             var roundIdx = r;
             var isOdd = roundIdx % 2 == 0;
             var isAGroupRound = roundIdx is < 3 or 7;
+            var handoff = roundIdx == 0
+                ? "与扇形同属 TN 或同属 DPS 的分摊去左塔，另一人去右塔。"
+                : "两名分摊看上轮结算：不同塔各留原边，同塔左扇或左钢去新左，右扇或右钢去新右。";
             var endIdx = isOdd ? -1 : roundIdx / 2;
             var endPlan = isOdd ? "" : EndPlan(endIdx, fs.EndAttacks[endIdx] == EndAttack.PastsEnd);
 
@@ -1681,8 +1684,8 @@ internal static class UmadTeaching
                     ? "以BOSS为12点看亮起的2座塔：左塔【分摊+扇形】、右塔【钢铁+分摊】，每塔必须恰好2人！"
                     : $"以BOSS为12点看双塔：左塔【双扇形】、右塔【双钢铁】！同时瞄一眼BOSS读条：【{endPlan}】！",
                 rule: isOdd
-                    ? "奇数轮：踩塔组按图标进对应塔；闲人组站塔外——T/H去左塔外帮分摊并引走扇形，近/远去右塔外帮分摊并避开钢铁！"
-                    : "偶数轮：踩塔组双扇进左塔(对准外面闲人)、双钢进右塔(贴边缘)；闲人T/H站左塔外各引1扇形，近/远站右塔外远离钢铁！",
+                    ? handoff + "闲人组站塔外——T/H去左塔外帮分摊并引走扇形，近/远去右塔外帮分摊并避开钢铁！"
+                    : "双扇进左塔、双钢进右塔，同塔两人左右错开。面向 BOSS 记住结算时的左右。闲人 T/H 左塔外引扇，近/远右塔外躲钢。",
                 instruction: role =>
                 {
                     var active = alphaSet.Contains(role) == isAGroupRound;
@@ -1691,7 +1694,11 @@ internal static class UmadTeaching
                         ? $" ｜ 记住下步【{endPlan}】"
                         : "";
                     if (active)
-                        return $"推导：第{roundIdx + 1}轮轮到{(isAGroupRound ? "A组" : "B组")}踩塔，{Seat(role)}头顶【{mark}】→ 站进高亮绿圈，确保该塔恰好2人！{endHint}";
+                    {
+                        var task = isOdd && fs.Lockons.GetValueOrDefault(role) == LockonId.ForsakenStack
+                            ? handoff : isOdd ? "扇形进左塔，钢铁进右塔。" : "双扇左塔，双钢右塔，记住结算时的左右。";
+                        return $"第{roundIdx + 1}轮 {Seat(role)}【{mark}】{task}每塔恰好2人。{endHint}";
+                    }
                     var idleTask = IsTank(role) || IsHealer(role)
                         ? "你是闲人T/H→留在左塔外高亮位帮引扇形/分摊，绝不进塔！"
                         : "你是闲人近/远→留在右塔外高亮位帮分摊/躲钢铁，绝不进塔！";

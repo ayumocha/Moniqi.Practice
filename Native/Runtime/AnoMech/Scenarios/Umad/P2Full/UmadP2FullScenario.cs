@@ -143,9 +143,7 @@ internal sealed class UmadP2FullScenario(int drillSliceIndex = 0) : IUmadStage, 
         ScheduleTrineAndWings();
     }
 
-    public void Tick(float delta, float elapsed)
-    {
-    }
+    public void Tick(float delta, float elapsed) => movement.MakeRoomForPlayer(party);
 
     public void Retire()
     {
@@ -315,8 +313,10 @@ internal sealed class UmadP2FullScenario(int drillSliceIndex = 0) : IUmadStage, 
 
     private void ResolveForsakenSoakers(ActionResolved resolved)
     {
-        if (resolved.Action.ActionId != ActionId.ThePathOfLight || resolved.Hits.Count < 2) return;
+        if (resolved.Action.ActionId != ActionId.ThePathOfLight) return;
         var tower = Vector3.DistanceSquared(resolved.Origin.Position, TowerSpot(towerRound, 0).Position) < 1f ? 0 : 1;
+        if (towerRound % 2 == 1) movement.RecordEvenTower(towerRound, tower, resolved.Hits);
+        if (resolved.Hits.Count < 2) return;
         for (var i = 0; i < resolved.Hits.Count; i++) ResolveForsakenLockonEffect(resolved.Hits[i]);
         var lockons = state.Forsaken.TowerLockons[towerRound * 2 + tower];
         foreach (var (soaker, lockon) in resolved.Hits.OrderBy(h => ((ISimPartyMember)h).Role).Zip(lockons))

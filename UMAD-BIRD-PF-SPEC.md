@@ -1,7 +1,7 @@
 ---
 title: Dancing Mad Ultimate (绝妖星乱舞 / Umad / U7b) — CN PF Bird Strategy Specification (鸟野一套)
-spec_version: 1.5
-reviewed: 2027-01-02
+spec_version: 1.6
+reviewed: 2027-01-03
 branch: my-cn-adapt
 duty_id: Umad / U7b
 strategy_profile: CN_PF_BIRD_FULL (国服野队 · 鸟野一套 / MMW 对齐)
@@ -15,6 +15,8 @@ codebase_root: Native/Runtime/AnoMech/Scenarios/Umad/
 ---
 
 # 绝妖星乱舞（Umad / U7b）国服鸟野一套 — AI 可解析机制与站位规范
+
+> **2027-01-03 · v1.6** — Corrected P2 Forsaken tower handoffs. [REMOVED] Role priority for subsequent stack sides.
 
 > **2027-01-02 · v1.5** — Updated P2 Trine positioning and double Wings guidance with MMW and CN clear examples.
 
@@ -170,14 +172,15 @@ codebase_root: Native/Runtime/AnoMech/Scenarios/Umad/
   - 4 对固定搭档：`MT+H1`、`ST+H2`、`D1+D3`、`D2+D4`。
   - **Alpha 组（A 组，4 人）**：包含 2 个带 `ForsakenStack(分摊)` 玩家及其固定搭档 → **负责踩第 `1, 2, 3, 8` 轮**（`towerIdx ∈ {0, 1, 2, 7}`）。
   - **Beta 组（B 组，4 人）**：其余 4 人（双扇或双钢）→ **负责踩第 `4, 5, 6, 7` 轮**（`towerIdx ∈ {3, 4, 5, 6}`）。
-- **每轮站位基准**：以 `NewNorthAt(round)` 旋转坐标系（令双塔在相对北侧/同向侧；面向双塔左右分配）：
+- **每轮站位基准**：[MMW 遗弃末世](https://mmw-ffxiv.feishu.cn/wiki/ZKrJwMt2kiBDaFkN5t4cQxren4b) 面向 Boss，Boss 为 12 点，双塔所在半场为 6 点。每轮按新塔方向重新定左右：
   - **奇数轮（1/3/5/7，`round % 2 == 0`）**：
     - 左塔：`Stack + Cone(扇形)`；右塔：`Stack + Chariot(钢铁)`。
     - （第 1 轮特殊对齐：同职能大类 `Support/Dps` 的 Stack 与 Cone 优先配进同侧塔）。
     - 闲人 4 人顺序 `[H, T, Melee, Ranged]`：`H/T` 在左塔外帮分摊并引导扇形；`Melee/Ranged` 在右塔外帮分摊并远离钢铁。
   - **偶数轮（2/4/6/8，`round % 2 == 1`）**：
     - 左塔：`双扇形 (Cone + Cone)`；右塔：`双钢铁 (Chariot + Chariot)`。
-    - 塔内左右微调：第 2 轮（`i==1`）近战优先靠内/指定侧；第 4/6/8 轮按 `PartyRole` 升序（`MT < ST < H1 < H2 < D1 < D2 < D3 < D4`）小号站左。
+    - 同塔两人进塔后左右错开，以踩塔结算瞬间的实际相对位置为准。
+    - **第 2→3、4→5、6→7 轮**：两名新分摊来自不同塔，原左塔去新左塔、原右塔去新右塔；来自同塔，左扇或左钢去新左塔、右扇或右钢去新右塔。引导分身、集合、跑动不改变交接顺序。第 8 轮结束后不再交接。
     - 闲人 4 人：`H/T` 在左塔外各引 1 道扇形；`Melee/Ranged` 在右塔外远离钢铁。
 
 ### 2.2 偶数轮分身半场刀 · 过去/未来终结 (`AllThingsEnds`)

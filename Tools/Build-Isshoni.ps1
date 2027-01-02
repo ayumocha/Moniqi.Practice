@@ -8,7 +8,7 @@ if (!$DalamudHome -or !(Test-Path -LiteralPath (Join-Path $DalamudHome 'Dalamud.
 $env:DALAMUD_HOME = (Resolve-Path -LiteralPath $DalamudHome).Path
 Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
-    $out = 'Builds/Isshoni-028'
+    $out = 'Builds/Isshoni-029'
     if ($ActDirectory) {
         dotnet build Tools/IsshoniAct/IsshoniAct.csproj -c Release -o "$out/act" "-p:ActDirectory=$ActDirectory" -p:NuGetAudit=false -v:q
         if ($LASTEXITCODE) { throw 'ACT companion build failed.' }

@@ -173,7 +173,8 @@ internal class UmadBirdReferenceTests
         static string Guide(int stage) => string.Join(" ", UmadTeaching.OverviewForStage(stage).Chapters!
             .Select(x => $"{x.Title} {x.Principle} {x.WatchFor} {x.BirdPfSolution}"));
         Assert.That(Guide(1), Does.Not.Contain("上火下冰").And.Contain("H2 认 D").And.Contain("反方向"));
-        Assert.That(Guide(2), Does.Contain("同图标").And.Contain("扇形左位")
+        Assert.That(Guide(2), Does.Contain("同图标").And.Contain("踩塔结算瞬间")
+            .And.Contain("原左去新左").And.Contain("右扇或右钢去新右").And.Not.Contain("靠前者取左位")
             .And.Contain("相邻位置若是第二轮").And.Contain("ST 在同一区域贴边").And.Contain("由场边往内一环"));
         Assert.That(Guide(3), Does.Contain("锁1、攻2、攻3").And.Contain("禁2 单独").And.Not.Contain("同时击杀"));
         Assert.That(Guide(3), Does.Contain("全员存活").And.Contain("按职能").And.Contain("同侧").And.Contain("不同组")

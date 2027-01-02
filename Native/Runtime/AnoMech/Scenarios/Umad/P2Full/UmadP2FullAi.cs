@@ -47,6 +47,8 @@ public sealed class UmadP2FullAi : IScenarioAi<UmadP2FullState>
     private IReadOnlyList<PartyRole> betaPassive = [];
     private List<PartyRole> alpha = [];
     private List<PartyRole> beta = [];
+    private readonly (int Round, int Rank)[] soaked = new (int, int)[8];
+    private int enteringEven = -1;
 
     public void Run(UmadP2FullState state, SimWorld w)
         => Run(state, w, 0f, float.MaxValue);
@@ -54,6 +56,9 @@ public sealed class UmadP2FullAi : IScenarioAi<UmadP2FullState>
     internal void Run(UmadP2FullState state, SimWorld w, float timeShift, float endFightTime)
     {
         fs = state.Forsaken;
+        Array.Clear(soaked);
+        Array.Clear(TowerPlans);
+        enteringEven = -1;
         var ai = new AiManager(w);
         InitForsakenGroups();
 
@@ -109,7 +114,6 @@ public sealed class UmadP2FullAi : IScenarioAi<UmadP2FullState>
             .ToList();
         var supportPair = (PartyRole)(((int)stacks[0] + 2) % 4);
         var dpsPair = (PartyRole)((((int)stacks[1] - 2) % 4) + 4);
-        // Active group stays in ascending PartyRole order (MT..D4) to match CN PF isOnLeftInGroup.
         alpha = [stacks[0], stacks[1], supportPair, dpsPair];
         alpha.Sort();
         beta = Enum.GetValues<PartyRole>()
@@ -175,19 +179,21 @@ public sealed class UmadP2FullAi : IScenarioAi<UmadP2FullState>
             LockonId.ForsakenCone,
             LockonId.ForsakenStack,
             LockonId.ForsakenChariot);
-        // ForsakenOddCoords[0] = NE stack (MeowKdy ODD_LEFT_STACK), [2] = NW stack (ODD_RIGHT_STACK).
-        var eastStack = active[0];
+        var leftStack = active[0];
         var cone = active[1];
-        var westStack = active[2];
+        var rightStack = active[2];
         var chariot = active[3];
-        if (i == 0 && (((int)eastStack >= 4) != ((int)cone >= 4)))
-            (eastStack, westStack) = (westStack, eastStack);
+        var left = soaked[(int)leftStack];
+        var right = soaked[(int)rightStack];
+        if (i == 0 ? leftStack.IsDps() != cone.IsDps()
+                   : left.Round == i - 1 && right.Round == i - 1 && left.Rank > right.Rank)
+            (leftStack, rightStack) = (rightStack, leftStack);
 
         return AiMove.Create(ForsakenOddCoords)
             .Assignments([
-                eastStack,
+                leftStack,
                 cone,
-                westStack,
+                rightStack,
                 chariot,
                 PassiveRole(i, 0),
                 PassiveRole(i, 1),
@@ -209,9 +215,7 @@ public sealed class UmadP2FullAi : IScenarioAi<UmadP2FullState>
         var fanRight = active[1];
         var spreadLeft = active[2];
         var spreadRight = active[3];
-        // Round 2 (i == 1): Melee (Tank/MeleeDps) takes EVEN_LEFT_FAN [0] and EVEN_RIGHT_SPREAD [3];
-        // Ranged (Healer/RangedDps) takes EVEN_RIGHT_FAN [1] and EVEN_LEFT_SPREAD [2].
-        // Rounds 4/6/8 (i >= 3): ascending PartyRole takes LEFT ([0], [2]), matching MeowKdy isOnLeftInGroup.
+        enteringEven = i;
         if (i == 1)
         {
             if (!IsMeleeRole(fanLeft) && IsMeleeRole(fanRight))
@@ -231,6 +235,46 @@ public sealed class UmadP2FullAi : IScenarioAi<UmadP2FullState>
                 PassiveRole(i, 3),
             ])
             .ApplyPositions(fs.NewNorthAt(i).Apply);
+    }
+
+    internal void MakeRoomForPlayer(SimParty party)
+    {
+        if (enteringEven < 0 || TowerPlans[enteringEven] is not IAiRoles slots) return;
+        var plan = TowerPlans[enteringEven]!;
+        for (var first = 0; first < 4; first += 2)
+        {
+            var a = slots.RoleAt(first);
+            var b = slots.RoleAt(first + 1);
+            var player = party.Get(a);
+            var bot = party.Get(b);
+            if (player == null || bot == null) continue;
+            if (party.IsBotSeat(player)) (player, bot, a, b) = (bot, player, b, a);
+            if (party.IsBotDriven(player) || !party.IsBotSeat(bot) || !party.IsBotDriven(bot) || !player.IsAlive() || !bot.IsAlive()) continue;
+            var at = new Vector2(player.Position.X, player.Position.Z);
+            var own = plan[(int)a]!.Value;
+            var other = plan[(int)b]!.Value;
+            var center = fs.NewNorthAt(enteringEven).Rotate(first == 0 ? 1 : -1).Apply(new Vector3(0, 0, -8));
+            if (Vector3.DistanceSquared(player.Position, center) > 16 ||
+                Vector2.Distance(at, other) + .3f >= Vector2.Distance(at, own)) continue;
+            slots.ByRole(a, b);
+            bot.MovePreciselyTo(new Vector3(own.X, 0, own.Y));
+        }
+    }
+
+    internal void RecordEvenTower(int round, int tower, IReadOnlyList<SimCharacter> hits)
+    {
+        enteringEven = -1;
+        if (hits.Count != 2) return;
+        var leftAxis = fs.NewNorthAt(round).Apply(Vector3.UnitX);
+        var a = ((ISimPartyMember)hits[0]).Role;
+        var b = ((ISimPartyMember)hits[1]).Role;
+        if (Vector3.Dot(hits[0].Position - hits[1].Position, leftAxis) < 0)
+            (a, b) = (b, a);
+        var first = tower == 1 ? 0 : 2;
+        soaked[(int)a] = (round, first);
+        soaked[(int)b] = (round, first + 1);
+        if (TowerPlans[round] is IAiRoles slots && slots.RoleAt(first) == b && slots.RoleAt(first + 1) == a)
+            slots.ByRole(a, b);
     }
 
     private Func<IAiMove> AllThingsEndsBait(int i, int northIndex)

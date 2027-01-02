@@ -1151,6 +1151,125 @@ public sealed class UmadBirdPfFullTests
         }
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ForsakenSeventhTowerUsesSixthSoakForManualH2AndAiSt(bool missLeft)
+    {
+        var director = UmadPracticeDirector.Active;
+        director.ResetAll();
+        try
+        {
+            director.SetSelectedSlice(2, 1);
+            var misses = new List<(PartyRole Role, Vector2? Spot)>();
+            float[] impacts = [24.16f, 34.17f, 45.21f, 55.22f, 66.26f, 76.27f, 87.31f, 97.32f];
+            var round = 0;
+            var attached = false;
+            var (passed, summary) = ExecuteUmadStage(2, 724100, missLeft ? 87.6f : 98.4f, (game, now) =>
+            {
+                var party = game.World.Party;
+                if (!attached)
+                {
+                    Assert.That(party.PlayerRole, Is.EqualTo(ShieldHealer));
+                    ((UmadRun)game.ActiveScenario!).Penalty += (role, _, cause, spot) =>
+                    {
+                        if (cause.Contains("双人塔")) misses.Add((role, spot));
+                    };
+                    attached = true;
+                }
+                if (now is >= 81f and < 88.1f)
+                {
+                    DebugBotControl.Enabled = false;
+                    if (now > 84f) game.Player!.SetPosition(missLeft ? Vector3.Zero : new Vector3(-4.732f, 0, -6.465f));
+                }
+                else if (now >= 88.1f) DebugBotControl.Enabled = true;
+                if (round == 8 || now < impacts[round] - .10f) return;
+                var axis = Direction.All[round];
+                var left = axis.Apply(new Vector3(5.657f, 0, -5.657f));
+                var right = axis.Apply(new Vector3(-5.657f, 0, -5.657f));
+                var seats = Enum.GetValues<PartyRole>();
+                PartyRole[] At(Vector3 center) => seats.Where(r =>
+                    Vector3.Distance(party.Get(r)!.Position, center) < 4f).ToArray();
+                if (round == 0)
+                {
+                    Assert.That(At(left), Is.EquivalentTo(new[] { MainTank, RegenHealer }));
+                    Assert.That(At(right), Is.EquivalentTo(new[] { MeleeDpsA, PhysRangedDps }));
+                }
+                if (round == 2)
+                {
+                    Assert.That(At(left), Is.EquivalentTo(new[] { MeleeDpsA, MainTank }));
+                    Assert.That(At(right), Is.EquivalentTo(new[] { RegenHealer, PhysRangedDps }));
+                }
+                if (round is 4 or 5)
+                {
+                    Assert.That(At(left), Is.EquivalentTo(new[] { ShieldHealer, MeleeDpsB }));
+                    Assert.That(At(right), Is.EquivalentTo(new[] { OffTank, CasterDps }));
+                }
+                if (round == 6)
+                {
+                    Assert.That(At(right), Is.EquivalentTo(new[] { OffTank, CasterDps }), "ST must stay right");
+                    Assert.That(At(left), Is.EquivalentTo(missLeft ? new[] { MeleeDpsB } : new[] { ShieldHealer, MeleeDpsB }));
+                }
+                if (!missLeft || round != 6)
+                {
+                    Assert.That(At(left), Has.Length.EqualTo(2), $"left {round + 1}");
+                    Assert.That(At(right), Has.Length.EqualTo(2), $"right {round + 1}");
+                    Assert.That(At(left).Concat(At(right)), Is.EquivalentTo(round is < 3 or 7
+                        ? new[] { MainTank, RegenHealer, MeleeDpsA, PhysRangedDps }
+                        : new[] { OffTank, ShieldHealer, MeleeDpsB, CasterDps }));
+                }
+                round++;
+            }, jobId: 40);
+            Assert.That(round, Is.EqualTo(missLeft ? 7 : 8), summary);
+            if (missLeft)
+            {
+                Assert.That(misses, Has.Count.EqualTo(1), summary);
+                Assert.That(misses[0].Role, Is.EqualTo(ShieldHealer));
+                Assert.That(Vector2.Distance(misses[0].Spot!.Value, new(-4.732f, -6.465f)), Is.LessThan(1f));
+            }
+            else
+            {
+                Assert.That(passed, Is.True, summary);
+                Assert.That(misses, Is.Empty);
+            }
+        }
+        finally { director.ResetAll(); }
+    }
+
+    [TestCase(97737, ShieldHealer, MeleeDpsB, -10.96f, -2.19f, -11.74f, 0f)]
+    [TestCase(42805, OffTank, CasterDps, -3.25f, 8.49f, 3.32f, 9.12f)]
+    public void ForsakenSameTowerUsesActualLeftAtImpact(int seed, PartyRole first, PartyRole second,
+        float lx, float lz, float rx, float rz)
+    {
+        var director = UmadPracticeDirector.Active;
+        director.ResetAll();
+        try
+        {
+            director.SetSelectedSlice(2, 1);
+            var checkedPair = false;
+            var (_, summary) = ExecuteUmadStage(2, seed, 87.3f, (game, now) =>
+            {
+                var a = game.World.Party.Get(first)!;
+                var b = game.World.Party.Get(second)!;
+                if (now is >= 76f and < 77f)
+                {
+                    a.SetPosition(new Vector3(rx, 0, rz));
+                    b.SetPosition(new Vector3(lx, 0, lz));
+                }
+                if (now is >= 81.8f and < 82.35f)
+                {
+                    a.SetPosition(new Vector3(-8, 0, -1));
+                    b.SetPosition(new Vector3(-8, 0, 1));
+                }
+                if (now < 87.2f || checkedPair) return;
+                Assert.That(Vector3.Distance(b.Position, new(-5.2f, 0, -7.2f)), Is.LessThan(.5f), "left at impact");
+                Assert.That(Vector3.Distance(a.Position, new(-3.5f, 0, 8.4f)), Is.LessThan(.5f), "right at impact");
+                checkedPair = true;
+            }, jobId: 40);
+            Assert.That(checkedPair, Is.True, summary);
+        }
+        finally { director.ResetAll(); }
+    }
+
     [TestCase(201)]
     [TestCase(202)]
     [TestCase(203)]

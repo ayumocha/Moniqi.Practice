@@ -255,6 +255,7 @@ public sealed class LanSceneTests
     [TestCase("fru.p2")]
     [TestCase("umad.practice.1.1")]
     [TestCase("umad.p5")]
+    [TestCase("umad.practice.2.1")]
     [TestCase("umad.practice.3.3")]
     [TestCase("umad.practice.1.1", "leave")]
     [TestCase("umad.practice.1.1", "timeout")]
@@ -266,7 +267,8 @@ public sealed class LanSceneTests
         var clock = new TestRelay(633, _ => TestRelay.Perfect);
         var duty = ProjectRoomDuty.All.Single(d => d.Id == dutyId);
         var host = new TestClient("Host", PartyRole.MainTank, 633, clock, true, 0, (0, 0), true, true);
-        var guest = new TestClient("Guest", dutyId == "umad.practice.3.3" ? PartyRole.ShieldHealer : PartyRole.OffTank, 633, clock, false, 19, (2, 5), true, true);
+        var towers = dutyId == "umad.practice.2.1";
+        var guest = new TestClient("Guest", towers || dutyId == "umad.practice.3.3" ? PartyRole.ShieldHealer : PartyRole.OffTank, 633, clock, false, 19, (2, 5), true, true);
         var h = host.Multiplayer;
         var p = guest.Multiplayer;
         ClientCombatRuntime? runtime = null;
@@ -274,7 +276,7 @@ public sealed class LanSceneTests
         {
             c.Game.GodMode = true;
             c.Fake.BattleCharas.Player.Level = (dutyId.StartsWith("fru.") || dutyId.StartsWith("umad.")) ? (byte)100 : (byte)90;
-            c.Fake.BattleCharas.Player.ClassJob = c == host ? (byte)19 : dutyId == "umad.practice.3.3" ? (byte)40 : (byte)21;
+            c.Fake.BattleCharas.Player.ClassJob = c == host ? (byte)19 : guest.Seat == PartyRole.ShieldHealer ? (byte)40 : (byte)21;
             c.Fake.BattleCharas.Look = PartyAppearanceTests.Look(c.Fake.BattleCharas.Player.ClassJob, c == host ? (byte)25 : (byte)72);
             c.Config.AiModel = c == host ? 2 : 1;
             c.Config.MuteAiVoices = c == guest;
@@ -358,7 +360,8 @@ public sealed class LanSceneTests
             }
             var practiceFlow = dutyId == "umad.practice.1.1";
             if (practiceFlow) host.Do(h.EnablePracticeFlow);
-            host.Do(() => h.StartScenario(new(h.RoomChoice(duty), 0, 0, 633, null)));
+            if (towers) host.Do(() => Assert.That(h.SetDebugBotControlled(true), Is.True));
+            host.Do(() => h.StartScenario(new(h.RoomChoice(duty), 0, 0, towers ? 724100 : 633, null)));
             Until(() => host.Game.Opening?.Ready == true && guest.Game.Opening != null, "enter");
             Agree();
             var opening = Targets(guest);
@@ -524,6 +527,41 @@ public sealed class LanSceneTests
                 var live = (AnoMech.Scenarios.Umad.UmadRun)host.Game.ActiveScenario!;
                 var peer = (AnoMech.Scenarios.Umad.UmadRun)guest.Game.ActiveScenario!;
                 Until(() => peer.ClockReady, "peer phase clock");
+                if (towers)
+                {
+                    var misses = new List<PartyRole>();
+                    live.Penalty += (role, _, cause, _) =>
+                    {
+                        if (cause.Contains("双人塔")) misses.Add(role);
+                    };
+                    void H2(float at, float x, float z)
+                    {
+                        Until(() => host.Game.Events.Elapsed - live.StageStart >= at, $"tower drill {at}", 600);
+                        guest.Do(() => guest.Game.Player!.SetPosition(new Vector3(x, 0, z)));
+                    }
+                    H2(19, 5.8f, -11.1f);
+                    H2(30, 3.82f, 1.27f);
+                    H2(42, 11.1f, 5.8f);
+                    H2(51, 0, 11.74f);
+                    H2(63, -7.2f, 5.2f);
+                    H2(72, -11.74f, 0);
+                    Until(() => host.Game.Events.Elapsed - live.StageStart >= 76, "sixth tower");
+                    Assert.That(Vector3.Distance(host.Game.World.Party.Get(PartyRole.MeleeDpsB)!.Position,
+                        new(-10.96f, 0, -2.19f)), Is.LessThan(.4f), "AI partner yields to guest");
+                    H2(78, -8.2f, 0);
+                    H2(84, -4.732f, -6.465f);
+                    Until(() => host.Game.Events.Elapsed - live.StageStart >= 87.1f, "seventh tower");
+                    foreach (var client in new[] { host, guest })
+                    {
+                        var party = client.Game.World.Party;
+                        Assert.That(Vector3.Distance(party.Get(PartyRole.ShieldHealer)!.Position, new(-4.732f, 0, -6.465f)), Is.LessThan(.3f));
+                        Assert.That(Vector3.Distance(party.Get(PartyRole.OffTank)!.Position, new(-3.5f, 0, 8.4f)), Is.LessThan(.5f));
+                    }
+                    H2(92, 1.27f, -3.82f);
+                    Until(() => host.Game.Events.Elapsed - live.StageStart >= 98.4f, "eight towers");
+                    Assert.That(misses, Is.Empty);
+                    Assert.That(p.Session.PullId, Is.EqualTo(pull));
+                }
                 if (dutyId == "umad.practice.3.3")
                 {
                     Assert.That(peer.AiTankReduction, Is.EqualTo(25));
