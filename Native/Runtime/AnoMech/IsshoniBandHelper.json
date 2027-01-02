@@ -2,7 +2,7 @@
   "Author": "ayumocha, Anomek and Moniqi contributors",
   "Name": "一休尼乐队小帮手",
   "InternalName": "IsshoniBandHelper",
-  "AssemblyVersion": "0.2.4.0",
+  "AssemblyVersion": "0.2.5.0",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "在旅馆开启单人或联机副本练习。",

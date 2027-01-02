@@ -1,7 +1,7 @@
 # 2026-12-31: Package an already verified build. Publishing is explicit.
 [CmdletBinding()]
 param(
-    [string]$BuildDirectory = 'Builds/Isshoni-024',
+    [string]$BuildDirectory = 'Builds/Isshoni-025',
     [switch]$Publish,
     [string]$NotesFile
 )

@@ -183,24 +183,7 @@ public sealed class UmadP4FullAi : IScenarioAi<UmadP4FullState>
     private static void FaceWave1GazeBots(SimWorld world, RoleList wave, MysteryCast thunder, bool isTrue)
     {
         var (_, down) = Wave1GazeBasis(thunder);
-        var down3 = new Vector3(down.X, 0f, down.Y);
-        var g0 = world.Party.Get(wave[0]);
-        var g4 = world.Party.Get(wave[4]);
-        for (var i = 0; i < 8; i++)
-        {
-            var m = world.Party.Get(i);
-            if (m is null || !m.IsAlive()) continue;
-            if (!world.Party.IsBotDriven(m)) continue;
-            var role = (PartyRole)i;
-            Vector3 faceTarget;
-            if (role == wave[0] && g4 is not null)
-                faceTarget = isTrue ? m.Position - (g4.Position - m.Position) : g4.Position;
-            else if (role == wave[4] && g0 is not null)
-                faceTarget = isTrue ? m.Position - (g0.Position - m.Position) : g0.Position;
-            else
-                faceTarget = m.Position - down3 * 5f;
-            FaceBot(m, faceTarget);
-        }
+        FaceGazeBots(world, wave, isTrue, new Vector3(down.X, 0f, down.Y));
     }
 
     private static IAiMove CnWave2Gaze(SimWorld world, RoleList wave, bool isTrue)
@@ -224,24 +207,25 @@ public sealed class UmadP4FullAi : IScenarioAi<UmadP4FullState>
         return AiMove.Create(coords).NaturalOrder();
     }
 
-    private static void FaceWave2GazeBots(SimWorld world, RoleList wave, bool isTrue)
+    private static void FaceWave2GazeBots(SimWorld world, RoleList wave, bool isTrue) =>
+        FaceGazeBots(world, wave, isTrue, Vector3.UnitZ);
+
+    internal static Vector3 EyeTarget(bool isTrue, Vector3 partner) => isTrue ? Vector3.Zero : partner;
+
+    private static void FaceGazeBots(SimWorld world, RoleList wave, bool isTrue, Vector3 down)
     {
-        var g0 = world.Party.Get(wave[0]);
-        var g4 = world.Party.Get(wave[4]);
         for (var i = 0; i < 8; i++)
         {
             var m = world.Party.Get(i);
-            if (m is null || !m.IsAlive()) continue;
-            if (!world.Party.IsBotDriven(m)) continue;
+            if (m is null || !m.IsAlive() || !world.Party.IsBotDriven(m)) continue;
             var role = (PartyRole)i;
-            Vector3 faceTarget;
-            if (role == wave[0] && g4 is not null)
-                faceTarget = isTrue ? m.Position - (g4.Position - m.Position) : g4.Position;
-            else if (role == wave[4] && g0 is not null)
-                faceTarget = isTrue ? m.Position - (g0.Position - m.Position) : g0.Position;
+            if (role == wave[0] || role == wave[4])
+            {
+                var partner = world.Party.Get(role == wave[0] ? wave[4] : wave[0]);
+                FaceBot(m, EyeTarget(isTrue, partner?.Position ?? Vector3.Zero));
+            }
             else
-                faceTarget = m.Position - Vector3.UnitZ * 5f;
-            FaceBot(m, faceTarget);
+                FaceBot(m, m.Position - down * 5f);
         }
     }
 

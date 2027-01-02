@@ -592,7 +592,8 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
 
     private void Gi1TetherWaveBullet()
     {
-        var targets = state.Gi1.DpsGetsTether ? UmadP1GravenImage1State.DpsRoles : UmadP1GravenImage1State.SupportRoles;
+        state.Gi1.SnapshotTethers(r => party.Get(r)?.IsAlive() == true, world.Rng.Fork("umad.p1.tetherFill"));
+        var targets = state.Gi1.TetherTargets;
         for (var i = 0; i < targets.Length && i < gi1Helpers.Count; i++)
             if (party.Get(targets[i]) is { } member)
                 world.Tether(gi1Helpers[i], member, Constants.TetherId.GravenImage, duration: 5.08f);
@@ -601,7 +602,7 @@ internal sealed class UmadP1FullScenario(UmadP1DrillSlice drillSlice = UmadP1Dri
     private void Gi1ResolveWaveBulletKnockback()
     {
         statuePropA1?.PlayBeat(EObjAnimTetherFire.State, EObjAnimTetherFire.Bitmask);
-        var targets = state.Gi1.DpsGetsTether ? UmadP1GravenImage1State.DpsRoles : UmadP1GravenImage1State.SupportRoles;
+        var targets = state.Gi1.TetherTargets;
         for (var i = 0; i < targets.Length && i < gi1Helpers.Count; i++)
         {
             if (party.Get(targets[i]) is not { } member || !member.IsAlive()) continue;

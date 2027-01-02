@@ -414,11 +414,13 @@ public sealed class LanSceneTests
                     var plan = new UmadAssignments { Mode = UmadPracticeSelectionMode.Manual };
                     plan.Set(UmadPick.Poison, host.Seat, 1);
                     plan.Set(UmadPick.Laser, guest.Seat, 1);
+                    plan.Set(UmadPick.IceSafe, host.Seat, 1);
                     var oldRevision = h.Check.Revision;
                     guest.Do(() => Assert.That(p.UpdatePicks(plan), Is.False));
                     host.Do(() => Assert.That(h.UpdatePicks(plan), Is.True));
                     Until(() => p.Session.UmadPicks == plan.Encode() && p.Check.Revision != oldRevision &&
                         !p.AllConfirmed && !h.AllConfirmed, "picks invalidate old ready votes");
+                    Assert.That(UmadAssignments.Read(p.Session.UmadPicks).Get(UmadPick.IceSafe), Is.EqualTo(1));
                     Assert.That(p.Session.AiBonuses!.damagePercent, Is.EqualTo(50));
                     Assert.That(p.Session.AiBonuses.healingPercent, Is.EqualTo(80));
                     Assert.That(guest.Config.PracticeUi!.HostPicks, Is.Null);

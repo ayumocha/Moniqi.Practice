@@ -23,7 +23,7 @@ internal enum UmadPick
     Towers, End, Wing,
     Element, Wind, Number, Line, Slap, Stomp,
     FloodDebuff, FloodTruth, Eye, EyeTruth, Bomb,
-    Rotation, Holy, Debuff, Catastrophe
+    Rotation, Holy, Debuff, Catastrophe, IceSafe
 }
 
 internal sealed class UmadAssignments
@@ -56,7 +56,8 @@ internal sealed class UmadAssignments
         new(Rotation, 5, true, "洪水旋转", "顺时针", "逆时针"),
         new(Holy, 5, false, "交响曲一 · 首轮", "吃神圣", "不吃神圣"),
         new(Debuff, 5, false, "三星 · 易伤", "火", "冰", "雷", "闲人"),
-        new(Catastrophe, 5, true, "三星 · 第一轮", "龙卷", "地震")
+        new(Catastrophe, 5, true, "三星 · 第一轮", "龙卷", "地震"),
+        new(IceSafe, 1, true, "一神像 · 冰安全区", "TN 左上 / DPS 右下", "TN 左下 / DPS 右上")
     ];
 
     private static readonly PartyRole[] Roles = Enum.GetValues<PartyRole>();
@@ -79,6 +80,7 @@ internal sealed class UmadAssignments
     internal static UmadAssignments Read(string? data)
     {
         var plan = new UmadAssignments();
+        if (data?.Length == 2 + 8 * (int)IceSafe) data += "00000000";
         if (data == null || data.Length != 2 + plan.values.Length || data[0] != '1' || data[1] is < '0' or > '2') return plan;
         plan.Mode = (UmadPracticeSelectionMode)(data[1] - '0');
         for (int i = 0; i < plan.values.Length; ++i)
@@ -187,6 +189,7 @@ internal sealed class UmadAssignments
     {
         options.Gi1.DpsGetsTether = DpsFirst(Tether);
         options.Gi1.Fire1IsStack = Yes(Fire);
+        options.Gi1.Ice1DiagonalB = !Yes(IceSafe);
         if (Any(Laser))
             options.Gi1.LaserTargets = [.. Group(Laser, Support, rng)!.Take(2), .. Group(Laser, Damage, rng)!.Take(2)];
         if (Any(Poison))

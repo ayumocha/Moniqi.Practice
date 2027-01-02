@@ -53,22 +53,13 @@ public sealed class UmadP2FullState
             : [new(center.X - r, center.Y), new(center.X + halfR, center.Y - halfSide), new(center.X + halfR, center.Y + halfSide)];
     }
 
-    public (int PartyIndex, int TankIndex) PickTrineSafePair()
+    public (int PartyIndex, int TankIndex) PickTrineSafePair() => PickTrineSafePair(TrineWave1Indices);
+
+    internal static (int PartyIndex, int TankIndex) PickTrineSafePair(int[] wave)
     {
-        var dirs = TrineWave1Indices.Select(i => (6 - i) % 6).OrderBy(d => d).ToArray();
-        var d0 = dirs[0];
-        var d1 = dirs[1];
-        var d2 = dirs[2];
-        var adj12 = (d0 - d1 + 6) % 6 is 1 or 5;
-        var adj13 = (d2 - d0 + 6) % 6 is 1 or 5;
-        int partyDir6;
-        if (!adj12)
-            partyDir6 = d1;
-        else if (!adj13)
-            partyDir6 = d2;
-        else
-            partyDir6 = !TrineCenterIsRight ? 5 : 1;
-        return ((6 - partyDir6) % 6, (6 - d0) % 6);
+        // Outer index 0 touches A. Indices increase clockwise.
+        var tank = wave.Contains(0) ? 0 : wave.Max();
+        return (wave.Where(i => i != 0).Min(), tank);
     }
 
     public static IReadOnlyList<Vector2> GetWaveVertices(IReadOnlyList<int> outerIndices, bool includeCenter, bool centerIsRight)

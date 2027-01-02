@@ -51,7 +51,16 @@ public sealed class UmadP1GravenImage1State
     public static bool IsDps(PartyRole role) => role is PartyRole.MeleeDpsA or PartyRole.MeleeDpsB
         or PartyRole.PhysRangedDps or PartyRole.CasterDps;
 
-    public bool IsTethered(PartyRole role) => IsDps(role) == DpsGetsTether;
+    internal PartyRole[] TetherTargets { get; private set; }
+    public bool IsTethered(PartyRole role) => TetherTargets.Contains(role);
+
+    internal void SnapshotTethers(System.Func<PartyRole, bool> alive, Rng rng)
+    {
+        var chosen = TetherTargets.Where(alive).ToArray();
+        if (chosen.Length == 4) return;
+        var others = DpsGetsTether ? SupportRoles : DpsRoles;
+        TetherTargets = [.. chosen, .. rng.Shuffle(others.Where(alive).ToArray()).Take(4 - chosen.Length)];
+    }
 
     public bool IsLaserTarget(PartyRole role) => LaserTargets.Contains(role);
 
@@ -66,6 +75,7 @@ public sealed class UmadP1GravenImage1State
     {
 
         DpsGetsTether = overrides.DpsGetsTether ?? rng.NextBool();
+        TetherTargets = DpsGetsTether ? DpsRoles : SupportRoles;
 
         Ice1DiagonalB = overrides.Ice1DiagonalB ?? rng.NextBool();
         Ice1IsLie = overrides.Ice1IsLie ?? rng.NextBool();

@@ -12,9 +12,55 @@
 
 ### Isshoni field status
 
-2027-01-01 CST · **Isshoni 0.2.4.0 passed local release checks and inn initialization.** Use the same [release](https://github.com/ayumocha/Moniqi.Practice/releases/tag/isshoni-v0.2.4) for the next group check. Live multiplayer behavior is pending field verification.
+2027-01-02 CST · **Isshoni 0.2.5.0 has offline release evidence only.** Use matching [release](https://github.com/ayumocha/Moniqi.Practice/releases/tag/isshoni-v0.2.5) versions for the next group check. Verify the selected ice diagonal on both screens and compare phase and clock on a reconnect. The 0.2.4.0 inn check does not cover this build.
 
 Use the [field checklist and roadmap](ACTIVE-DEVELOPMENT-PLAN.md#isshoni-roadmap) to triage reports. Record the observed symptom, host and guest evidence, reproduction status and next decision here. Keep this field status separate from the frozen test results. The existing indexed marker hotbar warning predates 0.2.2. Check its impact if a player reports a marker problem.
+
+#### Isshoni 0.2.5.0 release verification (2027-01-02 CST)
+
+The final candidate in `Builds/Isshoni-025` pauses a seated direct-room guest during reconnection when the host may be waiting for that seat. It preserves the separate host hold, transport tick and 250 ms assertion. See the [room recovery review](DEVELOPMENT.md#room-recovery-review) and [Bird PF review](DEVELOPMENT.md#bird-pf-practice-review).
+
+| Frozen artifact | SHA-256 |
+| --- | --- |
+| 20-file source.sha256 | `3172F25EDBE246B014ECFE82788BEAB89F97D82589E21F08805DBE522B1B8A69` |
+| IsshoniBandHelper.dll | `15E0C0E6F0F970D7231387060F1DD19F0B7215B030B751F8C793349935CA4F80` |
+| AnoMech.Tests.dll | `FFD6A1D0110A5A28F8505990F9DC723C736A60016AA143651A912ADD2016F53F` |
+| Isshoni.ACT.dll | `5FB2DC6B231D2B79CA7A016133EC0029837F32F83180419C3B6F9DE6D4E18CAA` |
+| ControlBridgeTests.dll | `10F4C6DA91F9217CA41EAE130FFFBD64F4A42F26798AF5A4563BF7D29BD423B7` |
+
+Final offline runs use the exact filters below. All reported final runs had 0 failures and 0 skips. Counts overlap.
+
+- `fixed1.trx` through `fixed3.trx`: the same Eden transition case passed three times, one execution per run. `core-final` ran the complete shared script with installed CN sheets, 1,003 passed. Its generated filter is identical to the original selection below.
+- `stages-final.xml`: 7 passed, including the normal-HP continuous run under the settings below. The final simulated party cleared at 1033.40 s with zero deaths. This verifies progression separately from the assignment checks.
+- `bridge-final.trx`: unfiltered ControlBridgeTests, 163 passed. `branches-final.trx`: 29 passed with the Bird PF VSTest filter below. The Umad P1 LAN case in the seven-case run also appears in the shared suite. Rechecked source and binary hashes after the final runs.
+
+#### [DEPRECATED] Isshoni 0.2.5.0 first candidate (2027-01-02 CST)
+
+First candidate identities retained under `Builds/Isshoni-025/first`. This candidate includes the Bird PF changes below and a version-only ACT rebuild. No in-game or live two-PC check.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| 18-file source.sha256 | `D76642A3ABB8D267E8E75D8889F7E47E41DD7531C11A9709938295FABA5E3F7F` |
+| IsshoniBandHelper.dll | `E92AEBEE031C4D3CC3A2778FE3033FB74DB055073C5711BB0E8381D42594D5B2` |
+| AnoMech.Tests.dll | `40BA61CCD26ADE54753456EBB72D18A91E47BA92301C1294976306EEA4FD423F` |
+| Isshoni.ACT.dll | `5FB2DC6B231D2B79CA7A016133EC0029837F32F83180419C3B6F9DE6D4E18CAA` |
+| ControlBridgeTests.dll | `10F4C6DA91F9217CA41EAE130FFFBD64F4A42F26798AF5A4563BF7D29BD423B7` |
+
+- ControlBridgeTests unfiltered, 163 passed. VSTest `branches.trx` with the exact filter below, 29 passed. NUnit `stages.xml` with `LanSceneTests[.]RealLanSeatsCountdownThenReturnWithOneCopyPerBoss[(]"umad[.]practice[.]1[.]1"[)]$|UmadBirdPfFullTests[.]P[12345]FullBirdPfSurvivesAllMechanics[(](105|201|301|401|501)[)]$|UmadEnmityTests[.]NormalHealthPull[(]0[)]$`, 7 passed. All three runs had zero failures and skips. Seed 101 used a simulated Lv.100 SGE and seven AI seats, automated inputs, no invulnerability, AI damage +50%, AI healing +80% and party reduction 60%. P2–P5 began at 209.38, 421.69, 680.49 and 839.92 seconds. P5 cleared at 1033.40 seconds with zero deaths.
+- The first core attempt lacked installed CN sheets and was stopped after 29 skips. Discard it. The complete `core-cn` run used the unmodified `Tools/encounter-validation/test-encounter-core.ps1` selection (filter.txt SHA-256 `90A350B9686E34799331C657EFE7EDCBAA6E725BB7FDB42F483B9AE1E8E8F342`). 1,003 executed, 1,002 passed, 1 failed, 0 skipped. The suites overlap.
+- `FullyQualifiedName~LanRepairThenEdenTransitionAndRetryKeepOneHostTimeline` failed on all three isolated retries (0 skipped) and the 0.2.4 control (1 failure, 0 skipped). At Eden P1→P2 guest presentation led the host by 274–324 ms after reconnection, exceeding 250 ms. Investigate the interval where the host holds a missing seat and the guest still advances. The observed failure is reproducible on the prior release.
+
+#### Bird PF reference correction
+
+2027-01-02 CST · Local development checkpoint before repackaging. See the [practice review](DEVELOPMENT.md#bird-pf-practice-review) for the failure analysis and repeatable checks.
+
+- Based on 0.2.4.0. Corrected P1 outer spreads and movement after knockback, added a host-synchronized ice diagonal, and revised P2 Trine selection, P3 role grouping, P4 eye facing and the P1–P5 handbook. [REMOVED] Fixed top/bottom element mnemonics and reliance on a green facing arrow. No game entry, deployment or release.
+- Reference checks use the [MMW guide](https://mmw-ffxiv.feishu.cn/wiki/QcTowwlWxihWg9kNE3hcy6Qnnvg) and CN clear samples [A](https://www.fflogs.com/reports/bNtKwH3vfPjGX2M7#fight=17), [B](https://www.fflogs.com/reports/FdRk1ZAXqQacj6Gb#fight=2) and [C](https://www.fflogs.com/reports/j3GvJMb26khCPy8R#fight=23). These samples agree on the first three P5 stack directions. All twelve same-direction arrow pairs start on a cardinal and move about 6 m upstream. P1 laser hits occur on the line before tower resolution. Keep the simulated snapshot and movement timing separate from live server timing.
+- P3 uses the nearest tank, healer and two DPS to Chaos with eight alive, falling back to the closest four survivors when short. Standard splits do not distinguish that practice rule from pure proximity. A two-healer misposition remains unverified. P4 true eyes face the boss side by side, false eyes face each other. The live angular threshold remains unknown. Keep the existing simulated tolerance.
+- Frozen under `Builds/Isshoni-bird-review`. SHA-256 for the 13-file `sources.sha256` manifest is `DF2B5BF672D92C0B15DEF6AEF795EE462CDF25DBC9A8107ED8FB0E448083AD67`, for `IsshoniBandHelper.dll` is `817B150FCE6BC0522062BF35D7E0273878D1B034CC11450C0F8244FBDD959DFE` and for `AnoMech.Tests.dll` is `FAE3BEA4E23B7CF3A381AD98F913674752361586391167D394223D3A9B5CD6FB`.
+- `branches.trx` — 29 passed, 0 failed, 0 skipped. Includes all 20 Trine triplets and four P1 checks of eight actual pre-hit placements. VSTest filter `FullyQualifiedName~UmadBirdReferenceTests|FullyQualifiedName~UmadAssignmentTests|FullyQualifiedName~BirdTeachingKeepsRelativeSidesAndPerSoakerMarks|FullyQualifiedName~IceSpreadAfterPushUsesAssignedQuadrants`.
+- `stages.xml` — 6 passed, 0 failed, 0 skipped, 0 inconclusive. Includes the prior P1 seed 105 failure and host/guest assignment transfer. NUnit runner regex `LanSceneTests[.]RealLanSeatsCountdownThenReturnWithOneCopyPerBoss[(]"umad[.]practice[.]1[.]1"[)]$|UmadBirdPfFullTests[.]P[12345]FullBirdPfSurvivesAllMechanics[(](105|201|301|401|501)[)]$`.
+- These are scoped offline checks. Full normal-HP continuous combat, live multiplayer, and release gates were outside this run.
 
 #### Isshoni 0.2.4.0 release verification (2027-01-01 CST)
 

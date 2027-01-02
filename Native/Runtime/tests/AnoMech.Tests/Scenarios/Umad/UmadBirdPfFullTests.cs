@@ -563,7 +563,7 @@ public sealed class UmadBirdPfFullTests
     [Test]
     public void BirdTeachingKeepsRelativeSidesAndPerSoakerMarks()
     {
-        var spread = UmadTeaching.OverviewForStage(1).Chapters!.Single(c => c.Title.Contains("上火下冰"));
+        var spread = UmadTeaching.OverviewForStage(1).Chapters!.Single(c => c.Title.Contains("连线击退与冰火"));
         Assert.That(spread.BirdPfSolution, Does.Contain("面向BOSS，MT组左、ST组右"));
         foreach (int round in new[] { 1, 2, 3, 4, 5, 6 })
         {
@@ -1137,6 +1137,35 @@ public sealed class UmadBirdPfFullTests
     public void P5FullBirdPfSurvivesAllMechanics(int seed)
         => AssertStageSurvives(stage: 5, seed: seed, stopAt: 193f);
 
+    [TestCase(1, 1)]
+    [TestCase(1, 2)]
+    [TestCase(2, 1)]
+    [TestCase(2, 2)]
+    public void IceSpreadAfterPushUsesAssignedQuadrants(int ice, int tether)
+    {
+        var plan = new UmadAssignments { Mode = UmadPracticeSelectionMode.Manual };
+        plan.Set(UmadPick.Fire, ShieldHealer, 2);
+        plan.Set(UmadPick.IceSafe, ShieldHealer, ice);
+        plan.Set(UmadPick.Tether, ShieldHealer, tether);
+        var sampled = false;
+        var (passed, summary) = ExecuteUmadStage(1, 105, 40.3f, (game, elapsed) =>
+        {
+            if (sampled || elapsed < 39.30f) return;
+            sampled = true;
+            var spots = Enum.GetValues<PartyRole>().Select(r => game.World.Party.Get(r)!.Position).ToArray();
+            for (int i = 0; i < 8; i++)
+            {
+                var spot = spots[i];
+                Assert.That(Math.Sign(spot.X), Is.EqualTo(i < 4 ? -1 : 1), $"slot {i}: {spot}");
+                Assert.That(Math.Sign(spot.Z), Is.EqualTo((ice == 1) == (i < 4) ? -1 : 1), $"slot {i}: {spot}");
+                if (i % 4 >= 2) Assert.That(spot.Length(), Is.GreaterThan(10f), $"outer slot {i}: {spot}");
+                for (int j = 0; j < i; j++)
+                    Assert.That(Vector3.Distance(spot, spots[j]), Is.GreaterThan(5f), $"slots {i}, {j}: {spot}, {spots[j]}");
+            }
+        }, soloPicks: plan.Encode());
+        Assert.That(passed && sampled, Is.True, summary);
+    }
+
     private static void AssertStageSurvives(int stage, int seed, float stopAt)
     {
         var (passed, summary) = ExecuteUmadStage(stage, seed, stopAt);
@@ -1150,7 +1179,8 @@ public sealed class UmadBirdPfFullTests
         Action<Game, float>? probe = null,
         bool godMode = false,
         byte jobId = BlackMageJobId,
-        bool enableTeaching = false)
+        bool enableTeaching = false,
+        string? soloPicks = null)
     {
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = jobId;
@@ -1158,7 +1188,9 @@ public sealed class UmadBirdPfFullTests
         Game? game = null;
         var log = TraceLog.Create(() => game?.World.Events.Elapsed ?? 0f);
         DalamudServices.Install(nameof(Plugin.Log), log);
-        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        var config = new Configuration();
+        config.PracticeUi!.SoloPicks = soloPicks;
+        DalamudServices.Install(nameof(Plugin.Config), config);
         DebugBotControl.Enabled = true;
         PerRole.ForceSeats = true;
 

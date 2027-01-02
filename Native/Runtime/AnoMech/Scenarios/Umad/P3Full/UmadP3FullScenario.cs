@@ -1005,12 +1005,22 @@ internal sealed class UmadP3FullScenario(int drillSliceIndex = 0) : IUmadStage
         chaos?.AddStatus(StatusId.EpicVillain);
         exdeath?.AddStatus(StatusId.FatedVillain);
         if (chaos is null || exdeath is null) return;
-        var ordered = party.ActiveMembers()
-            .Where(m => m.IsAlive())
-            .OrderBy(m => Vector3.DistanceSquared(m.Position, chaos.Position))
-            .ToList();
-        for (var i = 0; i < ordered.Count; i++)
-            ordered[i].AddStatus(i < 4 ? StatusId.EpicHero : StatusId.FatedHero);
+        var ordered = party.FilledSlots()
+            .Where(slot => slot.member.IsAlive())
+            .OrderBy(slot => Vector3.DistanceSquared(slot.member.Position, chaos.Position))
+            .ToArray();
+        var alpha = ChaosParty(ordered.Select(slot => slot.role).ToArray());
+        foreach (var (role, member) in ordered)
+            member.AddStatus(alpha.Contains(role) ? StatusId.EpicHero : StatusId.FatedHero);
+    }
+
+    internal static PartyRole[] ChaosParty(PartyRole[] nearestFirst)
+    {
+        // MMW practice split. Keep the distance fallback when a party is short.
+        if (nearestFirst.Length != 8) return nearestFirst.Take(4).ToArray();
+        return [nearestFirst.First(r => r.IsTank()),
+                nearestFirst.First(r => r is PartyRole.RegenHealer or PartyRole.ShieldHealer),
+                .. nearestFirst.Where(r => r.IsDps()).Take(2)];
     }
 
     private void EqualizeHealth()

@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using AnoMech.Core.Game;
 using AnoMech.Scenarios.Umad;
+using AnoMech.Scenarios.Umad.P1Full;
 using Dalamud.Bindings.ImGui;
 using static AnoMech.Windows.PracticeGlass;
 
@@ -24,7 +25,7 @@ internal static partial class MechanicTeachingOverlay
         new(() => UmadTeaching.OverviewForStage(3)), new(() => UmadTeaching.OverviewForStage(4)),
         new(() => UmadTeaching.OverviewForStage(5))
     ];
-    private static bool spreadExample;
+    private static bool spreadExample, southWestExample;
 
     internal static int SliceForChapter(int stage, int chapter)
     {
@@ -40,7 +41,7 @@ internal static partial class MechanicTeachingOverlay
     {
         selectedGuideChapter = stage == 0 ? 0 :
             ChapterForSlice(stage, preview ?? UmadPracticeDirector.Active.GetSelectedSlice(stage));
-        spreadExample = false;
+        spreadExample = southWestExample = false;
     }
 
     internal static void PracticeChapter(Game game, int stage, int slice)
@@ -122,6 +123,9 @@ internal static partial class MechanicTeachingOverlay
         Label("连线冰火", 1.28f);
         ImGui.SameLine();
         ImGui.TextColored(Subtle, "H2 · 示例");
+        if (ImGui.RadioButton("左上安全", !southWestExample)) southWestExample = false;
+        ImGui.SameLine();
+        if (ImGui.RadioButton("左下安全", southWestExample)) southWestExample = true;
         if (ImGui.RadioButton("分摊", !spreadExample)) spreadExample = false;
         ImGui.SameLine();
         if (ImGui.RadioButton("分散", spreadExample)) spreadExample = true;
@@ -134,7 +138,7 @@ internal static partial class MechanicTeachingOverlay
         draw.AddText(center - new Vector2(em * .3f, radius + em * 1.2f), 0xFFFFFFFF, "N");
         for (var sector = 0; sector < 2; sector++)
         {
-            var start = MathF.PI * sector;
+            var start = MathF.PI * (sector + (southWestExample ? .5f : 0f));
             draw.PathLineTo(center);
             draw.PathArcTo(center, radius, start, start + MathF.PI / 2, 24);
             draw.PathFillConvex(0x554BCB91);
@@ -144,22 +148,28 @@ internal static partial class MechanicTeachingOverlay
         var y = Vector2.UnitY * radius;
         draw.AddLine(center - x, center + x, 0x99FFFFFF);
         draw.AddLine(center - y, center + y, 0x99FFFFFF);
-        var pos = center - new Vector2(.45f, .36f) * radius;
-        if (spreadExample) pos = center - new Vector2(.70f, .31f) * radius;
+        var sign = southWestExample ? 1f : -1f;
+        var spot = spreadExample
+            ? (southWestExample ? new Vector2(-3f, 15f) : new Vector2(-14f, -1f))
+            : new Vector2(-5.2f, sign * 2.5f);
+        var pos = center + spot * (radius / 20f);
+        var startPos = center + UmadP1FullAi.BeforePush(spot) * (radius / 20f);
+        draw.AddLine(startPos, pos, 0xB0FFFFFF, 1.5f);
+        draw.AddCircleFilled(startPos, em * .28f, 0xFFFFFFFF);
         draw.AddCircle(pos, em * .88f, ImGui.GetColorU32(Mint), 32, 2);
         draw.AddText(pos - ImGui.CalcTextSize("H2") / 2, 0xFFFFFFFF, "H2");
-        draw.AddText(center + new Vector2(.42f, .40f) * radius - ImGui.CalcTextSize("DPS") / 2, 0xFFFFFFFF, "DPS");
+        draw.AddText(center + new Vector2(.42f, -.40f * sign) * radius - ImGui.CalcTextSize("DPS") / 2, 0xFFFFFFFF, "DPS");
         ImGui.Dummy(new Vector2(2 * radius + 5, radius * 2 + em * 1.5f));
         if (width > 23 * em) ImGui.SameLine();
         ImGui.BeginGroup();
         ImGui.PushTextWrapPos(0);
-        ImGui.TextUnformatted("01   先看连线和真假球");
+        ImGui.TextUnformatted("01   认元素环，再看真假");
         ImGui.Spacing();
-        ImGui.TextUnformatted("02   在左半场找安全区");
+        ImGui.TextUnformatted("02   有线从白点起步，落地后补位");
         ImGui.Spacing();
-        ImGui.TextUnformatted(spreadExample ? "03   面向首领，站 ST 组右侧外圈" : "03   与双坦和 H1 分摊");
+        ImGui.TextUnformatted(spreadExample ? (southWestExample ? "03   H2 靠 C 外侧分散" : "03   H2 靠 D 外侧分散") : "03   与双坦和 H1 分摊");
         ImGui.PopTextWrapPos();
         ImGui.EndGroup();
-        ImGui.TextColored(Subtle, "示例 · 左上安全，实际以本轮判定为准");
+        ImGui.TextColored(Subtle, "H2 圈为最终站位，无线直接就位");
     }
 }

@@ -53,7 +53,11 @@ public sealed partial class Game : IDisposable
             if (!value) World.Teaching.ClearFreeze();
         }
     }
-    public bool Paused => RoomClockHeld || teachingPaused || run?.Paused == true;
+    // A disconnected seated guest misses the host's hold packet while its seat is reserved.
+    // Keep the transport ticking and let the host's own hold flag govern any remaining wait.
+    public bool Paused => RoomClockHeld || teachingPaused || run?.Paused == true ||
+        (ManualPulls && Mode == SessionMode.Peer &&
+         Plugin.Multiplayer is { IsLan: true, IsReconnecting: true, MyClaimedRole: not null });
     public SessionStatus Status => run?.Status ?? (instance is null ? SessionStatus.Offline : SessionStatus.InZone);
     // The current run, else the one that ended last, so its result outlives a Stop.
     public ScenarioSession? LastRun => run ?? endedRun;

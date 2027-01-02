@@ -10,7 +10,15 @@ Read `README.md`, `Sources/DEVELOPMENT.md`, `Sources/DEVELOPMENT-HANDOFF.md`, an
 - Start from a reported problem or an explicit request. Name the player-visible outcome and how to verify it. Prefer existing controls and the smallest change at the responsible module. Stop once the outcome and affected regressions pass.
 - Use the existing AI damage, AI healing and party reduction controls for practice difficulty. Keep authentic timings and assignments where players rely on them. Never hide incorrect mechanics, lost input or desynchronization by increasing bonuses.
 - Defer speculative rewrites, additional realism and unrelated fixes. If diagnosis materially expands scope or runtime, tell the user what changed, why it matters and what remains. Follow the [change-specific checks](Sources/DEVELOPMENT.md#isshoni-change-workflow) and retain the release and safety requirements below.
-- The current milestone is player testing of 0.2.2. Wait for the group's feedback or a new explicit request before resuming implementation. A roadmap entry alone does not authorize implementation, game interaction, deployment or publication.
+- Start work from the group's feedback or a new explicit request. A roadmap entry alone does not authorize implementation, game interaction, deployment or publication.
+
+### Bird PF verification (2027-01-02 CST)
+
+Read the [practice review](Sources/DEVELOPMENT.md#bird-pf-practice-review) before changing assignments, movement, judgments or teaching.
+
+- Write the expected result from a named external reference before consulting the AI for an answer. Identify the phase, branch, waymark frame, role and snapshot. Keep conflicting or missing evidence visible.
+- Reproduce the reported branch directly. Verify actual positions, facing or targets at the relevant instant against independent expectations. Check the opposite branch and the player-facing instructions. Exercise host and guest when a selection is synchronized.
+- A surviving party proves progression only. Report strategy checks, simulated clears and live observations separately. Do not claim a server timing, tolerance or fallback from samples that cannot distinguish competing rules.
 
 ## 1. Encounter Core & Acceptance Contract
 

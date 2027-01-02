@@ -76,7 +76,7 @@ public sealed class UmadP1FullAi : IScenarioAi<UmadP1FullState>
 
         Move(0.1f, () => OpenerSpots(state.Vicious1Tank), jitter: 0.25f);
         Move(30.5f, () => Gi1PreKnockbackSpots(g1), jitter: 0.1f);
-        Move(36.85f, () => Gi1Magic1ResolveSpots(g1), jitter: 0f);
+        Move(37.10f, () => Gi1Magic1ResolveSpots(g1), jitter: 0f);
         Move(39.45f, Gi1HorizontalLineupSpots, jitter: 0.1f);
         Move(43.65f, () => Gi1TowerSoakSpots(g1), jitter: 0f);
         Move(47.25f, () => Gi1Trap1StackSpots(g1), jitter: 0f);
@@ -158,18 +158,13 @@ public sealed class UmadP1FullAi : IScenarioAi<UmadP1FullState>
         foreach (var role in UmadP1GravenImage1State.AllRoles)
         {
             var target = Gi1Magic1RoleSpot(state, role);
-            if (!state.IsTethered(role))
-            {
-                coords[(int)role] = target;
-                continue;
-            }
-            var dir = target - UpperStatuePos2;
-            var dist = dir.Length();
-            var pre = dist > 10.5f ? target - dir * (10.0f / dist) : new Vector2(target.X * 0.8f, target.Y - 9.5f);
-            coords[(int)role] = ClampArena(pre, 17.5f);
+            coords[(int)role] = state.IsTethered(role) ? BeforePush(target) : target;
         }
         return AiMove.Create(coords);
     }
+
+    internal static Vector2 BeforePush(Vector2 target) =>
+        ClampArena(target - Vector2.Normalize(target - UpperStatuePos2) * 10f, 17.5f);
 
     private static IAiMove Gi1Magic1ResolveSpots(UmadP1GravenImage1State state)
     {
@@ -192,11 +187,11 @@ public sealed class UmadP1FullAi : IScenarioAi<UmadP1FullState>
                 PartyRole.MainTank => new Vector2(-6.5f, 1.0f),
                 PartyRole.OffTank => new Vector2(-1.0f, 6.5f),
                 PartyRole.RegenHealer => new Vector2(-14.0f, 1.0f),
-                PartyRole.ShieldHealer => new Vector2(-9.0f, 9.0f),
+                PartyRole.ShieldHealer => new Vector2(-3.0f, 15.0f),
                 PartyRole.MeleeDpsA => new Vector2(6.5f, -1.0f),
                 PartyRole.MeleeDpsB => new Vector2(1.0f, -6.5f),
                 PartyRole.PhysRangedDps => new Vector2(14.0f, -1.0f),
-                _ => new Vector2(9.0f, -9.0f),
+                _ => new Vector2(3.0f, -15.0f),
             };
         }
 
@@ -204,11 +199,11 @@ public sealed class UmadP1FullAi : IScenarioAi<UmadP1FullState>
         {
             PartyRole.MainTank => new Vector2(-1.0f, -6.5f),
             PartyRole.OffTank => new Vector2(-6.5f, -1.0f),
-            PartyRole.RegenHealer => new Vector2(-9.0f, -9.0f),
+            PartyRole.RegenHealer => new Vector2(-3.0f, -15.0f),
             PartyRole.ShieldHealer => new Vector2(-14.0f, -1.0f),
             PartyRole.MeleeDpsA => new Vector2(1.0f, 6.5f),
             PartyRole.MeleeDpsB => new Vector2(6.5f, 1.0f),
-            PartyRole.PhysRangedDps => new Vector2(9.0f, 9.0f),
+            PartyRole.PhysRangedDps => new Vector2(3.0f, 15.0f),
             _ => new Vector2(14.0f, 1.0f),
         };
     }
@@ -591,7 +586,7 @@ public sealed class UmadP1FullAi : IScenarioAi<UmadP1FullState>
         return AiMove.Create(coords);
     }
 
-    private static Vector2 GetSameArrowSpot(TelePortentDirection dir, bool firstDrop) => dir switch
+    internal static Vector2 GetSameArrowSpot(TelePortentDirection dir, bool firstDrop) => dir switch
     {
         TelePortentDirection.Left => firstDrop ? new Vector2(0f, -12f) : new Vector2(6f, -12f),
         TelePortentDirection.Down => firstDrop ? new Vector2(-12f, 0f) : new Vector2(-12f, -6f),

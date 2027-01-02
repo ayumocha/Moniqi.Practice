@@ -161,8 +161,10 @@ public sealed class RoomProgressTests
                 .GetField("relay", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(h)!;
             listener.ModerateAsync("kick", guest.PeerId).GetAwaiter().GetResult();
             Until(() => p.IsReconnecting, "interrupt the connection at the phase boundary");
+            guest.Do(() => Assert.That(guest.Game.Paused, Is.True, "The disconnected guest missed the host's hold packet."));
             Until(() => p.IsConnected && !p.IsReconnecting && h.Session.RoomPhase == nameof(EdenPhase.Usurper), "reconnect into P2");
             CheckPhase(EdenPhase.Usurper, EdenActor.Usurper);
+            guest.Do(() => Assert.That(guest.Game.Paused, Is.False, "The restored guest must resume with the host."));
             Assert.That(p.Session.PullId, Is.EqualTo(pull));
             host.Do(() => Assert.That(h.ReturnToRoomOpening(), Is.True));
             Until(() => h.Session.PullId != pull && h.Session.PullId == p.Session.PullId &&

@@ -525,6 +525,27 @@ Follow the [workspace cache rules](../AGENTS.md) before invoking build tools. 20
 
 For planning, small UI tasks may take 1–5 minutes, a mechanic 5–15, room changes 10–20 and shared combat changes 15–30. These are rough estimates. Reproduction difficulties and release checks can add time. Do not drop failed cases, loosen assertions or skip required checks to meet an estimate.
 
+**Release preflight (2027-01-02 CST).** Before starting `test-encounter-core.ps1`, source `Tools/Use-ProjectCache.ps1` and set `MONIQI_INSTALLED_CN_SQPACK` in the same shell to the reviewed installed CN `game/sqpack` directory. Check that its `ffxiv` subdirectory exists. The cache script only sets cache locations. A missing sheet path caused 29 skips during the first 0.2.5 attempt. Discard incomplete runs and use a new results directory for the full rerun against the frozen binaries.
+
+#### Room recovery review
+
+2027-01-02 CST · During release verification the Eden phase transition exposed a timing error shared by direct practice rooms. A disconnected player could miss the host's pause message. The host waited for the reserved seat while the guest clock advanced through reconnection. On the previous release and the first candidate, the guest reached P2 ahead of the host. Checking only that both clients rejoined the same pull missed the difference.
+
+For a recovery change, disconnect a seated guest at a phase boundary while both clients keep ticking. Check that the guest pauses during reconnection, the transport keeps working, the host can still hold the room and both sides resume on the same pull. Compare their clocks with the existing 250 ms limit. Keep lobby, spectator and solo paths outside the guest pause. See `RoomProgressTests.LanRepairThenEdenTransitionAndRetryKeepOneHostTimeline`.
+
+#### Bird PF practice review
+
+2027-01-02 CST · A player trained a P1 spread and then missed the other knockback branch in a real party. Earlier checks could pass when the simulated party survived a different solution. The player's report prompted a review of the AI, adjudication, assignments and handbook. The evidence does not establish the cause of any individual live wipe.
+
+| Failure in the earlier review | Consequence | Required check for the affected change |
+| --- | --- | --- |
+| The same AI supplied both the movement and the expected solution. A survivable P2 Trine pair could differ from the group's call. | Practice rewarded the wrong route. | Derive the pick order from [MMW](https://mmw-ffxiv.feishu.cn/wiki/QcTowwlWxihWg9kNE3hcy6Qnnvg). Test all 20 triplets with tanks scanning counterclockwise including A and the party clockwise excluding A. |
+| Random clears were taken as coverage of both P1 diagonals. Checking the requested destination missed movement canceled by knockback. | A player could miss TN northwest entirely. Seed 105 left H1 too close to MT. | Pin both diagonals and both tether groups. Check all eight actual positions just before the spread, including quadrant, radius and separation. Retain seed 105. Verify a guest receives the host's pick and a legacy save leaves ice random. |
+| Teaching copied fixed element slots, relied on overlay arrows or omitted the order of a swap. | A player following the guide could lose the cue in a real duty. | Compare the handbook, dynamic advice and AI with the same external example. Read the visible element and truth cue, identify who faces whom and state who provokes before movement. Check the instructions with assistance disabled. |
+| Clean clears were treated as evidence for edge cases. | A practiced convention could be mistaken for a server rule. | For P3 seek a pull where the closest four include two healers. For P4 seek facing and outcome at the boundary. Until then label role grouping and angular tolerance as simulation choices. Keep the [reference samples and limits](DEVELOPMENT-HANDOFF.md#bird-pf-reference-correction) with the evidence. |
+
+Use the smallest distinguishing case first. The independent checks live in `UmadBirdReferenceTests`, `IceSpreadAfterPushUsesAssignedQuadrants` and the Umad case of `RealLanSeatsCountdownThenReturnWithOneCopyPerBoss`. Preserve the failing seed or branch when correcting a regression. Record the source, expected result, observed result and unverified details in the handoff. [DEPRECATED] Treating a high clear count as proof of Bird PF compliance.
+
 ### 5.1 Modifying a Job Rotation or Level Rule
 1. **Shared C# Rotation Policy**: Edit `Native/Runtime/AnoMech/Core/Combat/CombatJobActionPolicy.cs` (Lv.100 & shared helpers), `CombatRedMageActionPolicy.cs`, `CombatDragonsong90ActionPolicy.cs`, or `CombatDragonsongP1Offense.cs` (Lv.90 DSR).
 2. **Underlying Skill Mechanics / Status Grants**:
