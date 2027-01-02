@@ -39,6 +39,8 @@ public sealed partial class ClientBridgeWindow
             picksError = null;
         }
         if (!picksExpanded) return;
+        var tankReduction = room == null ? Plugin.Config.UmadAiTankReduction : room.Session.AiBonuses?.umadAiTankReductionPercent ?? 0;
+        if (tankReduction > 0) ImGui.TextDisabled($"AI 双 T 额外减伤 {tankReduction}%");
 
         void Change(Action<UmadAssignments> edit)
         {

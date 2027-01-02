@@ -220,6 +220,7 @@ public sealed partial class ClientBridgeWindow
                     ImGui.TextWrapped($"{(result.Room ? "联机" : "单人")} · 真人 {r.Humans} / AI {8 - r.Humans} · " +
                         $"{(r.Assisted ? "含托管" : "手操")} · {(r.Protected ? "含保护" : "无保护")} · {r.Speed:F1} 倍速");
                     if (result.PracticeReduction is { } percent) ImGui.TextDisabled($"全队练习减伤 {percent}%");
+                    if (result.AiTankReduction is > 0) ImGui.TextDisabled($"AI 双 T 额外减伤 {result.AiTankReduction}%");
                     if (r.Splits is { Length: > 0 }) ImGui.TextWrapped(string.Join("    ", r.Splits));
                     if (result.Enmity is { Length: > 0 } && ImGui.TreeNode("仇恨与换 T"))
                     {

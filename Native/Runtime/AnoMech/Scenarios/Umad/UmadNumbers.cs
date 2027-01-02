@@ -13,20 +13,31 @@ namespace AnoMech.Scenarios.Umad;
 
 // Lv.100 raid practice estimates. Sources and calibration limits are in Sources/Encounters/Umad.
 // Only routine hits have numbers. Geometry failures and puzzle checks keep their authored severity.
-internal sealed class UmadNumbers(SimWorld world, int reduction = 0) : IDutyNumbers, IIncomingHitReview
+internal sealed class UmadNumbers(SimWorld world, int reduction = 0, int aiTankReduction = 0) : IDutyNumbers, IIncomingHitReview
 {
-    internal static int PracticeReduction(SimWorld arena)
+    internal static (int Party, int AiTank) PracticeReductions(SimWorld arena)
     {
         // A lobby may still exist when the player starts a local practice session.
-        if (Plugin.Game is not { } game || !ReferenceEquals(game.World, arena)) return 0;
-        if (game.Mode == SessionMode.Local) return Plugin.Config?.UmadReduction ?? 0;
-        return game.Mode is SessionMode.Host or SessionMode.Peer && Plugin.Multiplayer is { InSession: true } room
-            ? room.Session.AiBonuses?.umadReductionPercent ?? 0 : 0;
+        if (Plugin.Game is not { } game || !ReferenceEquals(game.World, arena)) return default;
+        if (game.Mode == SessionMode.Local) return (Plugin.Config?.UmadReduction ?? 0, Plugin.Config?.UmadAiTankReduction ?? 0);
+        return game.Mode is SessionMode.Host or SessionMode.Peer && Plugin.Multiplayer is { InSession: true } room &&
+            room.Session.AiBonuses is { } settings
+            ? (settings.umadReductionPercent ?? 0, settings.umadAiTankReductionPercent ?? 0) : default;
     }
 
     internal int Reduction { get; } = reduction is >= 0 and <= Moniqi.Control.Protocol.AiBonusSettings.MaxUmadReduction ? reduction : 0;
-    public float HpScale(SimCharacter target) => target is ISimPartyMember ? (100 - Reduction) / 100f : 1f;
-    public string DescribeHit(uint hp, uint amount, uint? absorbed, DamageKind kind,
+    internal int AiTankReduction { get; } = Moniqi.Control.Protocol.AiBonusSettings.ValidReduction(aiTankReduction) ? aiTankReduction : 0;
+
+    private bool IsFillTank(SimCharacter target) => AiTankReduction > 0 &&
+        target is ISimPartyMember member && member.Role.IsTank() && world.Party.IsBotSeat(target);
+
+    public float HpScale(SimCharacter target)
+    {
+        if (target is not ISimPartyMember) return 1f;
+        return IsFillTank(target) ? (100 - Reduction) * (100 - AiTankReduction) / 10000f : (100 - Reduction) / 100f;
+    }
+
+    public string DescribeHit(SimCharacter target, uint hp, uint amount, uint? absorbed, DamageKind kind,
         IReadOnlyList<ushort> buffs, IEnumerable<ushort> debuffs)
     {
         bool Applies(ushort id) => PartyDamageReduction(id) > 0 ||
@@ -36,7 +47,8 @@ internal sealed class UmadNumbers(SimWorld world, int reduction = 0) : IDutyNumb
             .Where(Applies).Distinct().Select(s => Natives.Data.StatusName(s)).ToArray();
         var coverage = active.Length == 0 ? "无技能减伤" : string.Join("、", active);
         var shield = absorbed is { } value ? $" · 护盾吸收 {value}" : "";
-        return $"受到 {amount} 点伤害 · 受击前 HP {hp}{shield} · 练习减伤 {Reduction}% · {coverage}";
+        var extra = IsFillTank(target) ? $" · AI 双 T 额外减伤 {AiTankReduction}%" : "";
+        return $"受到 {amount} 点伤害 · 受击前 HP {hp}{shield} · 练习减伤 {Reduction}%{extra} · {coverage}";
     }
 
     internal static uint Raidwide(uint id) => id switch

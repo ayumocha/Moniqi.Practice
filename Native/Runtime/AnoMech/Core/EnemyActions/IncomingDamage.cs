@@ -11,7 +11,7 @@ namespace AnoMech.Core.EnemyActions;
 
 internal interface IIncomingHitReview
 {
-    string DescribeHit(uint hp, uint amount, uint? absorbed, DamageKind kind,
+    string DescribeHit(SimCharacter target, uint hp, uint amount, uint? absorbed, DamageKind kind,
         IReadOnlyList<ushort> buffs, IEnumerable<ushort> debuffs);
 }
 

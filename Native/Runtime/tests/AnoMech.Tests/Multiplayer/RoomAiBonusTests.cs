@@ -23,19 +23,28 @@ public sealed class RoomAiBonusTests
     {
         var ai = Settings(35, 15);
         ai.umadReductionPercent = percent;
+        ai.umadAiTankReductionPercent = 60 - percent;
         var host = new MultiplayerSession { HostId = Guid.NewGuid(), AiBonuses = ai };
         var wire = JsonSerializer.Serialize<MpMessage>(host.ToMessage());
         var message = (LobbyStateMessage)JsonSerializer.Deserialize<MpMessage>(wire)!;
         var guest = new MultiplayerSession();
         guest.ApplyLobbyState(message);
         Assert.That(guest.AiBonuses!.umadReductionPercent, Is.EqualTo(percent));
-        guest.ApplyLobbyState(message with { UmadReductionPercent = null });
+        Assert.That(guest.AiBonuses.umadAiTankReductionPercent, Is.EqualTo(60 - percent));
+        guest.ApplyLobbyState(message with { UmadReductionPercent = null, UmadAiTankReductionPercent = null });
+        Assert.That(guest.AiBonuses!.umadAiTankReductionPercent, Is.Null);
         Assert.That(guest.AiBonuses!.umadReductionPercent, Is.Null);
         foreach (var bad in new[] { -1, 61 })
         {
             guest.ApplyLobbyState(message);
             guest.ApplyLobbyState(message with { UmadReductionPercent = bad });
             Assert.That(guest.AiBonuses, Is.Null);
+            guest.ApplyLobbyState(message with { UmadAiTankReductionPercent = bad });
+            Assert.That(guest.AiBonuses, Is.Null);
+            ai.umadReductionPercent = percent;
+            ai.umadAiTankReductionPercent = bad;
+            Assert.That(ai.IsValid(), Is.False);
+            ai.umadAiTankReductionPercent = 60 - percent;
             ai.umadReductionPercent = bad;
             Assert.That(ai.IsValid(), Is.False);
         }

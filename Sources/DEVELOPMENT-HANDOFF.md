@@ -12,7 +12,28 @@
 
 ### Isshoni field status
 
-2027-01-02 CST · **Isshoni 0.2.7.0** corrects P2 Trine movement and teaching. See the [release](https://github.com/ayumocha/Moniqi.Practice/releases/tag/isshoni-v0.2.7) and [Bird PF guide v1.5](../UMAD-BIRD-PF-SPEC.md). Offline only. On the next live check compare an MT and a non-tank view of first-wave entry, the near and far baits and the following return. No hot reload or live party verification.
+2027-01-02 CST · **Isshoni 0.2.8.0** adds optional mitigation for AI tank slots in Umad and retains the [P2 Trine correction](#p2-trine-and-double-wings-evidence-2027-01-02-cst). See the [release](https://github.com/ayumocha/Moniqi.Practice/releases/tag/isshoni-v0.2.8) and [Bird PF guide v1.5](../UMAD-BIRD-PF-SPEC.md). Offline verification only. No game launch, hot reload or live party check. The next field check should compare the human MT and AI ST in one room and confirm their Trine baits.
+
+#### AI tank mitigation and Isshoni 0.2.8.0 verification (2027-01-02 CST)
+
+An extra 0–60% reduction (default 0%) applies to ordinary damage on AI-filled MT and ST seats only. It multiplies the remaining damage after party reduction. Human seats retain their normal damage even under AI control. Instant failures are unchanged. The host sets the next pull's value and changing it clears ready votes. Room settings do not overwrite guests' personal settings. The review records the active value. The ACT receiver change is version-only.
+
+The 26 changed inputs and binaries were frozen before testing and checked again before the ledger update. The plugin next to the test assembly matches the distribution build. All suites below had zero failures and zero skips.
+
+- `tank.trx` — 42 passed. VSTest filter `FullyQualifiedName~AiTankReductionOnlyScalesFillSeats|FullyQualifiedName~PracticeReductionIsPartyOnlyAndLockedAtPull|FullyQualifiedName~ReviewSeparatesPartySkills|FullyQualifiedName~ContinuousWithAiTankReduction|FullyQualifiedName~RoomAiBonusTests|FullyQualifiedName~UmadAssignmentTests|FullyQualifiedName~IsshoniRoundTests|FullyQualifiedName~TrineDrillReachesBirdPositionsBeforeDoubleWings|FullyQualifiedName~UmadBirdReferenceTests.Trine`.
+- `bridge.trx` — 163 passed, unfiltered ControlBridgeTests.
+- `core/encounter-core.trx` — 1003 passed with installed CN sheets. Exact filter from [test-encounter-core.ps1](../Tools/encounter-validation/test-encounter-core.ps1) at this tag. Generated `filter.txt` SHA-256 `90A350B9686E34799331C657EFE7EDCBAA6E725BB7FDB42F483B9AE1E8E8F342`. LAN tests cover host and guest ready changes, pull locking and separate human MT and AI ST damage scales (0.40 and 0.30 at 60% party and 25% extra reduction).
+
+`ContinuousWithAiTankReduction` ran a normal-HP pull with invincibility off, a simulated level 100 Sage using automated inputs and seven AI allies, seed 101, AI damage +50%, healing +80%, party reduction 60% and AI tank reduction 20%. P2–P5 first appeared at 209.38, 421.69, 679.02 and 812.62 seconds. P5 ended at 1030.47 seconds with zero deaths and 586 inputs. This checks continuity under those settings. Position checks use the separate Trine fixtures below.
+
+| Frozen artifact | SHA-256 |
+| --- | --- |
+| source.sha256 | `69E17DBDE67F9F9B5AD3B7A7AAB28BBC02E928705F45970BE7BA982FA897E9EF` |
+| IsshoniBandHelper.dll | `C9FEFB3659248BCCC5663E7D630F63B22922936018D581E602A6AE5E38954213` |
+| AnoMech.Tests.dll | `6B7174EF2163E35E342240FC645CD5870FBF689EBD89C3CCC50608C62B6A47C3` |
+| Isshoni.ACT.dll | `C6773F5FF44D3753988D865AA550A8E1D6AD3F04B8026FF0CC3A60FEFCFC65CC` |
+| ControlBridgeTests.dll | `922519CB528D850E83B668B637647113FFD40CE125CF7C0B2DD86EFE943E499E` |
+| test-encounter-core.ps1 | `D67D420E5B338DBDD73C5564E0D54773C9E7008B0F81DA384637A8C0C5A8550E` |
 
 #### P2 Trine and double Wings evidence (2027-01-02 CST)
 

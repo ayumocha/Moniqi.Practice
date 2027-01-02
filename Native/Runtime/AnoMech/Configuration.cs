@@ -150,6 +150,9 @@ public class Configuration : IPluginConfiguration
     public int? UmadReductionPercent { get; set; }
     internal int UmadReduction => UmadReductionPercent is >= 0 and <= AiBonusSettings.MaxUmadReduction
         ? UmadReductionPercent.Value : AiBonusSettings.DefaultUmadReduction;
+    public int? UmadAiTankReductionPercent { get; set; }
+    internal int UmadAiTankReduction => AiBonusSettings.ValidReduction(UmadAiTankReductionPercent)
+        ? UmadAiTankReductionPercent ?? 0 : 0;
     public int? UmadHealingPercent { get; set; }
     internal int UmadHealing => UmadHealingPercent is int saved && AiBonusSettings.InRange(saved)
         ? saved : AiHealingBonusPercent == AiBonusSettings.DefaultHealing ? 80 : AiHealingBonusPercent;
@@ -161,6 +164,7 @@ public class Configuration : IPluginConfiguration
     internal AiBonusSettings ReadAiBonuses(bool umad = false) => new()
     {
         umadReductionPercent = umad ? UmadReduction : null,
+        umadAiTankReductionPercent = umad ? UmadAiTankReduction : null,
         damagePercent = umad ? UmadDamage : AiDamageBonusPercent, healingPercent = umad ? UmadHealing : AiHealingBonusPercent,
         healingPriority = AiHealingPriority, autoStop = AiAutoStop, model = AiModel, muteVoices = MuteAiVoices
     };
@@ -189,10 +193,12 @@ public class Configuration : IPluginConfiguration
         var previousUmad = UmadDamagePercent;
         var previousHealing = UmadHealingPercent;
         var previousReduction = UmadReductionPercent;
+        var previousTankReduction = UmadAiTankReductionPercent;
         ApplyAiSettings(settings);
         if (umad)
         {
             UmadReductionPercent = settings.umadReductionPercent ?? previousReduction;
+            UmadAiTankReductionPercent = settings.umadAiTankReductionPercent ?? previousTankReduction;
             UmadDamagePercent = settings.damagePercent;
             UmadHealingPercent = settings.healingPercent;
             AiHealingBonusPercent = previous.healingPercent;
@@ -202,6 +208,7 @@ public class Configuration : IPluginConfiguration
         catch
         {
             UmadReductionPercent = previousReduction;
+            UmadAiTankReductionPercent = previousTankReduction;
             UmadDamagePercent = previousUmad;
             UmadHealingPercent = previousHealing;
             ApplyAiSettings(previous);

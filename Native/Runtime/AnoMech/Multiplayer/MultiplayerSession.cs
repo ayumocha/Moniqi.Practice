@@ -69,9 +69,10 @@ public sealed class MultiplayerSession
         DebugBots = NetGuard.Cap(msg.DebugBots, NetGuard.MaxSessionPeers).ToHashSet();
         AiBonuses = msg.AiDamageBonusPercent is int damage && msg.AiHealingBonusPercent is int healing &&
             AiBonusSettings.InRange(damage) && AiBonusSettings.InRange(healing) &&
-            msg.UmadReductionPercent is null or >= 0 and <= AiBonusSettings.MaxUmadReduction &&
+            AiBonusSettings.ValidReduction(msg.UmadReductionPercent) && AiBonusSettings.ValidReduction(msg.UmadAiTankReductionPercent) &&
             msg.AiHealingPriority is >= 0 and <= AiBonusSettings.MaxPriority
             ? new AiBonusSettings { damagePercent = damage, healingPercent = healing, umadReductionPercent = msg.UmadReductionPercent,
+                umadAiTankReductionPercent = msg.UmadAiTankReductionPercent,
                 healingPriority = msg.AiHealingPriority, autoStop = msg.AiAutoStop } : null;
         UmadPicks = msg.UmadPicks is { Length: <= 256 } data ? data : null;
         Invincible = msg.Invincible;
@@ -98,6 +99,7 @@ public sealed class MultiplayerSession
             UmadPicks = UmadPicks,
             AiDamageBonusPercent = AiBonuses?.damagePercent,
             UmadReductionPercent = AiBonuses?.umadReductionPercent,
+            UmadAiTankReductionPercent = AiBonuses?.umadAiTankReductionPercent,
             AiHealingBonusPercent = AiBonuses?.healingPercent,
             AiHealingPriority = AiBonuses?.healingPriority ?? 0,
             AiAutoStop = AiBonuses?.autoStop == true,

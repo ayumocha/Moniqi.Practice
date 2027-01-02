@@ -193,6 +193,7 @@ public sealed record LobbyStateMessage(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? AiDamageBonusPercent { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? AiHealingBonusPercent { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? UmadReductionPercent { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? UmadAiTankReductionPercent { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int AiHealingPriority { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool AiAutoStop { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Invincible { get; init; }
@@ -287,7 +288,8 @@ public readonly record struct RoomBossRef(uint Actor, long Spawn);
 public readonly record struct RoomLiveWindow(RoomBossRef First, RoomBossRef Second, byte Music, float MusicAt,
     bool Cleared, float NextHealing, bool Preparing, PartyRole TankSeat = default, float TankAt = 0,
     PartyDefenseWindow Defense = default, float StageStart = 0, bool DrillDone = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PracticeReduction = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PracticeReduction = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? AiTankReduction = null);
 
 public sealed record RolesSnapshotMessage(List<RoleState> Roles, Guid Pull = default) : MpMessage, IHostOnlyMessage, IUnsequencedMessage
 {

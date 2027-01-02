@@ -258,9 +258,9 @@ public sealed partial class SimParty : ISimObject
     private readonly byte?[] seatedLevelCaps = new byte?[8];
     private readonly ushort?[] savedVoices = new ushort?[8];
     private readonly Placement[] entryPlacements = new Placement[8];
-    internal bool MutedBot(SimCharacter? speaker)
-        => Plugin.Config?.MuteAiVoices == true && speaker is ISimPartyMember member &&
-            Get(member.Role) == speaker && PartyCreator.IsBot(seated[(int)member.Role]);
+    internal bool IsBotSeat(SimCharacter? actor) => actor is ISimPartyMember member &&
+        Get(member.Role) == actor && PartyCreator.IsBot(seated[(int)member.Role]);
+    internal bool MutedBot(SimCharacter? speaker) => Plugin.Config?.MuteAiVoices == true && IsBotSeat(speaker);
     private SimPlayer? player;
 
     // A kept bot goes back to its spawn-ring spot; puppets stay where their owners stand.

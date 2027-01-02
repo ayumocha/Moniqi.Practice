@@ -98,6 +98,7 @@ internal sealed partial class UmadRun(int startingStage = 1, int roomSlice = 0, 
     private IDutyNumbers? previousNumbers;
     private UmadNumbers? numbers;
     internal int? PracticeReduction { get; private set; }
+    internal int? AiTankReduction { get; private set; }
     private readonly UmadDefenseAi defenses = new();
     public PartyDefenseWindow DefenseWindow => PartyEngaged && !finishingTwins && !twinsEnraging
         ? defenses.Current(world.Events.Elapsed) : default;
@@ -118,20 +119,25 @@ internal sealed partial class UmadRun(int startingStage = 1, int roomSlice = 0, 
         }
         var tank = TankLimitBreak;
         return new(Boss(0), Boss(1), music, musicAt, Cleared, (phase as UmadP3FullScenario)?.NextAccretionHeal ?? 0,
-            preparing, tank?.Role ?? default, tank?.At ?? 0, DefenseWindow, phaseStart, DrillCompleted, PracticeReduction);
+            preparing, tank?.Role ?? default, tank?.At ?? 0, DefenseWindow, phaseStart, DrillCompleted, PracticeReduction, AiTankReduction);
     }
 
     internal void FollowWindow(SimWorld arena, Guid pull, RoomLiveWindow window)
     {
         var stage = Array.FindIndex(Phases, p => p.Name == arena.DamageContext.Phase) + 1;
-        if (window.PracticeReduction is < 0 or > Moniqi.Control.Protocol.AiBonusSettings.MaxUmadReduction ||
+        if (!Moniqi.Control.Protocol.AiBonusSettings.ValidReduction(window.PracticeReduction) ||
+            !Moniqi.Control.Protocol.AiBonusSettings.ValidReduction(window.AiTankReduction) ||
             !float.IsFinite(window.StageStart) || started || stage < StartingStage || !window.Defense.Valid || !float.IsFinite(window.MusicAt) || !float.IsFinite(window.NextHealing) ||
             !float.IsFinite(window.TankAt) || window.TankAt < 0 || window.TankAt > 0 && (stage != 3 || !window.TankSeat.IsTank()) ||
             window.Music is not (0 or 1 or 2 or 3 or 5) || window.Cleared && (stage != 5 || window.Music != 5) ||
             window.Preparing != (window.Music == 0) || window.Preparing && stage != StartingStage) return;
         var previous = mirror?.Pull == pull ? mirror.Value.Window.Music : (byte)0;
         if (previous != 0 && (window.Music == 0 || stage < Stage || Cleared && !window.Cleared)) return;
-        if (mirror?.Pull != pull) PracticeReduction = window.PracticeReduction ?? 0;
+        if (mirror?.Pull != pull)
+        {
+            PracticeReduction = window.PracticeReduction ?? 0;
+            AiTankReduction = window.AiTankReduction ?? 0;
+        }
         mirror = (pull, arena.DamageContext, window);
         Stage = stage;
         phaseStart = window.StageStart;
@@ -281,8 +287,10 @@ internal sealed partial class UmadRun(int startingStage = 1, int roomSlice = 0, 
         Cleared = failed = gaugeStarted = finishingTwins = twinsEnraging = false;
         puzzleSolved = true;
         previousNumbers = world.Numbers;
-        world.Numbers = numbers = new UmadNumbers(world, UmadNumbers.PracticeReduction(world));
+        var reductions = UmadNumbers.PracticeReductions(world);
+        world.Numbers = numbers = new UmadNumbers(world, reductions.Party, reductions.AiTank);
         PracticeReduction = numbers.Reduction;
+        AiTankReduction = numbers.AiTankReduction;
         world.EnemyDamageConfirmed += RecordTankHits;
         helpers = new EnemyCastHelpers(world, BNpcBaseId.KefkaHelper, 37);
         world.SetDamageContext(Phase.Name);

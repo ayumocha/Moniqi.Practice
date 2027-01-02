@@ -20,8 +20,10 @@ internal sealed class PeerUmadEncounter(SimWorld world, UmadRun run) : ILiveComb
         get
         {
             // A reconnect can see next round's lobby settings while the current pull is still running.
-            var reduction = run.PracticeReduction ?? UmadNumbers.PracticeReduction(world);
-            if (observed?.Reduction != reduction) observed = new UmadNumbers(world, reduction);
+            var (party, tank) = run.PracticeReduction is int locked
+                ? (locked, run.AiTankReduction ?? 0) : UmadNumbers.PracticeReductions(world);
+            if (observed?.Reduction != party || observed.AiTankReduction != tank)
+                observed = new UmadNumbers(world, party, tank);
             return observed;
         }
     }

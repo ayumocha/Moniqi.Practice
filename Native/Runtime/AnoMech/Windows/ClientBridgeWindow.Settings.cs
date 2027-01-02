@@ -33,7 +33,11 @@ public sealed partial class ClientBridgeWindow
             var percent = ai.umadReductionPercent ?? 0;
             if (ImGui.SliderInt("全队练习减伤", ref percent, 0, AiBonusSettings.MaxUmadReduction, "%d%%"))
                 ai.umadReductionPercent = Math.Clamp(percent, 0, AiBonusSettings.MaxUmadReduction);
-            ImGui.TextWrapped("下一轮生效，真人和 AI 共同降低常规受伤。0% 恢复原伤害，机制即死仍生效。");
+            var tank = ai.umadAiTankReductionPercent ?? 0;
+            if (ImGui.SliderInt("AI 双 T 额外减伤", ref tank, 0, AiBonusSettings.MaxUmadReduction, "%d%%"))
+                ai.umadAiTankReductionPercent = Math.Clamp(tank, 0, AiBonusSettings.MaxUmadReduction);
+            var taken = (100 - (ai.umadReductionPercent ?? 0)) * (100 - (ai.umadAiTankReductionPercent ?? 0)) / 100m;
+            ImGui.TextWrapped($"AI 补位的 MT、ST 承受原伤害的 {taken:0.##}%。真人只享受全队减伤。下一轮生效，机制即死不变。");
         }
         ImGui.SliderInt("治疗优先级", ref ai.healingPriority, 0, AiBonusSettings.MaxPriority, "%d 档");
         if (PracticeGlass.Toggle("自动停手", ai.autoStop)) ai.autoStop = !ai.autoStop;
@@ -61,7 +65,7 @@ public sealed partial class ClientBridgeWindow
         var cfg = Plugin.Config;
         var ui = Options;
         var changed = false;
-        var height = Math.Min((settingsSection is 3 or 4 or 5 or 6 ? 33 : 23) * Em, ImGui.GetMainViewport().WorkSize.Y * .72f);
+        var height = Math.Min((settingsSection is 3 or 4 or 5 or 6 or 8 ? 33 : 23) * Em, ImGui.GetMainViewport().WorkSize.Y * .72f);
         if (ImGui.BeginChild("##preferences", new Vector2(Width * .26f, height), false))
         {
             void Category(string title, params int[] pages)

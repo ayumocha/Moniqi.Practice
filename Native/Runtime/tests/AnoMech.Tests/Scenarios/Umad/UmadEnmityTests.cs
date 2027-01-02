@@ -115,17 +115,42 @@ public class UmadEnmityTests
         Assert.That(game.GodMode, Is.False);
     }
 
+    [TestCase(true, true, 60, 20)]
+    [TestCase(false, true, 0, 60)]
+    [TestCase(true, false, 60, 60)]
+    [TestCase(false, false, 17, 40)]
+    public void AiTankReductionOnlyScalesFillSeats(bool aiMt, bool aiSt, int party, int tank)
+    {
+        Plugin.Config.UmadReductionPercent = party;
+        Plugin.Config.UmadAiTankReductionPercent = tank;
+        Assert.That(Plugin.Config.ReadAiBonuses().umadAiTankReductionPercent, Is.Null);
+        Assert.That(Plugin.Config.ReadAiBonuses(true).umadAiTankReductionPercent, Is.EqualTo(tank));
+        Start(aiMt: aiMt, aiSt: aiSt);
+        Plugin.Config.UmadAiTankReductionPercent = 0;
+        Assert.That(run.AiTankReduction, Is.EqualTo(tank));
+        var numbers = (UmadNumbers)game.World.Numbers!;
+        Assert.That(numbers.HpScale(Boss), Is.EqualTo(1f));
+        foreach (var member in game.World.Party.ActiveMembers())
+        {
+            var fill = member == Mt && aiMt || member == St && aiSt;
+            var expected = (1 - party / 100d) * (fill ? 1 - tank / 100d : 1);
+            Assert.That(numbers.HpScale(member), Is.EqualTo(expected).Within(.000001));
+            var review = numbers.DescribeHit(member, 100, 150, null, AnoMech.Core.EnemyActions.DamageKind.Magic, [], []);
+            Assert.That(review.Contains($"AI 双 T 额外减伤 {tank}%"), Is.EqualTo(fill));
+        }
+    }
+
     [Test]
     public void ReviewSeparatesPartySkillsShieldAbsorptionAndPracticeReduction()
     {
         Start();
         var numbers = (UmadNumbers)game.World.Numbers!;
-        var report = numbers.DescribeHit(73000, 81500, 6000, AnoMech.Core.EnemyActions.DamageKind.Magic,
+        var report = numbers.DescribeHit(Mt, 73000, 81500, 6000, AnoMech.Core.EnemyActions.DamageKind.Magic,
             [1951], [1195, 1203]);
         Assert.That(report, Does.Contain("73000").And.Contain("81500").And.Contain("6000")
             .And.Contain(Natives.Data.StatusName(1951)).And.Contain(Natives.Data.StatusName(1195))
             .And.Contain(Natives.Data.StatusName(1203)).And.Contain($"练习减伤 {numbers.Reduction}%"));
-        Assert.That(numbers.DescribeHit(80000, 90000, null, AnoMech.Core.EnemyActions.DamageKind.Magic,
+        Assert.That(numbers.DescribeHit(Healer, 80000, 90000, null, AnoMech.Core.EnemyActions.DamageKind.Magic,
             [], []), Does.Contain("无技能减伤"));
     }
 
@@ -519,6 +544,14 @@ public class UmadEnmityTests
         }
     }
 
+    [Test]
+    public void ContinuousWithAiTankReduction()
+    {
+        Plugin.Config.UmadAiTankReductionPercent = 20;
+        NormalHealthPull(0);
+        Assert.That(run.AiTankReduction, Is.EqualTo(20));
+    }
+
     [Category("UmadNormalHealth")]
     [TestCase(0)]
     [TestCase(1)]
@@ -529,7 +562,7 @@ public class UmadEnmityTests
     public void NormalHealthPull(int phase)
     {
         const int seed = 101;
-        TestContext.Out.WriteLine($"Normal HP, seed {seed}, AI damage +{Plugin.Config.UmadDamage}%, AI healing +{Plugin.Config.UmadHealing}%, party reduction {Plugin.Config.UmadReduction}%");
+        TestContext.Out.WriteLine($"Normal HP, seed {seed}, AI damage +{Plugin.Config.UmadDamage}%, AI healing +{Plugin.Config.UmadHealing}%, party reduction {Plugin.Config.UmadReduction}%, AI tank reduction {Plugin.Config.UmadAiTankReduction}%");
         Assert.That(Plugin.Config.UmadDamage, Is.EqualTo(50));
         Assert.That(Plugin.Config.UmadHealing, Is.EqualTo(80));
         Assert.That(Plugin.Config.UmadReduction, Is.EqualTo(60));

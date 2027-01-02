@@ -347,6 +347,7 @@ public sealed class LanSceneTests
             Until(() => p.EverHeardFromHost, "join");
             guest.Do(() => p.ClaimRole(guest.Seat));
             Until(() => p.MyClaimedRole == guest.Seat, "seat");
+            if (dutyId == "umad.practice.3.3") host.Config.UmadAiTankReductionPercent = 25;
             host.Do(() => h.SelectRoomScenario(dutyId));
             Until(() => p.Session.ScenarioIndex == duty.WireId && p.OwnAiConfirmed, "scenario");
             if (!(dutyId.StartsWith("fru.") || dutyId.StartsWith("umad.")))
@@ -439,6 +440,17 @@ public sealed class LanSceneTests
                     host.Do(() => h.ConfirmReady(true));
                     guest.Do(() => p.ConfirmReady(true));
                     Until(() => h.AllConfirmed && p.AllConfirmed, "ready with practice reduction");
+                    oldRevision = h.Check.Revision;
+                    var oldTank = guest.Config.UmadAiTankReductionPercent;
+                    bonuses.umadAiTankReductionPercent = 20;
+                    host.Do(() => h.SetRoomAiBonuses(bonuses));
+                    Until(() => p.Session.AiBonuses?.umadAiTankReductionPercent == 20 && p.Check.Revision != oldRevision &&
+                        !p.AllConfirmed && !h.AllConfirmed, "tank reduction alone revokes ready votes");
+                    Assert.That(guest.Config.UmadAiTankReductionPercent, Is.EqualTo(oldTank));
+                    Assert.That(host.Config.UmadAiTankReduction, Is.EqualTo(20));
+                    host.Do(() => h.ConfirmReady(true));
+                    guest.Do(() => p.ConfirmReady(true));
+                    Until(() => h.AllConfirmed && p.AllConfirmed, "ready with AI tank reduction");
                 }
             }
             host.Do(() => Assert.That(h.BeginCountdown(5), Is.True));
@@ -512,19 +524,49 @@ public sealed class LanSceneTests
                 var live = (AnoMech.Scenarios.Umad.UmadRun)host.Game.ActiveScenario!;
                 var peer = (AnoMech.Scenarios.Umad.UmadRun)guest.Game.ActiveScenario!;
                 Until(() => peer.ClockReady, "peer phase clock");
+                if (dutyId == "umad.practice.3.3")
+                {
+                    Assert.That(peer.AiTankReduction, Is.EqualTo(25));
+                    guest.Do(() =>
+                    {
+                        var world = guest.Game.World;
+                        var numbers = new PeerUmadEncounter(world, peer).ObservedNumbers;
+                        Assert.That(numbers.HpScale(world.Party.Get(PartyRole.MainTank)!), Is.EqualTo(.4f));
+                        Assert.That(numbers.HpScale(world.Party.Get(PartyRole.OffTank)!), Is.EqualTo(.3f));
+                    });
+                    host.Do(() =>
+                    {
+                        var world = host.Game.World;
+                        Assert.That(world.Numbers!.HpScale(world.Party.Get(PartyRole.MainTank)!), Is.EqualTo(.4f));
+                        Assert.That(world.Numbers.HpScale(world.Party.Get(PartyRole.OffTank)!), Is.EqualTo(.3f));
+                        Assert.That(world.Numbers.HpScale(world.Party.Get(PartyRole.RegenHealer)!), Is.EqualTo(.4f));
+                    });
+                }
                 if (practiceFlow && interruption == null)
                 {
                     Assert.That(live.PracticeReduction, Is.EqualTo(17));
                     Assert.That(peer.PracticeReduction, Is.EqualTo(live.PracticeReduction));
+                    Assert.That(live.AiTankReduction, Is.EqualTo(20));
+                    Assert.That(peer.AiTankReduction, Is.EqualTo(20));
+                    host.Do(() =>
+                    {
+                        var world = host.Game.World;
+                        foreach (var seat in new[] { host.Seat, guest.Seat })
+                            Assert.That(world.Numbers!.HpScale(world.Party.Get(seat)!), Is.EqualTo(.83f));
+                    });
                     host.Do(() =>
                     {
                         var next = h.Session.AiBonuses!.Copy();
                         next.umadReductionPercent = 33;
+                        next.umadAiTankReductionPercent = 40;
                         h.SetRoomAiBonuses(next);
                     });
                     Until(() => p.Session.AiBonuses?.umadReductionPercent == 33, "received next round settings");
                     Assert.That(live.PracticeReduction, Is.EqualTo(17));
                     Assert.That(peer.PracticeReduction, Is.EqualTo(17));
+                    Assert.That(p.Session.AiBonuses!.umadAiTankReductionPercent, Is.EqualTo(40));
+                    Assert.That(live.AiTankReduction, Is.EqualTo(20));
+                    Assert.That(peer.AiTankReduction, Is.EqualTo(20));
                 }
                 Assert.That(peer.StageStart, Is.EqualTo(live.StageStart));
                 Assert.That(peer.PracticeSlice, Is.EqualTo(live.PracticeSlice));

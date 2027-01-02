@@ -87,7 +87,7 @@ public sealed partial class MultiplayerManager
             $"{s.Key}:{s.Value}:{Session.Jobs.GetValueOrDefault(s.Value)}:{Session.DebugBots.Contains(s.Value)}:{Session.ProtectedPlayers.Contains(s.Value)}");
         var ai = Session.AiBonuses;
         Check.Refresh($"{Session.PullId}/{Session.Invincible}/{Session.UmadPicks}/" +
-            $"{ai?.damagePercent}/{ai?.healingPercent}/{ai?.healingPriority}/{ai?.umadReductionPercent}/{ai?.autoStop}/{string.Join("/", seats)}");
+            $"{ai?.damagePercent}/{ai?.healingPercent}/{ai?.healingPriority}/{ai?.umadReductionPercent}/{ai?.umadAiTankReductionPercent ?? 0}/{ai?.autoStop}/{string.Join("/", seats)}");
     }
     private Guid ReadyRevision()
     {

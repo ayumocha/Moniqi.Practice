@@ -173,7 +173,7 @@ internal sealed class BandSession : IDisposable
             reason, mode == SessionMode.Peer || lostConnection);
         var at = session?.WipeTime ?? run.TerminalTime ?? (retired ? lastElapsed : game.Events.Elapsed);
         var result = remote ?? new RoundResult(pullId, outcome, startStage, run.Stage, slice,
-            Math.Max(0, at - origin), incidents.Count, mode != SessionMode.Local, reason ?? "") { PracticeReduction = run.PracticeReduction, Enmity = string.Join('\n', run.ThreatReview) };
+            Math.Max(0, at - origin), incidents.Count, mode != SessionMode.Local, reason ?? "") { PracticeReduction = run.PracticeReduction, AiTankReduction = run.AiTankReduction, Enmity = string.Join('\n', run.ThreatReview) };
         CaptureSplit(result.Duration);
         StopObserving();
         running = false;

@@ -273,6 +273,7 @@ namespace Moniqi.Control.Protocol
         public const int DefaultUmadReduction = 60;
         public const int MaxUmadReduction = 60;
         public int? umadReductionPercent;
+        public int? umadAiTankReductionPercent;
         public const int Maximum = 100;
         // An incomplete command must not silently reset the other slider.
         public int damagePercent = -1;
@@ -287,8 +288,9 @@ namespace Moniqi.Control.Protocol
         public const int NpcLookup = 3;
         public static bool IsNpc(int id) => id >= 1000000 && id < 2000000;
         public static bool InRange(int value) => value >= 0 && value <= Maximum;
+        public static bool ValidReduction(int? value) => !value.HasValue || value.Value >= 0 && value.Value <= MaxUmadReduction;
         public bool IsValid() => InRange(damagePercent) && InRange(healingPercent) &&
-            (!umadReductionPercent.HasValue || umadReductionPercent.Value >= 0 && umadReductionPercent.Value <= MaxUmadReduction) &&
+            ValidReduction(umadReductionPercent) && ValidReduction(umadAiTankReductionPercent) &&
             healingPriority >= 0 && healingPriority <= MaxPriority &&
             (model >= 0 && model <= MaxModel || IsNpc(model) ||
                 model == NpcLookup && !string.IsNullOrWhiteSpace(npc) && npc.Length <= 64);

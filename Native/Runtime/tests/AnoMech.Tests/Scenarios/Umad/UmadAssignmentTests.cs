@@ -48,6 +48,10 @@ internal class UmadAssignmentTests
         Assert.That(cfg.UmadDamage, Is.EqualTo(50));
         Assert.That(cfg.UmadHealing, Is.EqualTo(80));
         Assert.That(cfg.UmadReduction, Is.EqualTo(60));
+        Assert.That(cfg.UmadAiTankReduction, Is.Zero);
+        cfg.UmadAiTankReductionPercent = 61;
+        Assert.That(cfg.UmadAiTankReduction, Is.Zero);
+        cfg.UmadAiTankReductionPercent = 23;
         cfg.UmadReductionPercent = 0;
         cfg.UmadHealingPercent = 19;
         cfg.UmadDamagePercent = 0;
@@ -61,6 +65,7 @@ internal class UmadAssignmentTests
         var restored = JsonSerializer.Deserialize<Configuration>(JsonSerializer.Serialize(cfg))!;
         Assert.That(restored.UmadDamage, Is.Zero);
         Assert.That(restored.UmadReduction, Is.Zero);
+        Assert.That(restored.UmadAiTankReduction, Is.EqualTo(23));
         Assert.That(restored.UmadHealing, Is.EqualTo(19));
         Assert.That(restored.AiHealingBonusPercent, Is.EqualTo(15));
         Assert.That(restored.AiDamageBonusPercent, Is.EqualTo(15));

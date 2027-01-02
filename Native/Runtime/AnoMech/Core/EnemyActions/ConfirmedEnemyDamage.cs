@@ -104,7 +104,7 @@ internal sealed class ConfirmedEnemyDamage
             effective = currentHp - 1;
         if (effective >= currentHp && currentHp != 0 && explanation == null && BeforeMitigation.HasValue &&
             world.Numbers is IIncomingHitReview review)
-            explanation = review.DescribeHit(currentHp, effective, absorption?.ShieldAbsorbed, Kind,
+            explanation = review.DescribeHit(target.Actor, currentHp, effective, absorption?.ShieldAbsorbed, Kind,
                 target.Statuses, OwnerDebuffs ?? source.Statuses);
         return target.Actor.ApplyIncomingDamage(effective, action, explanation ?? $"受到 {effective} 点伤害", damageSource, execution, BypassesRevival);
     }

@@ -71,7 +71,10 @@ public class IsshoniRoundTests
         Assert.That(result.PracticeReduction, Is.Null);
         Assert.That((result with { PracticeReduction = -1 }).Valid, Is.False);
         Assert.That((result with { PracticeReduction = 61 }).Valid, Is.False);
-        result = result with { PracticeReduction = 17 };
+        Assert.That(result.AiTankReduction, Is.Null);
+        Assert.That((result with { AiTankReduction = -1 }).Valid, Is.False);
+        Assert.That((result with { AiTankReduction = 61 }).Valid, Is.False);
+        result = result with { PracticeReduction = 17, AiTankReduction = 20 };
         var json = JsonSerializer.Serialize<MpMessage>(new BandResultMessage(result));
         Assert.That(JsonSerializer.Deserialize<MpMessage>(json), Is.EqualTo(new BandResultMessage(result)));
         var legacy = JsonSerializer.Deserialize<PullReview>("""{"Deaths":[],"Timing":[],"Plan":"old"}""")!;
