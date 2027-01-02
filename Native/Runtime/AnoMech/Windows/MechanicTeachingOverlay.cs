@@ -1649,7 +1649,7 @@ internal static partial class MechanicTeachingOverlay
                 m.P4FloodDebuff = DrawTriCombo("鸳鸯锅DEBUFF", m.P4FloodDebuff, "随机", "超越死亡(吃同色)", "亚拉戈领域(吃异色)");
                 m.P4FloodTruth = DrawTriCombo("无之泛滥真假", m.P4FloodTruth, "随机", "无问号(真)", "有问号(假·光色取反)");
                 m.P4Gaze1Role = DrawTriCombo("第1轮石化眼", m.P4Gaze1Role, "随机", "我是石化眼", "我是人群");
-                m.P4Gaze1Truth = DrawTriCombo("第1轮眼真假", m.P4Gaze1Truth, "随机", "真眼(背对)", "假眼(面对互看)");
+                m.P4Gaze1Truth = DrawTriCombo("第1轮眼真假", m.P4Gaze1Truth, "随机", "真眼(不互看)", "假眼(互看)");
                 m.P4AccelBomb = DrawTriCombo("加速度炸弹", m.P4AccelBomb, "随机", "真炸弹(停手别动)", "假炸弹(保持移动)");
                 break;
             default:

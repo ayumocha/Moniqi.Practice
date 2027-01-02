@@ -116,7 +116,7 @@ internal sealed class UmadManualOverrides
     public TriChoice P4FloodDebuff { get; set; }    // A=超越死亡, B=亚拉戈领域
     public TriChoice P4FloodTruth { get; set; }     // A=无问号(真), B=有问号(假)
     public TriChoice P4Gaze1Role { get; set; }      // A=我是石化眼, B=我是人群
-    public TriChoice P4Gaze1Truth { get; set; }     // A=真眼(背对), B=假眼(互看)
+    public TriChoice P4Gaze1Truth { get; set; }     // A=真眼(不互看), B=假眼(互看)
     public TriChoice P4AccelBomb { get; set; }      // A=真炸弹(停手), B=假炸弹(移动)
 
     // P5
@@ -191,7 +191,7 @@ internal sealed class UmadPracticeDirector
             ("p4.flood.bd", "超越死亡"), ("p4.flood.af", "亚拉戈"),
             ("p4.flood.true", "鸳鸯锅真"), ("p4.flood.fake", "鸳鸯锅假"),
             ("p4.gaze.eye", "当石化眼"), ("p4.gaze.crowd", "当人群"),
-            ("p4.gaze.true", "真眼背对"), ("p4.gaze.fake", "假眼互看"),
+            ("p4.gaze.true", "真眼不互看"), ("p4.gaze.fake", "假眼互看"),
             ("p4.bomb.true", "真炸弹停手"), ("p4.bomb.fake", "假炸弹移动"),
         ],
         [

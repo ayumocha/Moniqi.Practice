@@ -121,7 +121,11 @@ internal class UmadBirdReferenceTests
         Assert.That(Guide(1), Does.Not.Contain("上火下冰").And.Contain("H2 认 D").And.Contain("反方向"));
         Assert.That(Guide(2), Does.Contain("同图标").And.Contain("扇形左位"));
         Assert.That(Guide(3), Does.Contain("锁1、攻2、攻3").And.Contain("禁2 单独").And.Not.Contain("同时击杀"));
+        Assert.That(Guide(3), Does.Contain("全员存活").And.Contain("按职能").And.Contain("同侧").And.Contain("不同组")
+            .And.Contain("α 打卡奥斯").And.Contain("β 打艾克斯迪斯"));
         Assert.That(Guide(4), Does.Contain("并排面向 BOSS").And.Not.Contain("绿色面向箭头"));
+        Assert.That(Guide(4), Does.Contain("不互看").And.Contain("背对双眼").And.Contain("假眼(互看)")
+            .And.Not.Contain("必须【背对】").And.Not.Contain("互相背对"));
         Assert.That(Guide(5), Does.Contain("换仇不交换状态").And.Contain("第 3 波安全区"));
     }
 }
